@@ -14,8 +14,8 @@
 import { SITCOM_LENGTH } from './shared/cinema.js';
 import { asset } from './assets.js';
 
-const W0 = 640, H0 = 252; // (the stage: everything's drawn in these units, then scaled to fit)
-const FLOOR = 226; // (where people's feet are)
+export const W0 = 640, H0 = 252; // (the stage: everything's drawn in these units, then scaled to fit)
+export const FLOOR = 226; // (where people's feet are)
 
 // ---------- The cast ----------
 
@@ -33,36 +33,47 @@ const ORDER = ['dad', 'mom', 'penny', 'max', 'grandpa', 'ned', 'dog'];
 // ---------- The script ----------
 // Built once: each moment has a time (at, seconds into the episode). Helpers move the clock on.
 
-const S = [];
-let T = 0;
-const ev = (kind, o = {}) => S.push({ kind, at: T, ...o });
-const wait = d => (T += d);
-const scene = (set, cast = {}, props = {}) => ev('scene', { set, cast, props });
-const put = (who, x, f = 1, o = {}) => ev('put', { who, x, f, ...o });
-const gone = who => ev('gone', { who });
-// Someone says something (a speech bubble while they say it). 'all' is everybody at once.
-const say = (who, text, o = {}) => {
-  const dur = o.dur || Math.max(2.3, 0.9 + [...text].length * 0.068);
-  ev('say', { who, text, dur });
-  if (!o.noWait) T += dur + (o.gap ?? 0.3);
-};
-const move = (who, x, dur, o = {}) => {
-  ev('move', { who, x, dur });
-  if (o.wait) T += dur;
-};
-const face = (who, f) => ev('face', { who, f });
-const pose = (who, p) => ev('pose', { who, pose: p });
-const hop = (who, h, dur) => ev('hop', { who, h, dur });
-const drop = (who, h, dur) => ev('drop', { who, h, dur });
-const flour = (...who) => who.forEach(w => ev('flour', { who: w }));
-const prop = (name, val) => ev('prop', { name, val });
-const fx = (kind, x, y, dur, o = {}) => ev('fx', { fx: kind, x, y, dur, ...o });
-const cam = (z, x, y, dur = 0.5) => ev('cam', { z, x, y, dur });
-const cue = (sound, d, o = {}) => {
-  ev('cue', { sound, dur: d });
-  if (!o.noWait) T += d;
-};
-const sfx = name => ev('sfx', { name });
+// (A script maker: Now Showing, in nowshowing.js, writes its script with these too.)
+export function scriptMaker() {
+  const k = { S: [], T: 0 };
+  const ev = (kind, o = {}) => k.S.push({ kind, at: k.T, ...o });
+  return Object.assign(k, {
+    ev,
+    wait: d => (k.T += d),
+    scene: (set, cast = {}, props = {}) => ev('scene', { set, cast, props }),
+    put: (who, x, f = 1, o = {}) => ev('put', { who, x, f, ...o }),
+    gone: who => ev('gone', { who }),
+    // Someone says something (a speech bubble while they say it). 'all' is everybody at once.
+    // (With a clip, it's a recording of them saying it: sounds/<clip>, dur long.)
+    say: (who, text, o = {}) => {
+      const dur = o.dur || Math.max(2.3, 0.9 + [...text].length * 0.068);
+      ev('say', { who, text, dur, ...(o.clip ? { clip: o.clip } : {}) });
+      if (!o.noWait) k.T += dur + (o.gap ?? 0.3);
+    },
+    move: (who, x, dur, o = {}) => {
+      ev('move', { who, x, dur });
+      if (o.wait) k.T += dur;
+    },
+    face: (who, f) => ev('face', { who, f }),
+    pose: (who, p) => ev('pose', { who, pose: p }),
+    hop: (who, h, dur) => ev('hop', { who, h, dur }),
+    drop: (who, h, dur) => ev('drop', { who, h, dur }),
+    flour: (...who) => who.forEach(w => ev('flour', { who: w })),
+    prop: (name, val) => ev('prop', { name, val }),
+    fx: (kind, x, y, dur, o = {}) => ev('fx', { fx: kind, x, y, dur, ...o }),
+    cam: (z, x, y, dur = 0.5) => ev('cam', { z, x, y, dur }),
+    // A recording (one of the files): d seconds of it, from second `from` of it; vol, and join
+    // (picked up partway through by someone walking in, like the theme song) if wanted.
+    cue: (sound, d, o = {}) => {
+      ev('cue', { sound, dur: d, ...(o.from ? { from: o.from } : {}), ...(o.vol ? { vol: o.vol } : {}), ...(o.join ? { join: true } : {}) });
+      if (!o.noWait) k.T += d;
+    },
+    sfx: name => ev('sfx', { name }),
+  });
+}
+const B = scriptMaker();
+const S = B.S;
+const { ev, wait, scene, put, gone, say, move, face, pose, hop, drop, flour, prop, fx, cam, cue, sfx } = B;
 
 // The opening titles (the theme song plays).
 scene('titles');
@@ -243,23 +254,23 @@ say('ned', 'Hey! That tickles! 😂');
 cue('applause', 3);
 
 // --- The end credits (the theme again) ---
-export const CREDITS_AT = T;
+export const CREDITS_AT = B.T;
 scene('credits');
-cue('theme', SITCOM_LENGTH - T, { noWait: true });
-T = SITCOM_LENGTH;
+cue('theme', SITCOM_LENGTH - B.T, { noWait: true });
+B.T = SITCOM_LENGTH;
 export const SCRIPT = S;
 export const RUNTIME = CREDITS_AT;
 
 // ---------- Where everything is, at a moment ----------
 
-const lerp = (a, b, k) => a + (b - a) * k;
-const clamp01 = k => Math.max(0, Math.min(1, k));
-const ease = k => k * k * (3 - 2 * k);
+export const lerp = (a, b, k) => a + (b - a) * k;
+export const clamp01 = k => Math.max(0, Math.min(1, k));
+export const ease = k => k * k * (3 - 2 * k);
 
-function stateAt(s) {
+export function stateAt(s, script = S) {
   const st = { set: null, setAt: 0, actors: {}, props: {}, fx: [], says: [], cam: { z: 1, x: W0 / 2, y: H0 / 2, from: null, at: 0, dur: 0 }, cues: [] };
   const posAt = (a, t) => (a.mv ? lerp(a.mv.x0, a.mv.x1, clamp01((t - a.mv.t0) / a.mv.dur)) : a.x);
-  for (const e of S) {
+  for (const e of script) {
     if (e.at > s) break;
     const a = st.actors[e.who];
     switch (e.kind) {
@@ -342,18 +353,18 @@ function stateAt(s) {
 
 // ---------- Drawing ----------
 
-function mix(a, b, k) {
+export function mix(a, b, k) {
   const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
   const [x, y] = [p(a), p(b)];
   return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * k)).join(',')})`;
 }
 
-function rect(c, x, y, w, h, color) {
+export function rect(c, x, y, w, h, color) {
   c.fillStyle = color;
   c.fillRect(x, y, w, h);
 }
 
-function wrap(c, text, maxW) {
+export function wrap(c, text, maxW) {
   const words = text.split(' '), lines = [];
   let line = '';
   for (const w of words) {
@@ -367,9 +378,10 @@ function wrap(c, text, maxW) {
   return lines;
 }
 
-// A person: feet at (0, 0), facing +x (flipped for -x), in their own size.
-function drawPerson(c, who, a, t, talking) {
-  const p = CAST[who], k = p.size, col = h => (a.floured ? mix(h, '#ffffff', 0.78) : h);
+// A person: feet at (0, 0), facing +x (flipped for -x), in their own size. (p: what they look
+// like, one of a CAST's.)
+export function drawPerson(c, who, a, t, talking, p = CAST[who]) {
+  const k = p.size, col = h => (a.floured ? mix(h, '#ffffff', 0.78) : h);
   c.save();
   if (a.pose === 'hide') {
     c.beginPath();
@@ -410,6 +422,12 @@ function drawPerson(c, who, a, t, talking) {
   if (p.vest) {
     rect(c, -12, -54, 7, 29, col(p.vest));
     rect(c, 5, -54, 7, 29, col(p.vest));
+  }
+  if (p.apron) rect(c, -10, -42, 20, 30, col(p.apron));
+  if (p.tie) rect(c, -2, -53, 4, 21, col(p.tie));
+  if (p.bowtie) {
+    rect(c, -7, -55, 6, 5, col(p.bowtie));
+    rect(c, 1, -55, 6, 5, col(p.bowtie));
   }
   if (p.flowers) for (const [fx, fy, fc] of [[-6, -48, '#ff4081'], [5, -40, '#ffeb3b'], [-3, -32, '#ff9800'], [7, -50, '#ffffff']]) {
     c.fillStyle = col(fc);
@@ -499,6 +517,13 @@ function drawPerson(c, who, a, t, talking) {
     c.strokeRect(6, -19.5, 6.5, 7);
   }
   if (p.mustache) rect(c, 2, -9, 10, 3, col(p.mustache));
+  if (p.shades) rect(c, -0.5, -19, 13.5, 5, '#111111');
+  if (p.bigMustache) rect(c, -1, -10, 17, 5, col(p.bigMustache));
+  if (p.headset) {
+    rect(c, -13, -29, 26, 2, '#212121');
+    rect(c, -14, -21, 4, 9, '#212121');
+    rect(c, -11, -9, 18, 1.5, '#212121');
+  }
   c.fillStyle = '#7b1f1f';
   if (big || a.pose === 'sneeze') {
     c.beginPath();
@@ -782,7 +807,7 @@ function credits(c, s) {
 }
 
 // The flour, confetti, stars, sparkles and hearts.
-function drawFx(c, st, s) {
+export function drawFx(c, st, s) {
   for (const e of st.fx) {
     const k = (s - e.at) / e.dur;
     if (k < 0 || k > 1) continue;
@@ -826,7 +851,7 @@ function drawFx(c, st, s) {
 }
 
 // The speech bubbles (the words typing out as they say them).
-function drawBubbles(c, st, s) {
+export function drawBubbles(c, st, s, cast = CAST) {
   c.font = 'bold 15px system-ui, sans-serif';
   c.textAlign = 'center';
   c.textBaseline = 'middle';
@@ -837,7 +862,7 @@ function drawBubbles(c, st, s) {
       x = W0 / 2;
       top = 70;
     } else if (a) {
-      const p = CAST[e.who];
+      const p = cast[e.who];
       x = a.drawX;
       top = FLOOR + a.drawY - (p.dog ? 34 : 80 * p.size) - (a.pose === 'hide' ? -34 : 0) - (st.props.cake?.on === e.who ? 52 : 0);
     } else if (e.who === 'ned' && st.props.window === 'ned') {
@@ -870,10 +895,20 @@ function drawBubbles(c, st, s) {
     if (e.who !== 'all' && e.who !== 'dog' && s - e.at < 0.9) {
       c.font = 'bold 10px system-ui, sans-serif';
       c.fillStyle = '#5d2e8c';
-      c.fillText(CAST[e.who].name, bx - w / 2 + 6 + c.measureText(CAST[e.who].name).width / 2, by - h / 2 - 7);
+      c.fillText(cast[e.who].name, bx - w / 2 + 6 + c.measureText(cast[e.who].name).width / 2, by - h / 2 - 7);
       c.font = 'bold 15px system-ui, sans-serif';
     }
   }
+}
+
+// The camera: a close-up now and then (for the punchlines). (Saves the canvas: restore it after.)
+export function camera(ctx, st, s) {
+  const c0 = st.cam, k = c0.dur ? ease(clamp01((s - c0.at) / c0.dur)) : 1, f = c0.from || c0;
+  const z = lerp(f.z, c0.z, k), cx = lerp(f.x, c0.x, k), cy = lerp(f.y, c0.y, k);
+  ctx.save();
+  ctx.translate(W0 / 2, H0 / 2);
+  ctx.scale(z, z);
+  ctx.translate(-Math.max(W0 / 2 / z, Math.min(W0 - W0 / 2 / z, cx)), -Math.max(H0 / 2 / z, Math.min(H0 - H0 / 2 / z, cy)));
 }
 
 // The episode at second s, on a canvas W × H.
@@ -885,13 +920,7 @@ export function drawSitcom(ctx, W, H, s) {
   if (st.set === 'titles') titles(ctx, s - st.setAt);
   else if (st.set === 'credits') credits(ctx, s - st.setAt);
   else {
-    // The camera: a close-up now and then (for the punchlines).
-    const c0 = st.cam, k = c0.dur ? ease(clamp01((s - c0.at) / c0.dur)) : 1, f = c0.from || c0;
-    const z = lerp(f.z, c0.z, k), cx = lerp(f.x, c0.x, k), cy = lerp(f.y, c0.y, k);
-    ctx.save();
-    ctx.translate(W0 / 2, H0 / 2);
-    ctx.scale(z, z);
-    ctx.translate(-Math.max(W0 / 2 / z, Math.min(W0 - W0 / 2 / z, cx)), -Math.max(H0 / 2 / z, Math.min(H0 - H0 / 2 / z, cy)));
+    camera(ctx, st, s);
     if (st.set === 'living') livingRoom(ctx, st, s);
     else kitchen(ctx, st, s);
     if (st.set === 'living' && !st.props.behindCouch) couch(ctx);
@@ -925,14 +954,22 @@ export function drawSitcom(ctx, W, H, s) {
 
 // ---------- The sound (for whoever is in the theater) ----------
 
-const FILES = { theme: 'sitcom-theme.mp3', laugh: 'sitcom-laugh.mp3', applause: 'sitcom-applause.mp3', aww: 'sitcom-aww.mp3' };
-const CUES = S.filter(e => e.kind === 'cue');
-const SAYS = S.filter(e => e.kind === 'say');
-const SFX = S.filter(e => e.kind === 'sfx');
+export const AUDIENCE = { laugh: 'sitcom-laugh.mp3', applause: 'sitcom-applause.mp3', aww: 'sitcom-aww.mp3' };
+const FILES = { theme: 'sitcom-theme.mp3', ...AUDIENCE };
 
+// (For The Blocksons by default; Now Showing passes its own script, files and cast. A line with
+// a clip plays its recording instead of the little "bwip" voices, and the recordings are fetched
+// the first time someone's in the theater for the show.)
 export class SitcomSound {
-  constructor(sounds) {
+  constructor(sounds, { script = S, files = FILES, cast = CAST } = {}) {
     this.sounds = sounds;
+    this.cast = cast;
+    this.cues = script.filter(e => e.kind === 'cue');
+    this.says = script.filter(e => e.kind === 'say' && !e.clip);
+    this.voices = script.filter(e => e.kind === 'say' && e.clip).map(e => ({ sound: e.clip, at: e.at, dur: e.dur, voice: true }));
+    this.sfx = script.filter(e => e.kind === 'sfx');
+    this.files = { ...files };
+    for (const v of this.voices) this.files[v.sound] = v.sound;
     this.buffers = {};
     this.loading = false;
     this.out = null;
@@ -944,7 +981,7 @@ export class SitcomSound {
   load(ctx) {
     if (this.loading) return;
     this.loading = true;
-    for (const [k, f] of Object.entries(FILES)) {
+    for (const [k, f] of Object.entries(this.files)) {
       fetch(asset(`sounds/${f}`)).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(buf => (this.buffers[k] = buf)).catch(() => {});
     }
   }
@@ -969,24 +1006,28 @@ export class SitcomSound {
     const prev = this.last;
     this.last = s;
     if (prev === null || s < prev || s - prev > 2) {
-      // (Just walked in, or the show started over: the theme song joins in where it's up to.)
+      // (Just walked in, or the show started over: the theme song joins in where it's up to, and
+      // so does whoever's talking.)
       this.stopAll(ctx);
-      for (const cue of CUES) if (cue.sound === 'theme' && s >= cue.at && s < cue.at + cue.dur - 1) this.play(ctx, cue, s - cue.at);
+      for (const cue of this.cues) if ((cue.sound === 'theme' || cue.join) && s >= cue.at && s < cue.at + cue.dur - 1) this.play(ctx, cue, s - cue.at);
+      for (const v of this.voices) if (s >= v.at && s < v.at + v.dur - 0.3) this.play(ctx, v, s - v.at);
       return;
     }
-    for (const cue of CUES) if (cue.at > prev && cue.at <= s) this.play(ctx, cue, 0);
-    for (const e of SFX) if (e.at > prev && e.at <= s) this.effect(ctx, e.name);
+    for (const cue of this.cues) if (cue.at > prev && cue.at <= s) this.play(ctx, cue, 0);
+    for (const v of this.voices) if (v.at > prev && v.at <= s) this.play(ctx, v, s - v.at);
+    for (const e of this.sfx) if (e.at > prev && e.at <= s) this.effect(ctx, e.name);
     // Little voices while people's words type out.
     this.blipT -= dt;
     if (this.blipT <= 0) {
       this.blipT = 0.085;
-      for (const e of SAYS) {
+      for (const e of this.says) {
         const typing = Math.min(e.dur * 0.6, [...e.text].length * 0.045);
-        if (s >= e.at && s < e.at + typing) this.blip(ctx, e.who === 'all' ? CAST[ORDER[Math.floor(Math.random() * 6)]].voice : CAST[e.who].voice, e.who === 'dog');
+        if (s >= e.at && s < e.at + typing) this.blip(ctx, e.who === 'all' ? CAST[ORDER[Math.floor(Math.random() * 6)]].voice : this.cast[e.who].voice, e.who === 'dog');
       }
     }
     // Fade out what's had its time.
-    for (const p of this.playing) if (!p.fading && s > p.cue.at + p.cue.dur - (p.cue.sound === 'theme' ? 1.5 : 0.2)) {
+    // (A voice just finishes by itself.)
+    for (const p of this.playing) if (!p.fading && !p.cue.voice && s > p.cue.at + p.cue.dur - (p.cue.sound === 'theme' ? 1.5 : 0.2)) {
       p.fading = true;
       p.gain.gain.setTargetAtTime(0, ctx.currentTime, p.cue.sound === 'theme' ? 0.5 : 0.45);
       p.src.stop(ctx.currentTime + 3);
@@ -996,10 +1037,11 @@ export class SitcomSound {
 
   play(ctx, cue, offset) {
     const buf = this.buffers[cue.sound];
+    offset += cue.from || 0;
     if (!buf || offset >= buf.duration) return;
     const src = ctx.createBufferSource(), gain = ctx.createGain();
     src.buffer = buf;
-    gain.gain.value = cue.sound === 'theme' ? 0.55 : 0.8;
+    gain.gain.value = cue.vol ?? (cue.voice ? 1 : cue.sound === 'theme' ? 0.55 : 0.8);
     src.connect(gain).connect(this.out);
     src.start(ctx.currentTime, offset);
     const p = { src, gain, cue };

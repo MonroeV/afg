@@ -24,15 +24,19 @@ const STAGE = [11, 32], OLD_STAGE = [6, 37];
 export const STAGE_IN_DOORWAYS = [];
 for (let u = OLD_STAGE[0]; u <= OLD_STAGE[1]; u++) if (u < STAGE[0] || u > STAGE[1]) for (const v of [LOBBY + 1, LOBBY + 2]) STAGE_IN_DOORWAYS.push([u, v]);
 // The shows: what's on, second by second, round and round (game time). Each one: a few
-// previews, the title, then the feature. Since v0.71 every other one is The Blocksons, a sitcom
-// (drawn by sitcom.js), and each feature runs for its own length.
+// previews, the title, then the feature. Since v0.71 every other one is a sitcom (The Blocksons,
+// drawn by sitcom.js; since v0.82 Now Showing too, nowshowing.js), and each feature runs for its
+// own length.
 export const SHOW = { previews: 18, title: 4 };
 export const SITCOM_LENGTH = 235; // (seconds: the whole episode, end credits and all)
-const SITCOM = { sitcom: true, title: 'The Blocksons 🏠', length: SITCOM_LENGTH };
+const SITCOM = { sitcom: 'blocksons', title: 'The Blocksons 🏠', length: SITCOM_LENGTH };
+// Since v0.82, a second sitcom, with real voices: Now Showing 🍿 (nowshowing.js).
+export const NOW_SHOWING_LENGTH = 150;
+const NOW_SHOWING = { sitcom: 'nowshowing', title: 'Now Showing 🍿', length: NOW_SHOWING_LENGTH };
 export const FEATURES = [
   SITCOM,
   { channel: 'Cartoons', title: 'Blocky Bunny Adventures 🐰', length: 128 },
-  SITCOM,
+  NOW_SHOWING,
   { channel: 'The Space Show 🚀', title: 'Journey to the Stars 🚀', length: 128 },
   SITCOM,
   { channel: 'Animal Friends 🦁', title: 'Wild Animal Friends 🦁', length: 128 },

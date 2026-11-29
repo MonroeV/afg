@@ -108,10 +108,10 @@ customize your character, drive cars, build anything and play with friends.
       a red carpet, a lobby with a snack counter (Usher Ollie: big popcorn, nachos, slushies),
       and a big dark theater with rows of seats stepping up toward the back, facing a **giant
       screen**. The shows run all day, the same for everyone: a few previews, the title, then
-      the feature (Blocky Bunny Adventures, Journey to the Stars, Wild Animal Friends), a new
-      one every couple of minutes. Right-click a seat to sit and watch 🍿 (Since v0.71 the stage
+      the feature (Blocky Bunny Adventures, Journey to the Stars, Wild Animal Friends, or one of
+      the sitcoms), a new one every couple of minutes. Right-click a seat to sit and watch 🍿 (Since v0.71 the stage
       under the screen stops short of the two doorways from the lobby: before, it blocked them.)
-      - **The Blocksons** 🏠 (since v0.71, every other show): a sitcom! Episode 1, "The Big
+      - **The Blocksons** 🏠 (since v0.71; every third show since v0.82): a sitcom! Episode 1, "The Big
         Surprise" (about 4 minutes): it's Grandpa Gus's birthday, and Barry, Pam, Penny and Max
         try to bake him a surprise cake without him finding out. Dad turns himself into a
         snowman with the flour, Ned from next door ("Howdy-doodle, neighbors!") falls in through
@@ -119,6 +119,16 @@ customize your character, drive cars, build anything and play with friends.
         the dog sends the cake flying. Opening titles with a theme song, speech bubbles, a
         studio audience laughing, clapping and going "awww" (made with Suno), little voices for
         everyone, and end credits. The sound is just for people in the theater.
+      - **Now Showing** 🍿 (since v0.82, once every six shows): a second sitcom, and the people really
+        talk! Episode 1, "Opening Night" (about 2½ minutes): it's the big premiere at a little
+        movie theater. Walt the manager (voiced by Blaine) wants everything PERFECT, Dot the
+        projectionist (Rochelle) reports the projector just went "sproing", Poppy at the snack
+        bar (Austin) has checked the popcorn forty times, Reggie the usher (Sebastian) would
+        rather act, and a customer in a very fake mustache (Daryl) turns out to be the movie's
+        star. Then the popcorn machine won't stop… Every line is a real voice (recorded with
+        VoiceStudio, see `tools/record-voices.py`); the theme song ("Now Showing!") and the
+        sound effects (the sproing, the door bell, popping popcorn, the projector) were made with
+        Suno. Walk in partway through and the voices and music join in where they're up to.
     - **BuildZone Mall** 🛍️ (since v0.67, inside the Outer Loop, sharing the Stadium's Loop Express
       stop): a big two-floor mall with a glass front and neon along the top, a parking lot, and a
       bright atrium in the middle (a fountain, plants, benches, a glass roof). **Escalators**
@@ -1260,7 +1270,9 @@ public/
     rocketui.js        The Space Center's rocket: countdown, liftoff, the ride to space, parachutes; museum planets
     stadiumui.js       The stadium's giant ball (and kicking it), the scoreboard and the cheering crowd
     cinemaui.js        The cinema's giant screen (the TV channels, big) and its marquee
-    sitcom.js          The Blocksons: the sitcom on the cinema's screen (cast, sets, script) and its sound
+    sitcom.js          The Blocksons: the sitcom on the cinema's screen (cast, sets, script) and the sitcoms' sound
+    nowshowing.js      Now Showing: the second sitcom (cast, sets, script), with recorded voices
+    nowshowing-lines.js  Now Showing's spoken lines: who says each, and how long its recording is
     golfui.js          Mini golf: your ball and putting it (the power meter), cups, flags, windmill, loop, scorecard
     firehose.js        Fires in town (flames, smoke, the 🔥 arrow) and the fire trucks' hoses
     guardcatch.js      Bodyguards keeping you off their land: caught and walked off, blown away, flushed out
@@ -1326,9 +1338,14 @@ public/
       cinema.js        The Starlight Cinema: marquee, lobby, theater, the show schedule (showAt)
       castle.js        Castle Brightstone: moat, drawbridge and levers, walls, spiral-stair towers, keep, dungeon, treasures
       firestation.js   The fire station: its building, the fire trucks' bays, and how often fires break out
-  sounds/              The engine recordings (each kind of engine at five speeds, looped)
+  sounds/              The engine recordings (each kind of engine at five speeds, looped), the
+                       sitcoms' music and sound effects, and the songs for the shower weather
+    nowshowing/        Now Showing's voices: one recording per line (l01.m4a…)
 tools/
   make-engine-sounds.py  Makes the engine recordings (needs numpy and ffmpeg; run it after changing a voice)
+  record-voices.py     Records Now Showing's lines with VoiceStudio (running on this computer, at
+                       localhost:3900) and writes their lengths into nowshowing-lines.js. Re-record
+                       one line with `python3 tools/record-voices.py l05` (macOS: uses afconvert)
 ```
 
 ### Ideas for what to add next
