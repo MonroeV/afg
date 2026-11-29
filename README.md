@@ -1153,6 +1153,19 @@ Drawing a 3D world is hard work for a computer, so the game tries not to do more
   **Lowest** is for slow computers (Auto picks it by itself on a computer that needs it).
 - Blocks buried inside other blocks (like the inside of a mountain) aren't drawn at all, so the
   mountains cost about as much to draw as their surface.
+- Only the parts of the world you could actually see are drawn (since v0.83: before, chunks well
+  past the haze were drawn too). On **Low** and **Lowest**, small things (lamps, furniture,
+  flowers, toys), vehicles and people far off aren't drawn either: they're most of the work. On
+  Lowest that halved the draw calls (from about 3,100 to 1,600 at the town square, 3,400 to 900 at
+  the airport) and the game's own work each frame. Medium and High look exactly as before.
+
+**Checking how heavy the game is** (for whoever works on it): with the server running,
+`node tools/perf-check.cjs` (needs Playwright: `npm install --no-save playwright` and
+`npx playwright install chromium`) stands at a few busy spots in a headless browser and prints
+the draw calls, triangles, the game's own work per frame (and which parts take it) and memory.
+`QUALITY=medium` (or low, high) checks another setting. A headless browser draws without a
+graphics chip, so its frame rate means nothing, but these numbers do: compare them before and
+after a change.
 
 ### Running the server on a Raspberry Pi
 

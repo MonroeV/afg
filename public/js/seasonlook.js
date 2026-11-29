@@ -79,7 +79,9 @@ export class SeasonLook {
   // shown part way between last season's look and this one's, one texture a frame; their looks
   // are worked out a little each frame first.
   updateTextures(s) {
-    const step = Math.round(s.mix * 8) / 8;
+    // (On Lowest: the textures change in two steps, not eight, and a little at a time.)
+    const steps = this.lite ? 2 : 8;
+    const step = Math.round(s.mix * steps) / steps;
     const from = step >= 1 ? s.i : s.last, to = s.i;
     const key = `${from}>${to}:${step}`;
     if (key !== this.key) {
@@ -89,7 +91,8 @@ export class SeasonLook {
     const job = this.job;
     if (!job?.names.length) return;
     const name = job.names[0];
-    if (!prepareSeason(name, job.from, 24) || !prepareSeason(name, job.to, 24)) return;
+    const rows = this.lite ? 8 : 24;
+    if (!prepareSeason(name, job.from, rows) || !prepareSeason(name, job.to, rows)) return;
     paintSeason(this.textures, name, job.from, job.to, job.step);
     job.names.shift();
   }

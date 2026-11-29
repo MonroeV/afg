@@ -29,6 +29,12 @@ const GEOMETRY = {
 };
 const PICTURE_BOX = [-0.45, 0.16, -0.5, 0.45, 0.84, -0.44];
 
+// Small things (lamps, furniture, flowers, toys…: models, plants and pictures) that can go
+// undrawn further off on the lower graphics settings. Not the ones that are part of how a place
+// looks, or that you travel on: stairs, slides, the steeple, elevators, the ski lift, train stops.
+const NOT_PROPS = new Set([149, 146, 145, 103, 90, 147]);
+const isProp = (def, id) => ['model', 'plant', 'picture'].includes(def?.shape) && !NOT_PROPS.has(id);
+
 export const RAILING = 54;
 
 // The railings on a railing or floor block. (A speed pad's meta is the way it points, so it
@@ -703,6 +709,7 @@ export class World {
         geometry: (def.shape === 'model' ? modelGeometry(modelName(v, renderKey)) : def.shape === 'rail' ? railGeometry(blockMeta(v)) : GEOMETRY[def.shape || 'cube']).clone(),
         material: this.materials[renderKey] ?? this.materials[blockId(v)],
         center: new THREE.Vector3(cx, (WORLD.maxY + 1) / 2, cz),
+        prop: isProp(def, blockId(v)), // (a small thing: see updateVisibility)
       };
       this.grow(layer, 64);
     }
@@ -998,10 +1005,15 @@ export class World {
   }
 
   // Hides chunks that are lost in the fog anyway.
+  // Only the parts of the world you could see are drawn: a chunk counts by its nearest edge (it
+  // used to be its middle plus a lot of slack, which drew chunks well past the haze). Small things
+  // (lamps, furniture, flowers…) can be drawn less far than buildings: propView, set by the
+  // graphics setting (since v0.83: on Lowest and Low they're the biggest cost of all).
   updateVisibility(position, distance) {
-    const max = distance + CHUNK * 0.75;
+    const props = Math.min(distance, this.propView ?? Infinity) + 2, all = distance + 2;
     for (const layer of Object.values(this.layers)) {
-      const dx = layer.center.x - position.x, dz = layer.center.z - position.z;
+      const dx = Math.max(0, Math.abs(layer.center.x - position.x) - CHUNK / 2), dz = Math.max(0, Math.abs(layer.center.z - position.z) - CHUNK / 2);
+      const max = layer.prop ? props : all;
       layer.mesh.visible = layer.keys.length > 0 && dx * dx + dz * dz < max * max;
     }
   }

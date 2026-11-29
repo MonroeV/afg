@@ -184,12 +184,14 @@ let seasonLook = null, worldDay = 0; // the seasons (the server counts the days)
 // shadowEvery: shadows are redrawn every this many frames (they barely change between two).
 // view: how far you can see (the haze comes in to there); live: how many times a second the BZ
 // Live camera's picture on the TVs is drawn (it's the whole town drawn a second time).
-// Lowest is for slow computers (since v0.78).
+// Lowest is for slow computers (since v0.78). props, things, people (since v0.83): how far off
+// small things (lamps, furniture, flowers), vehicles and people are drawn, on the lower settings:
+// they're most of what there is to draw.
 const QUALITY = {
   high: { pixelRatio: 1.5, shadowMap: 2048, shadowSoftness: 3, shadowEvery: 2, lamps: 8, bloom: true, reflections: 128, reflectEvery: 2, live: 12 },
   medium: { pixelRatio: 1, shadowMap: 1024, shadowSoftness: 2, shadowEvery: 3, lamps: 6, bloom: true, reflections: 64, reflectEvery: 4, live: 12 },
-  low: { pixelRatio: 0.75, shadowMap: 0, shadowSoftness: 1, shadowEvery: 4, lamps: 3, bloom: false, reflections: 0, view: 140, live: 12 },
-  lowest: { pixelRatio: 0.6, shadowMap: 0, shadowSoftness: 1, shadowEvery: 4, lamps: 2, bloom: false, reflections: 0, view: 90, live: 3 },
+  low: { pixelRatio: 0.75, shadowMap: 0, shadowSoftness: 1, shadowEvery: 4, lamps: 3, bloom: false, reflections: 0, view: 140, live: 12, props: 70, things: 90, people: 90 },
+  lowest: { pixelRatio: 0.6, shadowMap: 0, shadowSoftness: 1, shadowEvery: 4, lamps: 2, bloom: false, reflections: 0, view: 90, live: 3, props: 40, things: 55, people: 55 },
 };
 const quality = () => QUALITY[settings.quality] || QUALITY.high;
 function applyQuality() {
@@ -7030,11 +7032,15 @@ function frame(timestamp) {
   // instead of stopping (and fewer cars are drawn).
   if (quality().view && scene.fog.far > quality().view) scene.fog.far = quality().view;
   const viewDist = scene.fog.far;
+  world.propView = quality().props || Infinity;
   world.updateVisibility(camera.position, viewDist);
   world.update(dt);
   for (const a of avatars.list.values()) a.fishing = a.sitting && !!BLOCKS[blockId(itemOf(world.get(Math.floor(a.pos.x), Math.floor(a.pos.y + 0.5), Math.floor(a.pos.z))))]?.fishing;
   avatars.update(dt, time);
   for (const a of npcs.values()) a.update(dt, time);
+  // (On the lower settings, people far off aren't drawn: each is a lot of little parts.)
+  const peopleView = (quality().people || Infinity) ** 2;
+  for (const a of [...npcs.values(), ...avatars.list.values()]) a.root.visible = a.pos.distanceToSquared(camera.position) < peopleView;
   gameUI.update(); // (the game's countdown)
   if (inGame) {
     updateCoins(dt, time);
@@ -7065,7 +7071,7 @@ function frame(timestamp) {
     airportLights.update(performance.now() / 1000, camera.position, 1 - sky.dayK);
     updateChurch(dt, time);
   }
-  cars.setView(camera.position, scene.fog.far);
+  cars.setView(camera.position, Math.min(scene.fog.far, quality().things || Infinity));
   if (inGame) questHud.update(time, player, camera, npcs);
   cars.setPoliceLights(quality().lamps >= 6); // (police lights light up the street, except on Low)
   cars.update(dt, time, nightK, myCar?.id);
