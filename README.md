@@ -844,7 +844,13 @@ customize your character, drive cars, build anything and play with friends.
   showing), Fun Land, the stadium, the space center, Casa Fiesta (free tacos on Tuesdays!), the
   church (Sunday meetings) and lots more. Since v0.81 her news is about what's really happening:
   who just earned a badge, got a new home, bought an airplane or claimed a car, who's winning the
-  holiday treat hunt, plus the weather (and the next holiday), fun facts and jokes. She talks
+  holiday treat hunt, plus the weather (and the next holiday), fun facts and jokes. Since v0.84
+  she has lots more: about 40 jokes, 40 fun facts (about BuildZone and the real world), riddles
+  (the answer comes next), an animal of the day, and town reports (how many builders are on, coins
+  lying around, the lap and golf records). More real news too: new lap and golf records, goals at
+  the stadium, rare fish, castle treasure, pizza deliveries and players coming back. And when
+  she interviews you, she asks about you: your pet, your badges, your land, your vehicles, your
+  fish and the holiday treats you've found. She talks
   every 12 to 16 seconds, and her words only show in your chat when you're within 10 blocks of
   her. She never pops up next to you any more: **walk up to her** (and stay a couple of seconds)
   and she interviews you ("Breaking news! I'm here with Mia, one of the best builders in

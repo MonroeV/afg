@@ -1606,6 +1606,10 @@ export class GameRoom {
         this.progress(by, 'soccer', 'goals');
       }
       this.broadcast({ t: 'goal', team: scored, score: b.score, by: by?.name || '' });
+      if (by && Date.now() - (this.goalNewsAt || 0) > 60000) {
+        this.goalNewsAt = Date.now();
+        this.npcs.headline(`GOAL! ${by.name} scored for the ${scored} team at the stadium! It's ${b.score.red} to ${b.score.blue}! ⚽`);
+      }
       this.log(`GOAL for ${scored}${by ? ` (${by.name})` : ''}: ${b.score.red}-${b.score.blue}`);
     }
     b.send -= dt;
@@ -1689,7 +1693,10 @@ export class GameRoom {
       this.wallet(client).coins += coins;
       this.sendWallet(client);
       this.broadcast({ t: 'kart_board', board: this.laps.map(r => [r.name, r.ms]) });
-      if (record) this.broadcast({ t: 'chat', system: true, text: `🏆 ${client.name} set a new lap record at Thunder Raceway: ${(ms / 1000).toFixed(2)}s! 🏎️` });
+      if (record) {
+        this.broadcast({ t: 'chat', system: true, text: `🏆 ${client.name} set a new lap record at Thunder Raceway: ${(ms / 1000).toFixed(2)}s! 🏎️` });
+        this.npcs.headline(`${client.name} just set a new lap record at Thunder Raceway: ${(ms / 1000).toFixed(1)} seconds! 🏎️🏆`);
+      }
       this.onDirty();
     }
     client.send({ t: 'kart_lap', ms, best: best ? ms : mine.ms, coins, record });
@@ -2451,6 +2458,8 @@ export class GameRoom {
       this.disconnect(old);
       old.drop?.();
     }
+    const lastSeen = this.names[nameKey(client.name)];
+    if (lastSeen && Date.now() - lastSeen > 24 * 3600 * 1000) this.npcs.headline(`Welcome back to BuildZone, ${client.name}! We missed you! 👋`);
     this.seen(client.name);
     // Your best friend (from Friendship Park) comes along again.
     const pal = this.palOf(client);
@@ -3578,7 +3587,10 @@ export class GameRoom {
       if (best) {
         this.golfBoard = this.golfBoard.filter(r => r.key !== key).concat({ name: client.name, key, total }).sort((a, b) => a.total - b.total).slice(0, GOLF_BOARD);
         this.broadcast({ t: 'golf_board', board: this.golfBoard.map(r => [r.name, r.total]) });
-        if (record) this.broadcast({ t: 'chat', system: true, text: `⛳ ${client.name} played the best round ever at Putt Putt Paradise: ${total}! 🏆` });
+        if (record) {
+          this.broadcast({ t: 'chat', system: true, text: `⛳ ${client.name} played the best round ever at Putt Putt Paradise: ${total}! 🏆` });
+          this.npcs.headline(`${client.name} played the best round ever at Putt Putt Paradise: just ${total}! ⛳🏆`);
+        }
       }
       client.send({ t: 'golf_round', total, coins, best, record });
       this.onDirty();
@@ -3654,6 +3666,7 @@ export class GameRoom {
       this.sendWallet(client);
       this.progress(client, 'castle', 'treasure', found.length, true);
       client.send({ t: 'treasure', i, n: found.length, of: c.treasures.length, coins: TREASURE_COINS });
+      this.npcs.headline(found.length === c.treasures.length ? `${client.name} found ALL the castle's treasures! 👑🏆` : `${client.name} found castle treasure number ${found.length}! 🏆🏰`);
       this.onDirty();
     },
 
@@ -3769,6 +3782,9 @@ export class GameRoom {
       this.progress(client, 'pizza', 'deliver');
       if (fast) this.progress(client, 'pizza', 'fast');
       this.log(`${client.name} delivered a pizza (+${coins} coins)`);
+      client.pizzas = (client.pizzaDay === this.day ? client.pizzas || 0 : 0) + 1;
+      client.pizzaDay = this.day;
+      if (client.pizzas % 5 === 0) this.npcs.headline(`${client.name} has delivered ${client.pizzas} pizzas today! Chef Rosa is so proud! 🍕`);
       this.onDirty();
     },
 
@@ -3934,7 +3950,10 @@ export class GameRoom {
       if (fish.coins > 0) this.progress(client, 'nature', 'fish');
       this.progress(client, 'nature', 'kinds', w.fish.filter(f => f !== 'Old Boot').length, true);
       client.send({ t: 'fish_caught', name: fish.name, icon: fish.icon, coins: fish.coins, isNew, kinds: w.fish.length, of: FISH.length, rare: fish.chance <= 3 });
-      if (fish.chance <= 3) this.broadcast({ t: 'chat', system: true, text: `🎣 ${client.name} caught a ${fish.name}! ${fish.icon}` }, client);
+      if (fish.chance <= 3) {
+        this.broadcast({ t: 'chat', system: true, text: `🎣 ${client.name} caught a ${fish.name}! ${fish.icon}` }, client);
+        this.npcs.headline(`${client.name} caught a super rare ${fish.name}! ${fish.icon}🎣`);
+      }
       this.onDirty();
     },
 

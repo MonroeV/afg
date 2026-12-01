@@ -13,6 +13,7 @@ import { SHOWERS } from './weather.js';
 import { HOLIDAYS, nextGameHoliday } from './holidays.js';
 import { showAt } from './cinema.js';
 import { gameTime } from './train.js';
+import { VEHICLES } from './vehicles.js';
 import { buildMap, route, nearestNode, cellKey, cellFlags, doorAt, nearGarage, STAND, DOOR, CLIMB, RIDE } from './homenav.js';
 import { inZone } from './secretbase.js';
 import { RESIDENTS } from './residents.js';
@@ -457,8 +458,10 @@ const GUEST_LINES = name => [
   `${name}, you're a star! ⭐ Back to you in the studio!`,
 ];
 
-// Now and then, between the news: did you know, and a joke. (Since v0.81.)
+// Now and then, between the news: did you know, a joke, a riddle, an animal fact. (Since v0.81;
+// lots more since v0.84.)
 const FACTS = [
+  // About BuildZone: things to find out.
   'Did you know? Plant a lone log on the grass and it grows into a tree! 🌳',
   'Did you know? Paint any side of a block a different color with the Paint Brush! 🖌️',
   'Did you know? Gold coins hide all over town, and diamonds are worth 5! 💎',
@@ -467,6 +470,41 @@ const FACTS = [
   'Did you know? Water your garden and it grows faster in spring! 🌱',
   'Did you know? Snowball fights happen in winter! Throw one! ⛄',
   'Did you know? Clubs give you badges and special perks! 🏅',
+  'Did you know? There are golden treasures hidden all over the castle! 🏰',
+  'Did you know? You can jump out of a helicopter and open a parachute! 🪂',
+  'Did you know? Airplanes fill up with fuel at the pumps by the apron! ⛽',
+  'Did you know? The Loop Express train goes all the way round town! 🚂',
+  'Did you know? You can fish from the stools by the lake! Some fish are super rare! 🎣',
+  'Did you know? Chef Rosa pays coins for every pizza you deliver! 🍕',
+  'Did you know? You can swim in deep water! Splash! 🏊',
+  'Did you know? The cinema shows a new movie every few minutes! 🎬',
+  'Did you know? Flowers only grow in the earth. Indoors, use a Flower Pot! 🌷',
+  'Did you know? Vehicles stuck in a squeeze pop free all by themselves! ✨',
+  'Did you know? Your pet can learn tricks at the Pet Shop! 🐶',
+  'Did you know? Feeding the zoo animals makes them really happy! 🦒',
+  'Did you know? Ms. Lee at the school has quiz questions for you! ✏️',
+  'Did you know? On Taco Tuesday the first tacos are free! 🌮',
+  // About the real world.
+  'Fun fact! An octopus has three hearts! 🐙',
+  'Fun fact! Honey never goes bad. Archaeologists have found honey thousands of years old! 🍯',
+  'Fun fact! A day on Venus is longer than a whole year on Venus! 🪐',
+  'Fun fact! Bananas are berries, but strawberries are not! 🍌',
+  'Fun fact! Sea otters hold hands when they sleep so they don\'t float away! 🦦',
+  'Fun fact! A group of flamingos is called a flamboyance! 🦩',
+  'Fun fact! You can\'t hum while holding your nose. Try it! 👃',
+  'Fun fact! Cows have best friends and get sad when they\'re apart! 🐄',
+  'Fun fact! The Moon has moonquakes! 🌕',
+  'Fun fact! Butterflies taste with their feet! 🦋',
+  'Fun fact! A snail can sleep for three years! 🐌',
+  'Fun fact! The Eiffel Tower grows a little taller in the summer heat! 🗼',
+  'Fun fact! Penguins give pebbles as presents! 🐧',
+  'Fun fact! Your nose can remember about 50,000 different smells! 👃',
+  'Fun fact! Sharks were around before trees were! 🦈',
+  'Fun fact! A bolt of lightning is hotter than the surface of the Sun! ⚡',
+  'Fun fact! Koalas sleep up to 22 hours a day! 🐨',
+  'Fun fact! There are more stars in space than grains of sand on all of Earth\'s beaches! ✨',
+  'Fun fact! A baby kangaroo is about the size of a jelly bean when it\'s born! 🦘',
+  'Fun fact! Some turtles can breathe through their bottoms! 🐢',
 ];
 const JOKES = [
   'Joke time! Why did the cookie go to the doctor? It felt crummy! 🍪',
@@ -475,14 +513,95 @@ const JOKES = [
   'Joke time! What do you call a bear with no teeth? A gummy bear! 🐻',
   "Joke time! Why can't a bike stand up by itself? It's two tired! 🚲",
   'Joke time! What did the ocean say to the beach? Nothing, it just waved! 🌊',
-  'Joke time! How do you build a house for a duck? With quack-ers... I mean crackers! 🦆',
   'Joke time! What has hands but cannot clap? A clock! ⏰',
+  'Joke time! Why did the scarecrow win an award? He was outstanding in his field! 🌾',
+  'Joke time! What do you call a dog that does magic? A labracadabrador! 🐕',
+  'Joke time! Why did the math book look sad? It had too many problems! 📚',
+  'Joke time! What do you call cheese that isn\'t yours? Nacho cheese! 🧀',
+  'Joke time! Why don\'t eggs tell jokes? They\'d crack each other up! 🥚',
+  'Joke time! What did one wall say to the other? I\'ll meet you at the corner! 🧱',
+  'Joke time! Why did the builder bring a ladder to school? To go to high school! 🪜',
+  'Joke time! What kind of tree fits in your hand? A palm tree! 🌴',
+  'Joke time! How does the moon cut his hair? Eclipse it! 🌙',
+  'Joke time! What do you call a fish with no eyes? A fsh! 🐠',
+  'Joke time! Why did the banana go to the doctor? It wasn\'t peeling well! 🍌',
+  'Joke time! What do you call a pig that does karate? A pork chop! 🐷',
+  'Joke time! Why are ghosts bad at lying? You can see right through them! 👻',
+  'Joke time! What do cows read? Cattle-logs! 🐮',
+  'Joke time! What do you call a sleeping bull? A bulldozer! 🐂',
+  'Joke time! Why did the golfer wear two pairs of pants? In case he got a hole in one! ⛳',
+  'Joke time! How do you make a tissue dance? Put a little boogie in it! 🤧',
+  'Joke time! What do you call a train carrying gum? A chew-chew train! 🚂',
+  'Joke time! What did the zero say to the eight? Nice belt! 8️⃣',
+  'Joke time! Why did the tomato blush? It saw the salad dressing! 🍅',
+  'Joke time! What do you call an alligator in a vest? An investigator! 🐊',
+  'Joke time! What did the left eye say to the right eye? Between us, something smells! 👀',
+  'Joke time! How do astronauts throw a party? They planet! 🪐',
+  'Joke time! Why did the kid bring a ladder to the store? Prices were going up! 🛒',
+  'Joke time! What do you call a snowman with a six-pack? An abdominal snowman! ⛄',
+  'Joke time! What did the pizza say to the topping? I never sausage a pretty face! 🍕',
+  'Joke time! Why can\'t Elsa have a balloon? She\'ll let it go! 🎈',
+  'Joke time! What do bees chew? Bumble gum! 🐝',
+  'Joke time! Why did the cow cross the road? To get to the udder side! 🐄',
+  'Joke time! How do you talk to a giant? Use big words! 🦒',
+  'Joke time! What do you call a duck that gets all A\'s? A wise quacker! 🦆',
+  'Joke time! Why was the broom late? It over-swept! 🧹',
+  'Joke time! What kind of music do planets like? Neptunes! 🎵',
 ];
+// [question, answer]: the answer is her next line.
+const RIDDLES = [
+  ['Riddle time! What has keys but can\'t open locks? 🤔', 'A piano! 🎹'],
+  ['Riddle time! What gets wetter the more it dries? 🤔', 'A towel! 🛁'],
+  ['Riddle time! What has a neck but no head? 🤔', 'A bottle! 🍾'],
+  ['Riddle time! What can you catch but not throw? 🤔', 'A cold! 🤧'],
+  ['Riddle time! What goes up but never comes down? 🤔', 'Your age! 🎂'],
+  ['Riddle time! What has one eye but can\'t see? 🤔', 'A needle! 🪡'],
+  ['Riddle time! What has lots of teeth but can\'t bite? 🤔', 'A comb! 💇'],
+  ['Riddle time! What runs but never walks? 🤔', 'A river! 🏞️'],
+  ['Riddle time! What is full of holes but still holds water? 🤔', 'A sponge! 🧽'],
+  ['Riddle time! What has hands but can\'t hold anything? 🤔', 'A clock! 🕰️'],
+  ['Riddle time! What can travel all around the world while staying in a corner? 🤔', 'A stamp! ✉️'],
+  ['Riddle time! What has legs but doesn\'t walk? 🤔', 'A table! 🪑'],
+  ['Riddle time! What building has the most stories? 🤔', 'The library! 📚'],
+  ['Riddle time! What has a head and a tail but no body? 🤔', 'A coin! 🪙'],
+  ['Riddle time! What kind of room has no doors or windows? 🤔', 'A mushroom! 🍄'],
+  ['Riddle time! What gets bigger the more you take away? 🤔', 'A hole! 🕳️'],
+];
+const ANIMALS = [
+  "Animal of the day: the giraffe! Its tongue is so long it can lick its own ears! 🦒",
+  'Animal of the day: the elephant! It can hear with its feet! 🐘',
+  'Animal of the day: the penguin! It can jump almost two meters out of the water! 🐧',
+  'Animal of the day: the lion! Its roar can be heard eight kilometers away! 🦁',
+  'Animal of the day: the zebra! No two zebras have the same stripes! 🦓',
+  'Animal of the day: the panda! It eats bamboo for about 12 hours every day! 🐼',
+  'Animal of the day: the monkey! Some monkeys use rocks as tools to crack nuts! 🐒',
+  'Animal of the day: the chicken! It can remember more than 100 faces! 🐔',
+  'Animal of the day: the pig! Pigs are super smart and can learn their names! 🐷',
+  'Animal of the day: the horse! Horses can sleep standing up! 🐴',
+  'Animal of the day: the hummingbird! It can fly backwards! 🐦',
+  'Animal of the day: the dolphin! Dolphins have names for each other! 🐬',
+  'Animal of the day: the bunny! Happy bunnies jump and twist in the air. It\'s called a binky! 🐰',
+  'Animal of the day: the polar bear! Its skin is black under all that white fur! 🐻‍❄️',
+  'Animal of the day: the owl! It can turn its head almost all the way around! 🦉',
+];
+const shuffle = list => {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+// A line from a list that hasn't been said yet (when they all have, that list starts over).
+// used: what's been said, shared by all the lists (each list only clears its own).
 const pickFrom = (list, used) => {
-  const fresh = list.filter(l => !used.has(l));
-  const pick = (fresh.length ? fresh : list)[Math.floor(Math.random() * (fresh.length || list.length))];
+  let fresh = list.filter(l => !used.has(l));
+  if (!fresh.length) {
+    for (const l of list) used.delete(l);
+    fresh = list;
+  }
+  const pick = fresh[Math.floor(Math.random() * fresh.length)];
   used.add(pick);
-  if (used.size >= list.length) used.clear();
   return pick;
 };
 
@@ -1874,8 +1993,8 @@ export class NpcCrew {
       if (c.skyeNearT < 2 || now - (c.skyeInterviewAt || 0) < INTERVIEW_GAP) continue;
       c.skyeInterviewAt = now;
       c.skyeNearT = 0;
-      n.story = { key: n.story?.key, label: `with ${c.name}`, guest: c.id, lines: GUEST_LINES(c.name), i: 0 };
-      n.beatT = 4 * 9 + 4;
+      n.story = { key: n.story?.key, label: `with ${c.name}`, guest: c.id, lines: this.guestLines(c), i: 0 };
+      n.beatT = n.story.lines.length * 9 + 4;
       n.lineT = 0.8;
       this.face(n, c.pos[0], c.pos[2]);
       this.room.broadcast({ t: 'news', place: n.story.label, guest: c.id });
@@ -1928,7 +2047,7 @@ export class NpcCrew {
     if (h && (news ? Math.random() < 0.35 : Math.random() < 0.6)) lines.push(this.holidayLine(h));
     lines.push(pickFrom(place.slice(1), used));
     if (!news && Math.random() < 0.6) lines.push(pickFrom(place.slice(1), used));
-    if (Math.random() < 0.55) lines.push(this.feature(used));
+    if (Math.random() < 0.6) lines.push(...[this.feature(used)].flat());
     lines.push(pickOne(SIGN_OFFS));
     return [...new Set(lines)];
   }
@@ -1954,16 +2073,61 @@ export class NpcCrew {
       : `${h.icon} It's ${h.name}! ${h.treat.icon} ${h.treat.name[0].toUpperCase()}${h.treat.name.slice(1)} are hidden all over town. Go find them!`;
   }
 
-  // The weather (and what's coming up), a fun fact, or a joke.
+  // Something between the news (since v0.81; more since v0.84): the weather (and what's coming
+  // up), how the town's doing, a fun fact, a joke, a riddle (the answer comes next), or an animal.
+  // An array is two lines in a row.
   feature(used) {
     const r = Math.random();
-    if (r < 0.34) {
+    if (r < 0.14) {
       const room = this.room, se = seasonAt(room.day, room.time), next = nextGameHoliday(room.day);
       const sky = room.weather?.rain ? (room.snowing?.() ? 'snowing! ❄️' : 'raining! ☔') : `${SEASONS[se.i]} ${SEASON_ICONS[se.i]}`;
       const soon = next && !room.holiday ? ` Coming up: ${HOLIDAYS[next[0]].name} ${HOLIDAYS[next[0]].icon} ${next[1] === 1 ? 'tomorrow' : `in ${next[1]} days`}!` : '';
       return `Here's the weather: it's ${sky}${soon}`;
     }
-    return pickFrom(r < 0.67 ? FACTS : JOKES, used);
+    if (r < 0.26) return this.townReport() || pickFrom(FACTS, used);
+    if (r < 0.5) return pickFrom(FACTS, used);
+    if (r < 0.74) return pickFrom(JOKES, used);
+    if (r < 0.88) return pickFrom(RIDDLES, used);
+    return pickFrom(ANIMALS, used);
+  }
+
+  // How the town's doing, from the game itself.
+  townReport() {
+    const room = this.room, out = [];
+    const online = [...room.clients.values()].filter(c => c.joined).length;
+    if (online > 1) out.push(`Town report: there are ${online} builders in BuildZone right now! Say hi! 👋`);
+    if (room.coins?.size) out.push(`Town report: ${room.coins.size} coins are lying around town. Go find them! 🪙`);
+    const lap = room.laps?.[0];
+    if (lap) out.push(`Town report: the lap record at Thunder Raceway is ${(lap.ms / 1000).toFixed(1)} seconds, set by ${lap.name}! 🏎️`);
+    const golf = room.golfBoard?.[0];
+    if (golf) out.push(`Town report: the best round at Putt Putt Paradise is ${golf.total}, by ${golf.name}! ⛳`);
+    const homes = (room.claims || []).filter(c => c.createdAt && !c.vacation).length; // (players' land: the town's own places have no date)
+    if (homes > 2) out.push(`Town report: ${homes} builders have their own land in town! 🏠`);
+    return out.length ? pickOne(out) : null;
+  }
+
+  // An interview, about the person she's talking to (since v0.84): their pet, badges, land,
+  // vehicles, fish, the holiday treats they've found, what they're riding. Three of those (or the
+  // usual questions), between her hello and her sign-off.
+  guestLines(c) {
+    const room = this.room, name = c.name, w = room.wallet(c), about = [];
+    const pet = c.look?.pet;
+    if (pet && pet !== 'none') about.push(pet === 'dragon' ? `${name}, is that a real baby dragon?! 🐉 Amazing!` : `Is that your ${PET_WORDS[pet] || pet}, ${name}? So cute! 🐾`);
+    const badges = w?.badges?.length || 0;
+    if (badges) about.push(badges === 1 ? `I hear you earned a club badge, ${name}! 🏅` : `${name} has ${badges} club badges! What a star! 🏅`);
+    if (room.homeOf?.(c)) about.push(`${name} has their very own land in town! What are you building there? 🏠`);
+    const rides = room.ownedVehicles?.(nameKey(name)) || [];
+    if (rides.length) about.push(rides.length === 1 ? `Nice ride, ${name}! I've seen your ${VEHICLES[rides[0].kind]?.name || 'vehicle'} around town! 🚗` : `${name} owns ${rides.length} vehicles! Which is your favorite? 🚗`);
+    const fish = (w?.fish || []).filter(f => f !== 'Old Boot').length;
+    if (fish > 1) about.push(`${name} has caught ${fish} kinds of fish! What's the biggest? 🎣`);
+    const h = HOLIDAYS[room.holiday], treats = room.treatCounts?.get(nameKey(name));
+    if (h && treats) about.push(`${name} has found ${treats} ${h.treat.name} this ${h.name.replace(/^the /, '')}! ${h.treat.icon}`);
+    const riding = [...room.vehicles.values()].find(v => v.driver === c.id);
+    if (riding) about.push(`Look at ${name} in that ${VEHICLES[riding.kind]?.name || 'vehicle'}! Beep beep! 🚙`);
+    const general = GUEST_LINES(name);
+    const middle = shuffle(about).slice(0, 3);
+    for (const line of [general[1], general[2]]) if (middle.length < 3) middle.push(line);
+    return [general[0], ...middle, general[3]];
   }
 
   // Where Skye stands to interview someone: a few blocks away and off to one side of where
