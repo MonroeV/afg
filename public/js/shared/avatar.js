@@ -58,7 +58,12 @@ export const DEFAULT_LOOK = {
 const isColor = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
 
 // Player names: letters, numbers, spaces, dashes and dots, up to 16 characters.
-export const cleanName = s => String(s ?? '').replace(/[^\w \-.]/g, '').trim().slice(0, 16) || 'Builder';
+// (A name is also how someone's coins, land and spot are looked up, so it can't be one of the
+// words every JavaScript object already has: "constructor" or "__proto__" would break that.)
+export const cleanName = s => {
+  const name = String(s ?? '').replace(/[^\w \-.]/g, '').trim().slice(0, 16) || 'Builder';
+  return name.toLowerCase() in Object.prototype ? `${name.slice(0, 15)}1` : name;
+};
 
 export const PET_COLORS = ['#d7a86e', '#8d5a34', '#f5f5f5', '#424242', '#ff9a3c', '#f8bbd0', '#9e9e9e', '#7cb342', '#8e24aa', '#26c6da'];
 

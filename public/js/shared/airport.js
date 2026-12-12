@@ -184,7 +184,9 @@ export function findBigSite({ L, D, tall, near, get, canUse }) {
         for (let v = 0; v <= D && !any; v++) {
           const [x, z] = edge.at(i, v);
           if (x < WORLD.min + 2 || x > WORLD.max - 2 || z < WORLD.min + 2 || z > WORLD.max - 2 || !canUse(x, z)) any = 1;
-          for (let y = 0; y < Math.min(tall, 6) && !any; y++) if (get(x, y, z)) any = 1; // (anything built reaches down near the ground)
+          // (Anything built reaches down near the ground. The new world's get can tell at once.)
+          else if (get.lowBusy) any = get.lowBusy(x, z, tall) ? 1 : 0;
+          else for (let y = 0; y < Math.min(tall, 6) && !any; y++) if (get(x, y, z)) any = 1;
         }
         busyCols[i + 1] = busyCols[i] + any;
       }

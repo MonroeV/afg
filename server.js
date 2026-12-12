@@ -95,13 +95,34 @@ function versionedPage(html) {
     .replace('src="js/main.js"', `src="js/main.js?v=${v['js/main.js'] || BUILD}"`);
 }
 
+// (A strange request, like a mistyped address, gets an error page: it can never stop the server.)
 const server = http.createServer((req, res) => {
+  try {
+    serve(req, res);
+  } catch (err) {
+    console.error(`Bad request ${JSON.stringify(String(req.url).slice(0, 100))}: ${err.message}`);
+    if (!res.headersSent) res.writeHead(400).end('Bad request');
+    else res.destroy();
+  }
+});
+
+function serve(req, res) {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname === '/api/characters') {
     charactersApi(req, res);
     return;
   }
-  let pathname = decodeURIComponent(url.pathname);
+  let pathname;
+  try {
+    pathname = decodeURIComponent(url.pathname);
+  } catch {
+    res.writeHead(400).end('Bad request');
+    return;
+  }
+  if (pathname.includes('\0')) {
+    res.writeHead(400).end('Bad request');
+    return;
+  }
   if (pathname === '/') pathname = '/index.html';
 
   const root = STATIC_ROOTS.find(r => pathname.startsWith(r.prefix));
@@ -167,7 +188,7 @@ const server = http.createServer((req, res) => {
     res.on('close', () => stream.destroy()); // (they stopped listening: stop reading)
     stream.pipe(res);
   });
-});
+}
 
 // ---------- Saving and loading ----------
 
@@ -229,7 +250,7 @@ function loadWorld() {
     data = JSON.parse(text);
   } catch {
     console.error(`${WORLD_FILE} could not be read, so the server won't start (to keep your world safe).`);
-    console.error('Restore it from one of the backups in the data folder, or move it away to start a new world.');
+    console.error('Copy the newest backup from data/backups over it (or move it away to start a new world).');
     process.exit(1);
   }
   const version = Array.isArray(data) ? 1 : data.version;
@@ -300,9 +321,14 @@ function charactersApi(req, res) {
     try {
       msg = JSON.parse(body);
     } catch {
+      msg = null;
+    }
+    if (!msg || typeof msg !== 'object' || Array.isArray(msg)) {
       sendJson(res, 400, { error: 'bad json' });
       return;
     }
+    // (Forget whoever hasn't saved for a while, so this list doesn't grow forever.)
+    for (const [who, c] of saveCounts) if (now - c.since > 10 * 60 * 1000) saveCounts.delete(who);
     const result = characters.save({
       name: msg.name,
       look: msg.look,
@@ -365,7 +391,11 @@ setInterval(() => {
 let last = Date.now();
 setInterval(() => {
   const now = Date.now();
-  room.tick((now - last) / 1000);
+  try {
+    room.tick((now - last) / 1000);
+  } catch (err) {
+    oops('the game clock', err);
+  }
   last = now;
 }, 1000 / 30);
 
@@ -376,5 +406,63 @@ function shutdown() {
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 
+// A mistake in the game's code shouldn't stop the server for everyone: it's written down (the
+// same one at most once a minute, so the log doesn't fill up), the world is saved straight
+// away in case, and the game carries on.
+const oopsSeen = new Map(); // what went wrong -> when it was last written down
+let oopsSavedAt = 0;
+let worldReady = false; // (until the world's loaded, saving could only spoil it: then just stop)
+function oops(where, err) {
+  if (!worldReady) {
+    console.error(`Something went wrong while starting: ${err?.stack || err}`);
+    process.exit(1);
+  }
+  const what = `${where}: ${err?.stack || err}`, now = Date.now();
+  if (now - (oopsSeen.get(what) || 0) > 60000) {
+    oopsSeen.set(what, now);
+    if (oopsSeen.size > 200) oopsSeen.clear();
+    console.error(`Something went wrong in ${what}`);
+  }
+  if (now - oopsSavedAt > 60000) {
+    oopsSavedAt = now;
+    try {
+      saveWorld();
+    } catch (saveErr) {
+      console.error('Could not save the world:', saveErr.message);
+    }
+  }
+}
+room.onError = oops;
+process.on('uncaughtException', err => oops('the server', err));
+process.on('unhandledRejection', err => oops('the server', err));
+
+// ---------- Daily backups ----------
+// Once a day (and each time the server starts) the saved world is copied into data/backups,
+// one file per day, and the newest week of them is kept. If world.json is ever spoiled (a
+// power cut while saving, a worn-out SD card), copy one of those back as data/world.json.
+const BACKUP_DIR = path.join(DATA_DIR, 'backups');
+const BACKUP_DAYS = 7;
+function backupWorld() {
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    const file = path.join(BACKUP_DIR, `world-${today}.json`);
+    if (fs.existsSync(file)) return;
+    const text = fs.readFileSync(WORLD_FILE, 'utf8');
+    JSON.parse(text); // (only a world that reads properly is worth keeping)
+    fs.mkdirSync(BACKUP_DIR, { recursive: true });
+    fs.writeFileSync(file + '.tmp', text);
+    fs.renameSync(file + '.tmp', file);
+    // Only this folder's own dated copies are ever tidied away, the oldest first.
+    const old = fs.readdirSync(BACKUP_DIR).filter(f => /^world-\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort().reverse().slice(BACKUP_DAYS);
+    for (const f of old) fs.unlinkSync(path.join(BACKUP_DIR, f));
+    console.log(`Backed up the world to ${file}`);
+  } catch (err) {
+    console.error('Could not back up the world:', err.message);
+  }
+}
+
 loadWorld();
+worldReady = true;
+backupWorld();
+setInterval(backupWorld, 60 * 60 * 1000); // (checked every hour: a new copy once the date changes)
 server.listen(PORT, () => console.log(`BuildZone running at http://localhost:${PORT}`));

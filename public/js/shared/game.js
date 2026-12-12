@@ -2430,8 +2430,18 @@ export class GameRoom {
 
   // ---------- Messages ----------
 
+  // (A mistake handling one message is written down, not allowed to stop the game for all.)
   handle(client, msg) {
     if (!msg || typeof msg !== 'object') return;
+    try {
+      this.handleMessage(client, msg);
+    } catch (err) {
+      if (!this.onError) throw err;
+      this.onError(`the "${String(msg.t).slice(0, 30)}" message`, err);
+    }
+  }
+
+  handleMessage(client, msg) {
     client.heard = Date.now();
     if (msg.t === 'join') {
       if (!client.joined) this.join(client, msg);
@@ -2441,7 +2451,7 @@ export class GameRoom {
     if (!client.joined) return;
     // Anything they do counts as being here (not what their game sends by itself).
     if (!PASSIVE.has(msg.t)) this.active(client);
-    const handler = this.handlers[msg.t];
+    const handler = typeof msg.t === 'string' && Object.hasOwn(this.handlers, msg.t) ? this.handlers[msg.t] : null; // (only the game's own)
     if (handler) handler.call(this, client, msg);
   }
 
@@ -2470,7 +2480,7 @@ export class GameRoom {
       build: this.build, // (the server's version of the game files; none in single player)
       time: this.time,
       dayLength: DAY_LENGTH,
-      world: this.perk(client, 'tunnel') ? this.flatBlocks() : this.flatBlocks().filter((_, i, a) => a[i - (i % 4) + 1] >= -1),
+      world: this.perk(client, 'tunnel') ? this.flatBlocks() : aboveGround(this.flatBlocks()),
       paints: [...this.paints],
       holes: [...this.holes.keys()].map(k => k.split(',').map(Number)),
       ...(this.perk(client, 'tunnel') ? { tunnels: this.undergroundInfo().tunnels } : {}),
@@ -4579,6 +4589,12 @@ function isDoorToggle(old, b) {
 const publicPlayer = c => ({ id: c.id, name: c.name, look: c.look, pos: c.pos, rot: c.rot });
 const publicVehicle = ({ id, kind, color, x, y, z, h, driver, passengers, hp, owner, loaded, fuel, dirt, siren, price, paid }) => ({ id, kind, color, x, y, z, h, driver, passengers, hp: Math.round(hp), owner: owner || '', loaded: !!loaded, fuel: round3(fuel), dirt: round3(dirt), siren: siren === 2 ? 2 : siren ? 1 : 0, price: price || 0, paid: paid || 0 });
 const round3 = n => Math.round(num(n) * 1000) / 1000;
+// The world's blocks (as flatBlocks gives them) without the secret tunnels deep underground.
+function aboveGround(flat) {
+  const out = [];
+  for (let i = 0; i < flat.length; i += 4) if (flat[i + 1] >= -1) out.push(flat[i], flat[i + 1], flat[i + 2], flat[i + 3]);
+  return out;
+}
 // A family's members, checked over: names and looks, a few of them.
 function cleanFamily(list) {
   if (!Array.isArray(list)) return null;

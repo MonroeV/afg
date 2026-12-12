@@ -88,16 +88,30 @@ export function generateWorld(seed = 2024) {
   const chance = p => rand() < p;
 
   const map = new Map();
-  const used = new Set(); // "x,z" columns that are part of a town or road
+  const used = new Set(); // columns (by col(x, z)) that are part of a town or road
   const cars = [];
+  // (Columns as one number, quicker to look up than "x,z". And for each column, which of the
+  // heights 0-5 have a block in them: finding room for something big asks that a lot.)
+  const col = (x, z) => (x + 4096) * 8192 + (z + 4096);
+  const low = new Map(); // col(x, z) -> bits for heights 0-5 with a block
+  const markLow = (x, y, z, filled) => {
+    const c = col(x, z), was = low.get(c) || 0, now = filled ? was | (1 << y) : was & ~(1 << y);
+    if (now === was) return;
+    if (now) low.set(c, now);
+    else low.delete(c);
+  };
 
   const inWorld = (x, z) => x >= WORLD.min && x <= WORLD.max && z >= WORLD.min && z <= WORLD.max;
   const put = (x, y, z, v) => {
     if (!inWorld(x, z) || y < 0 || y > WORLD.maxY) return;
     if (v) map.set(`${x},${y},${z}`, v);
     else map.delete(`${x},${y},${z}`);
+    if (y < 6) markLow(x, y, z, !!v);
   };
-  const del = (x, y, z) => map.delete(`${x},${y},${z}`);
+  const del = (x, y, z) => {
+    if (y >= 0 && y < 6) markLow(x, y, z, false);
+    return map.delete(`${x},${y},${z}`);
+  };
   const has = (x, y, z) => map.has(`${x},${y},${z}`);
   const fill = (x0, y0, z0, x1, y1, z1, v) => {
     for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++)
@@ -105,7 +119,7 @@ export function generateWorld(seed = 2024) {
         for (let z = Math.min(z0, z1); z <= Math.max(z0, z1); z++) put(x, y, z, v);
   };
   const markUsed = (x0, z0, x1, z1) => {
-    for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) used.add(`${x},${z}`);
+    for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) used.add(col(x, z));
   };
   const door = (x, y, z, facing) => {
     put(x, y, z, makeBlock(B.door, facing));
@@ -142,7 +156,7 @@ export function generateWorld(seed = 2024) {
         crossings.set(k, (crossings.get(k) || 0) + 1);
         const v = Math.abs(o) === ROAD_HALF ? B.sidewalk : B.road;
         if (ground.get(k) !== B.road) ground.set(k, v);
-        used.add(k);
+        used.add(col(x, z));
       }
     }
   }
@@ -461,18 +475,20 @@ export function generateWorld(seed = 2024) {
   cars.push(HELIPAD.heli);
 
   // Parking lots and skyscrapers along the roads out of the main town.
-  const landmarks = buildLandmarks({ get: (x, y, z) => map.get(`${x},${y},${z}`) || 0, set: put, canUse: (x, z) => !used.has(`${x},${z}`) });
+  const landmarks = buildLandmarks({ get: (x, y, z) => map.get(`${x},${y},${z}`) || 0, set: put, canUse: (x, z) => !used.has(col(x, z)) });
   for (const a of landmarks.areas) markUsed(...a);
   cars.push(...landmarks.cars);
   // A lake with a dock and boats.
-  const lake = buildLake({ get: (x, y, z) => map.get(`${x},${y},${z}`) || 0, set: put, canUse: (x, z) => !used.has(`${x},${z}`) });
+  const lake = buildLake({ get: (x, y, z) => map.get(`${x},${y},${z}`) || 0, set: put, canUse: (x, z) => !used.has(col(x, z)) });
   if (lake) {
     markUsed(...lake.area);
     cars.push(...lake.cars);
   }
   // The Luxe Store, and furniture in the houses and towers.
   const getB = (x, y, z) => map.get(`${x},${y},${z}`) || 0;
-  const store = buildStore({ get: getB, set: put, canUse: (x, z) => !used.has(`${x},${z}`) });
+  // (Is there a block in this column below height h (at most 6)? For findBigSite, in airport.js.)
+  getB.lowBusy = (x, z, h) => ((low.get(col(x, z)) || 0) & ((1 << Math.min(h, 6)) - 1)) !== 0;
+  const store = buildStore({ get: getB, set: put, canUse: (x, z) => !used.has(col(x, z)) });
   if (store) markUsed(...store.area);
   const each = fn => {
     for (const [k, v] of [...map]) {
@@ -484,7 +500,7 @@ export function generateWorld(seed = 2024) {
   const towers = furnishTowers({ each, get: getB, set: put, canUse: () => true });
   // The Pizza Palace in town, and the country beyond the towns: the ski resort up north, and
   // the woods, cabins, lake and rocky mountain out west.
-  const free = (x, z) => !used.has(`${x},${z}`);
+  const free = (x, z) => !used.has(col(x, z));
   const pizza = buildPizzeria({ get: getB, set: put, canUse: free });
   if (pizza) markUsed(...pizza.area);
   // Gas stations (with car washes) by the roads out of town.
@@ -618,7 +634,7 @@ export function generateWorld(seed = 2024) {
   // ---------- Countryside ----------
 
   const nearUsed = (x, z, r) => {
-    for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) if (used.has(`${x + dx},${z + dz}`)) return true;
+    for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) if (used.has(col(x + dx, z + dz))) return true;
     return false;
   };
   let trees = 0, tries = 0;

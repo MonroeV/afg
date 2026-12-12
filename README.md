@@ -1180,6 +1180,18 @@ memory, and the save file is about 1.4 MB. The server saves at most once every 1
 after every block, which would wear out the SD card), and writes the file in the background, so
 nobody's game stutters while it saves.
 
+Since v0.85 the server starts about six times faster (2.8 s instead of 16.7 s on a fast
+computer, so roughly a minute down to about 10 seconds on a Pi). Each start works out what the
+town looked like when it was first built (to know what's original), and finding room for the
+big places used to take almost all of that time. The town comes out exactly the same.
+Single player starts quicker in the browser too.
+
+The server also can't be knocked over any more. A strange web address (a typo, or a program
+probing the network), a bad character-gallery save, an odd message from a game, or a player
+named "constructor" each used to stop it for everyone. Now they just get an error. And if
+something in the game's own code ever goes wrong, it's written in the server's log (the same
+thing at most once a minute), the world is saved straight away, and the game carries on.
+
 ## Putting it online so friends can join
 
 The game is a normal Node.js web app, so any host that runs Node works
@@ -1198,6 +1210,15 @@ The server keeps everything in the `data/` folder:
 - `data/world.json` is the world. To start over with a fresh town, stop the server, move or
   delete that file and start it again.
 - `data/characters.json` is the Character Gallery. Delete it to empty the gallery.
+- `data/backups/` holds a copy of the world from each of the last 7 days (since v0.85: one is
+  made when the server starts, and once a day after that). If `world.json` is ever spoiled (a
+  power cut while saving, a worn-out SD card), stop the server, copy the newest backup over
+  `data/world.json`, and start it again.
+- Single player keeps its world in the browser (in its database, since v0.85). Before, it was
+  kept in "local storage", which only holds about 5 MB, and the world is over 4 MB now: a
+  little bigger and it would have quietly stopped saving. A world saved the old way is moved
+  across by itself the next time you play, and only taken out of local storage once it's
+  safely in the database. If the browser ever won't save it, a 💾⚠️ says so.
 
 **Updates never erase your world.** Everything players have built stays exactly where it is.
 When a new version of the game needs to upgrade an older save, the server first copies it to

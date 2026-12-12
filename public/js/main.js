@@ -1371,6 +1371,8 @@ net.on('coin_got', ({ value }) => {
 net.on('join', info => avatars.add(info));
 net.on('leave', ({ id }) => avatars.remove(id));
 net.on('chat', msg => hud.addChat(msg));
+// (Single player: the browser wouldn't save the world. Said, rather than nothing at all.)
+net.on('save_failed', () => hud.toast("💾⚠️ Couldn't save your world in this browser!"));
 net.on('look', ({ id, look, name }) => {
   const a = avatars.list.get(id);
   a?.setLook(look);
