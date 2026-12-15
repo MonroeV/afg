@@ -189,8 +189,8 @@ let seasonLook = null, worldDay = 0; // the seasons (the server counts the days)
 // they're most of what there is to draw.
 const QUALITY = {
   high: { pixelRatio: 1.5, shadowMap: 2048, shadowSoftness: 3, shadowEvery: 2, lamps: 8, bloom: true, reflections: 128, reflectEvery: 2, live: 12 },
-  medium: { pixelRatio: 1, shadowMap: 1024, shadowSoftness: 2, shadowEvery: 3, lamps: 6, bloom: true, reflections: 64, reflectEvery: 4, live: 12 },
-  low: { pixelRatio: 0.75, shadowMap: 0, shadowSoftness: 1, shadowEvery: 4, lamps: 3, bloom: false, reflections: 0, view: 140, live: 12, props: 70, things: 90, people: 90 },
+  medium: { pixelRatio: 1, shadowMap: 1024, shadowSoftness: 2, shadowEvery: 3, lamps: 6, bloom: true, reflections: 64, reflectEvery: 4, live: 8 },
+  low: { pixelRatio: 0.75, shadowMap: 0, shadowSoftness: 1, shadowEvery: 4, lamps: 3, bloom: false, reflections: 0, view: 140, live: 6, props: 70, things: 90, people: 90 },
   lowest: { pixelRatio: 0.6, shadowMap: 0, shadowSoftness: 1, shadowEvery: 4, lamps: 2, bloom: false, reflections: 0, view: 90, live: 3, props: 40, things: 55, people: 55 },
 };
 const quality = () => QUALITY[settings.quality] || QUALITY.high;
@@ -411,7 +411,7 @@ async function load() {
   };
   cars = new Cars(scene, world, effects);
   cars.reflections = reflections;
-  player.extraBoxes = () => [...cars.boxes(myCar?.id), ...(loopExpress?.boxes(player.pos) || [])]; // (cars, and trains stopped at stations)
+  player.extraBoxes = r => [...cars.boxes(myCar?.id, r), ...(loopExpress?.boxes(player.pos) || [])]; // (cars, and trains stopped at stations)
   player.onPushCar = pushCar;
   cars.people = () => [...avatars.list.values()].filter(a => !a.seat && !a.lying).map(a => ({ id: a.id, pos: a.pos }));
   ball = new Ball(scene);
@@ -956,6 +956,7 @@ function startGame(welcome, resume = false) {
     ? 'Tip: look at a car or the helicopter and tap ✋ to drive it. Tap 🎒 to see the Build Book!'
     : 'Tip: right-click a car or the helicopter to drive it. Press E to see the Build Book!' });
 
+  warmUpShaders();
   inGame = true;
   $('pause-online').classList.toggle('hidden', online);
   respawn(true, welcome.resume);
@@ -969,6 +970,18 @@ function startGame(welcome, resume = false) {
     resumed = false;
     hud.toast('👋 Welcome back! Right where you left off.');
   }
+}
+
+// Every shader the world needs is made now, while it's starting (since v0.86), not the first
+// time each thing comes into view: on some laptops' graphics that froze the game for a moment,
+// each time. (It's everything in the world, hidden or far away too.)
+function warmUpShaders() {
+  const t = performance.now();
+  try {
+    renderer.compile(scene, camera);
+    renderer.compile(view.scene, view.camera);
+  } catch { /* (drawing makes them anyway) */ }
+  window.buildzone && (window.buildzone.warmUpMs = Math.round(performance.now() - t));
 }
 
 // Holes dug in the ground (and the grass growing back over them).
@@ -4076,16 +4089,30 @@ function clearShot(from, to) {
   return from.clone().addScaledVector(dir, Math.max(0.8, ok - 0.3));
 }
 
-// Draws the live picture (a dozen times a second, small, and only while a TV nearby shows it).
-function renderLive(dt, time, viewDist) {
+// The extra pictures (the reflections, the TV news) only show what's near them, and not the
+// little things (lamps, flowers, furniture) further than a few steps: they're small pictures,
+// and drawing it all was most of their work. showMine puts back what you see yourself.
+const REFLECT_VIEW = 64, LIVE_VIEW = 70, EXTRA_PROPS = 24;
+function showNear(at, distance) {
+  world.propView = EXTRA_PROPS;
+  world.updateVisibility(at, distance);
+}
+function showMine(viewDist) {
+  world.propView = quality().props || Infinity;
+  world.updateVisibility(camera.position, viewDist);
+}
+
+// Draws the live picture (several times a second, small, and only while a TV nearby shows it).
+// busy: something else heavy is being drawn this frame: the next frame, then.
+function renderLive(dt, time, viewDist, busy = false) {
   liveTimer -= dt;
   if (!tvs.wantsLive || !npcs.has(REPORTER)) return;
   aimNewsCam(dt, time);
-  if (liveTimer > 0) return;
+  if (liveTimer > 0 || busy) return;
   liveTimer = 1 / quality().live;
   // What's drawn (and the sky) goes with the news camera for a moment, and so does your own
   // body, in case you're the one on TV.
-  world.updateVisibility(newsCam.position, 90);
+  showNear(newsCam.position, LIVE_VIEW);
   sky.sky.position.copy(newsCam.position);
   const bodyShown = myBody.root.visible;
   myBody.root.visible = inGame && !riding();
@@ -4103,7 +4130,7 @@ function renderLive(dt, time, viewDist) {
   tvs.hideLive(false);
   myBody.root.visible = bodyShown;
   sky.sky.position.copy(camera.position);
-  world.updateVisibility(camera.position, viewDist);
+  showMine(viewDist);
 }
 
 // ---------- Pizza delivery ----------
@@ -4232,12 +4259,43 @@ function updateSnow(dt, time) {
   fizzTimer -= dt;
   if (fizzTimer <= 0) {
     fizzTimer = 0.12;
-    for (const k of world.lamps) {
-      const [x, y, z] = k.split(',').map(Number);
-      if ((x - c.x) ** 2 + (z - c.z) ** 2 > 400 || !BLOCKS[blockId(world.get(x, y, z))]?.hotTub) continue;
+    for (const [x, y, z] of hotTubs()) {
+      if ((x - c.x) ** 2 + (z - c.z) ** 2 > 400) continue;
       effects.fizz(x + 0.2 + Math.random() * 0.6, y + 0.55, z + 0.2 + Math.random() * 0.6);
     }
   }
+}
+
+// Someone far off isn't drawn (on the lower settings), and only people near you cast shadows
+// (since v0.86: each person is a dozen parts, and with 60 people about town their shadows were
+// most of the work of drawing the shadows in the town square). Each part remembers whether it
+// casts one at all.
+const PEOPLE_SHADOWS = 30;
+function showPerson(a, viewSq) {
+  const d2 = a.pos.distanceToSquared(camera.position);
+  a.root.visible = d2 < viewSq;
+  const shade = d2 < PEOPLE_SHADOWS * PEOPLE_SHADOWS;
+  if (a.shadows === shade && a.shadowParts === a.root.children.length) return;
+  a.shadows = shade;
+  a.shadowParts = a.root.children.length; // (dressed differently: set up again)
+  a.root.traverse(o => {
+    if (!o.isMesh) return;
+    o.userData.casts ??= o.castShadow;
+    o.castShadow = shade && o.userData.casts;
+  });
+}
+
+// Where the hot tubs are (worked out again only when the world changes: there are thousands of
+// lights to look through).
+let tubCache = { revision: -1, list: [] };
+function hotTubs() {
+  if (tubCache.revision === world.revision) return tubCache.list;
+  const list = [];
+  for (const k of world.lamps) {
+    const [x, y, z] = k.split(',').map(Number);
+    if (BLOCKS[blockId(world.get(x, y, z))]?.hotTub) list.push([x, y, z]);
+  }
+  return (tubCache = { revision: world.revision, list }).list;
 }
 
 // ---------- Teleporters ----------
@@ -7042,7 +7100,8 @@ function frame(timestamp) {
   for (const a of npcs.values()) a.update(dt, time);
   // (On the lower settings, people far off aren't drawn: each is a lot of little parts.)
   const peopleView = (quality().people || Infinity) ** 2;
-  for (const a of [...npcs.values(), ...avatars.list.values()]) a.root.visible = a.pos.distanceToSquared(camera.position) < peopleView;
+  for (const a of npcs.values()) showPerson(a, peopleView);
+  for (const a of avatars.list.values()) showPerson(a, peopleView);
   gameUI.update(); // (the game's countdown)
   if (inGame) {
     updateCoins(dt, time);
@@ -7118,11 +7177,19 @@ function frame(timestamp) {
     water.map.offset.x += dt * 0.006;
   }
 
-  // Shadows only need redrawing every couple of frames.
-  if (frameCount % quality().shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
-  reflections.update(dt, camera, [highlight, crack], fireworks.flash * nightK > 0.03);
+  // Shadows only need redrawing every couple of frames. The other extra pictures (the
+  // reflections, one side a frame, and the TV news) take turns on the frames in between: never
+  // two heavy ones in the same frame (since v0.86: when they all came together, that frame took
+  // several times as long, and the game stuttered).
+  const shadowsNow = quality().shadowMap > 0 && frameCount % quality().shadowEvery === 0;
+  if (shadowsNow) renderer.shadowMap.needsUpdate = true;
+  let busy = shadowsNow;
+  busy = reflections.update(dt, camera, {
+    hide: [highlight, crack], hold: fireworks.flash * nightK > 0.03, busy,
+    near: at => showNear(at, REFLECT_VIEW), mine: () => showMine(viewDist),
+  }) || busy;
   reflections.refresh(sky.dayK);
-  renderLive(dt, time, viewDist);
+  renderLive(dt, time, viewDist, busy);
   if (glow.enabled) {
     glow.render(sky.dayK, sky.glare);
   } else {

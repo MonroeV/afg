@@ -335,6 +335,7 @@ export function blockMaterial(materials, v) {
 
 // The world is split into square chunks so the game only draws what you can see.
 const CHUNK = 64;
+const PROP_SHADOWS = 24; // (how far off small things still cast shadows: see updateVisibility)
 const CHUNK_RADIUS = Math.hypot(CHUNK / 2, CHUNK / 2, (WORLD.maxY + 1) / 2); // (a chunk's blocks, the whole height of the world)
 
 // Solid, see-through-nowhere cubes: one completely surrounded by these (inside a mountain, or a
@@ -350,6 +351,7 @@ export class World {
     this.blocks = new Map(); // "x,y,z" -> block value
     this.water = new Set(); // "x,z": water on the ground, deep enough to swim in
     this.layers = {}; // "chunk|render key" -> { mesh, keys: [], index: Map(key -> instance index) }
+    this.layerList = []; // (the same, as a list: gone through every frame, without making a new one)
     this.cellLayer = new Map(); // "x,y,z" -> the layer its instance is in
     this.lamps = new Set(); // keys of light-giving blocks
     this.lifts = new Set(); // keys of ski lift chairs
@@ -711,6 +713,7 @@ export class World {
         center: new THREE.Vector3(cx, (WORLD.maxY + 1) / 2, cz),
         prop: isProp(def, blockId(v)), // (a small thing: see updateVisibility)
       };
+      this.layerList.push(layer);
       this.grow(layer, 64);
     }
     return layer;
@@ -723,7 +726,8 @@ export class World {
     const shape = layer.def.shape || 'cube';
     // (Little lamp models don't need shadows: you'd hardly see them, and they cost a lot.
     // Furniture does, or it would look like it's floating.)
-    mesh.castShadow = !layer.def.transparent && shape !== 'flat' && shape !== 'picture' && !(shape === 'model' && layer.def.light);
+    layer.casts = !layer.def.transparent && shape !== 'flat' && shape !== 'picture' && !(shape === 'model' && layer.def.light);
+    mesh.castShadow = layer.casts;
     mesh.receiveShadow = true;
     if (layer.def.transparent) mesh.renderOrder = 1;
     // Every instance has a color: white for normal blocks, the paint color for painted ones.
@@ -1009,12 +1013,15 @@ export class World {
   // used to be its middle plus a lot of slack, which drew chunks well past the haze). Small things
   // (lamps, furniture, flowers…) can be drawn less far than buildings: propView, set by the
   // graphics setting (since v0.83: on Lowest and Low they're the biggest cost of all).
+  // (Small things only cast shadows near you, since v0.86: further off, a lamp's or a chair's
+  // shadow is a few dots, and they were about a third of the work of drawing the shadows.)
   updateVisibility(position, distance) {
-    const props = Math.min(distance, this.propView ?? Infinity) + 2, all = distance + 2;
-    for (const layer of Object.values(this.layers)) {
+    const props = Math.min(distance, this.propView ?? Infinity) + 2, all = distance + 2, shade = PROP_SHADOWS + 2;
+    for (const layer of this.layerList) {
       const dx = Math.max(0, Math.abs(layer.center.x - position.x) - CHUNK / 2), dz = Math.max(0, Math.abs(layer.center.z - position.z) - CHUNK / 2);
-      const max = layer.prop ? props : all;
-      layer.mesh.visible = layer.keys.length > 0 && dx * dx + dz * dz < max * max;
+      const max = layer.prop ? props : all, d2 = dx * dx + dz * dz;
+      layer.mesh.visible = layer.keys.length > 0 && d2 < max * max;
+      layer.mesh.castShadow = layer.casts && (!layer.prop || d2 < shade * shade);
     }
   }
 

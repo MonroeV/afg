@@ -1101,6 +1101,7 @@ const STAIRS = 149;
 const NO_GHOST = new Set(['bumper', 'kart']); // (these never pass through other vehicles: bumping and racing are the point)
 const STAIR_RISE = [[0, -1], [-1, 0], [0, 1], [1, 0]];
 const UP = new THREE.Vector3(0, 1, 0);
+const VEHICLE_SHADOWS = 40; // (how far off vehicles still cast shadows: see setShadows)
 
 // Do two vehicles' rectangles (seen from above) overlap? Checks along each car's
 // length and width (the "separating axis" test).
@@ -1381,11 +1382,16 @@ export class Cars {
     return p.clone().sub(car.pos).applyAxisAngle(UP, -car.h).toArray().map(v => Math.round(v * 100) / 100);
   }
 
-  // Axis-aligned boxes so players can bump into (and stand on) vehicles.
-  boxes(exceptId) {
+  // Axis-aligned boxes so players can bump into (and stand on) vehicles. near: only those
+  // that could touch this region [x0, y0, z0, x1, y1, z1] (the rest aren't worked out at all).
+  boxes(exceptId, near = null) {
     const out = [];
     for (const car of this.list.values()) {
       if (car.id === exceptId) continue;
+      if (near) {
+        const reach = car.spec.length + car.spec.width;
+        if (car.pos.x < near[0] - reach || car.pos.x > near[3] + reach || car.pos.z < near[2] - reach || car.pos.z > near[5] + reach) continue;
+      }
       // Three boxes along the car fit a turned car much better than one big box.
       const s = car.spec, c = Math.abs(Math.cos(car.h)), n = Math.abs(Math.sin(car.h));
       const piece = s.length / 3, w = s.plane ? 1.5 : s.width; // (an airplane: its body, and its wing up high)
@@ -2532,8 +2538,10 @@ export class Cars {
         if (car.hp < FIRE_HP) for (let i = 0; i < 3; i++) this.effects.flame(x, y, z, 1.4);
       }
 
-      const far = this.viewer && car.pos.distanceToSquared(this.viewer) > this.viewDistance ** 2;
+      const d2 = this.viewer ? car.pos.distanceToSquared(this.viewer) : 0, far = this.viewer && d2 > this.viewDistance ** 2;
       car.model.group.visible = !far;
+      const shade = d2 < VEHICLE_SHADOWS ** 2;
+      if (!far && (car.shadows !== shade || car.shadowsFor !== car.model)) this.setShadows(car, shade);
       if (car.tag) {
         car.tag.visible = !car.driver && !!this.viewer && car.pos.distanceToSquared(this.viewer) < 30 * 30;
         car.tag.position.set(car.pos.x, car.pos.y + s.height + (s.flying ? 0.9 : 0.55), car.pos.z);
@@ -2667,5 +2675,17 @@ export class Cars {
   setView(viewer, distance) {
     this.viewer = viewer;
     this.viewDistance = distance;
+  }
+
+  // Only vehicles near you cast shadows (since v0.86: each is lots of parts, and further off
+  // their shadows are a few dots). Each part remembers whether it casts one at all.
+  setShadows(car, on) {
+    car.shadows = on;
+    car.shadowsFor = car.model; // (a new model, after a repaint or a dent: set it up again)
+    car.model.group.traverse(o => {
+      if (!o.isMesh) return;
+      o.userData.casts ??= o.castShadow;
+      o.castShadow = on && o.userData.casts;
+    });
   }
 }

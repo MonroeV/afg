@@ -1164,6 +1164,22 @@ Drawing a 3D world is hard work for a computer, so the game tries not to do more
   flowers, toys), vehicles and people far off aren't drawn either: they're most of the work. On
   Lowest that halved the draw calls (from about 3,100 to 1,600 at the town square, 3,400 to 900 at
   the airport) and the game's own work each frame. Medium and High look exactly as before.
+- No more stutters every few seconds (since v0.86). On High and Medium, the reflections (the
+  picture of the town that shiny cars, glass and water show) used to be taken all at once:
+  six extra drawings of everything round you, out to 500 blocks, in a single frame, every
+  couple of seconds (every second, driving). That one frame had about 15,000 things to draw
+  instead of about 3,000, and the game froze for a moment. Now each side of the picture is
+  drawn in its own frame, showing only what's within 64 blocks, and the reflections look the
+  same. The worst frame went from about 15,000 draw calls to under 5,000.
+- The extra pictures take turns (since v0.86): the shadows, the reflections and the BZ Live
+  picture on TVs are never drawn in the same frame. The TV picture is drawn 8 times a second
+  on Medium and 6 on Low (12 before), and only shows what's near Skye.
+- Shadows are lighter (since v0.86): small things (lamps, flowers, furniture), vehicles and
+  people only cast shadows near you (within 24, 40 and 30 blocks). Further off, their shadows
+  are a few dots, and they were most of the work: drawing the shadows takes 40-60% less.
+- Every shader (the little programs the graphics chip runs to draw each kind of thing) is
+  made while the game starts (since v0.86), not the first time each thing comes into view.
+  On a laptop's graphics, making one can freeze the game for a moment.
 
 **Checking how heavy the game is** (for whoever works on it): with the server running,
 `node tools/perf-check.cjs` (needs Playwright: `npm install --no-save playwright` and
@@ -1172,6 +1188,12 @@ the draw calls, triangles, the game's own work per frame (and which parts take i
 `QUALITY=medium` (or low, high) checks another setting. A headless browser draws without a
 graphics chip, so its frame rate means nothing, but these numbers do: compare them before and
 after a change.
+
+`node tools/stutter-check.cjs` (since v0.86) looks for stutters: the odd frame that's much
+heavier than the rest. It flies round the town square and prints the usual, the 1-in-20 and the
+worst frame's draw calls, what made the worst one heavy (your view and its shadows, the
+reflections, the TV picture), and how many shaders were compiled during play. `QUALITY=high`
+(or low, lowest) checks another setting; `TV=1` acts as if a TV nearby were showing BZ Live.
 
 ### Running the server on a Raspberry Pi
 

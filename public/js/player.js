@@ -330,7 +330,7 @@ export class Player {
           if (y < 0 && y >= -WATER_DEPTH && this.world.deepWater(x, z)) continue; // (deep water: down we can go)
           this.world.cellBoxes(x, y, z, out);
         }
-    for (const b of this.extraBoxes()) {
+    for (const b of this.extraBoxes(r)) {
       if (b[0] < r[3] && b[3] > r[0] && b[1] < r[4] && b[4] > r[1] && b[2] < r[5] && b[5] > r[2]) out.push(b);
     }
     return out;
