@@ -230,12 +230,17 @@ function showQuality() {
 }
 
 // Auto: while you're really playing (not in a menu, the tab showing), after a little warm-up, the
-// game counts the frames it manages every 15 seconds. Twice in a row too few, and it turns the
-// graphics down a step (and remembers that for next time). It never turns them up by itself
-// (picking Auto in the menu again starts over).
-const speed = { last: 0, warm: 0, frames: 0, ms: 0, slow: 0, playing: false };
+// game counts the frames it manages every 5 seconds, and turns the graphics down a step (and
+// remembers that for next time) when it's struggling:
+// - really struggling (most frames slower than 15 a second): after those 5 seconds;
+// - too slow (fewer than 24 a second, counting any freezes): after two of them in a row.
+// (Since v0.89: it was a 15 second warm-up, then twice 15 seconds too slow, at least 45 seconds
+// of a struggling game before anything changed.) "Most frames" is so that one long pause (a big
+// build appearing, say) doesn't count as a slow computer: the frames round it were fine. It never
+// turns them up by itself (picking Auto in the menu again starts over).
+const speed = { last: 0, warm: 0, frames: 0, ms: 0, slow: 0, playing: false, gaps: new Float32Array(1024) };
 document.addEventListener('visibilitychange', () => (speed.playing = false));
-const SPEED_WARMUP = 15000, SPEED_WINDOW = 15000;
+const SPEED_WARMUP = 8000, SPEED_WINDOW = 5000, SETTLE = 5000; // (ms)
 function watchSpeed(now) {
   const gap = now - speed.last;
   speed.last = now;
@@ -251,15 +256,19 @@ function watchSpeed(now) {
   }
   speed.warm += gap;
   if (speed.warm < SPEED_WARMUP) return;
+  if (speed.frames < speed.gaps.length) speed.gaps[speed.frames] = gap;
   speed.frames++;
   speed.ms += gap;
   if (speed.ms < SPEED_WINDOW) return;
+  const at30 = settings.fps === 30;
   const rate = (speed.frames * 1000) / speed.ms;
+  const typical = speed.gaps.subarray(0, Math.min(speed.frames, speed.gaps.length)).sort()[Math.floor(Math.min(speed.frames, speed.gaps.length) / 2)];
   speed.frames = speed.ms = 0;
-  speed.slow = rate < (settings.fps === 30 ? 20 : 24) ? speed.slow + 1 : 0;
-  if (speed.slow < 2) return;
+  const struggling = typical > 1000 / (at30 ? 12 : 15);
+  speed.slow = rate < (at30 ? 20 : 24) ? speed.slow + 1 : 0;
+  if (!struggling && speed.slow < 2) return;
   speed.slow = 0;
-  speed.warm = SPEED_WARMUP - 10000; // (10 seconds to settle before counting again)
+  speed.warm = SPEED_WARMUP - SETTLE; // (a few seconds to settle before counting again)
   settings.quality = stepDown(settings.quality);
   saveSettings();
   applyQuality();

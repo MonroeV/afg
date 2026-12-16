@@ -1122,10 +1122,14 @@ right level for your computer by itself:
 - When it starts, it checks what it's running on: the graphics chip (a computer with no real one,
   or a very basic one, starts low), how many processor cores and how much memory it has, and
   whether it's a phone or tablet. (Nothing about your computer leaves it.)
-- While you play, it keeps an eye on how smoothly it's really going. If it's struggling (fewer
-  than about 24 frames a second, twice in a row over 15 seconds), it turns the graphics down a
-  step, shows 🐢 ➡️ ⚡ and the new level, and remembers it for next time. It never turns them up by
-  itself; pick **Auto** again in the menu to have it check afresh.
+- While you play, it keeps an eye on how smoothly it's really going, 5 seconds at a time. If it's
+  really struggling (most frames slower than 15 a second), it turns the graphics down a step
+  after those 5 seconds; if it's just too slow (fewer than 24 frames a second), after 10. It
+  shows 🐢 ➡️ ⚡ and the new level, and remembers it for next time. Since v0.89 that's about 13 to
+  18 seconds into the game, then every 10 to 15 seconds while it's still struggling (before, it
+  waited at least 45 seconds). One long pause (a big build appearing) doesn't count: only a game
+  that's slow all the time. It never turns them up by itself; pick **Auto** again in the menu to
+  have it check afresh.
 
 The levels: **High** has live reflections, glow and soft shadows; **Medium** has cheaper versions;
 **Low** turns them off and you see a little less far; **Lowest (slow computers)** goes further:
