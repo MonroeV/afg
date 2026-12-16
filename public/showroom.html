@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BuildZone Showroom</title>
+  <!-- Every object in the game, lined up to look at (since v0.88: Esc menu, Debug). -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/build/three.module.js",
+        "three/addons/": "./vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1016; color: #f4f6fa; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; user-select: none; }
+    #view { display: block; width: 100vw; height: 100vh; touch-action: none; }
+    .bar { position: fixed; display: flex; gap: 6px; align-items: center; padding: 6px; border-radius: 12px; background: rgba(18, 22, 30, 0.8); backdrop-filter: blur(6px); }
+    #top { top: 8px; left: 8px; right: 8px; flex-wrap: wrap; }
+    #bottom { bottom: 10px; left: 50%; transform: translateX(-50%); width: min(560px, calc(100% - 16px)); }
+    #tools { right: 8px; top: 50%; transform: translateY(-50%); flex-direction: column; }
+    .bar button, .bar a { min-width: 40px; height: 40px; padding: 0 8px; border: none; border-radius: 9px; background: #3a4a6b; color: #fff; font: 600 18px/40px inherit; text-align: center; text-decoration: none; cursor: pointer; }
+    .bar button:hover, .bar a:hover { filter: brightness(1.15); }
+    .bar button.on { background: #ffb321; color: #231700; }
+    #sections { display: flex; gap: 6px; flex-wrap: wrap; }
+    #search { flex: 1; min-width: 120px; height: 40px; padding: 0 10px; border: none; border-radius: 9px; background: #232a38; color: #fff; font: 16px inherit; }
+    #list { position: fixed; top: 66px; left: 8px; width: min(340px, calc(100% - 16px)); max-height: calc(100% - 150px); overflow-y: auto; padding: 6px; border-radius: 12px; background: rgba(18, 22, 30, 0.92); }
+    #list div { padding: 7px 10px; border-radius: 7px; cursor: pointer; }
+    #list div:hover, #list div.here { background: #3a4a6b; }
+    #list small { color: #a9b2c2; }
+    #name { flex: 1; text-align: center; font: 600 17px/1.2 inherit; }
+    #name small { display: block; color: #a9b2c2; font-weight: 400; font-size: 13px; }
+    #tools input { writing-mode: vertical-lr; direction: rtl; width: 40px; height: 120px; }
+    #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #0d1016; font-size: 40px; }
+    #loading div { width: 220px; height: 10px; border-radius: 5px; background: #232a38; overflow: hidden; }
+    #loading span { display: block; height: 100%; width: 0; background: #ffb321; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <div id="top" class="bar">
+    <a id="back" href="/" title="Back to the game">⬅️</a>
+    <div id="sections"></div>
+    <input id="search" type="search" placeholder="🔍" autocomplete="off">
+    <button id="show-list" title="List">📋</button>
+  </div>
+  <div id="list" class="hidden"></div>
+  <div id="bottom" class="bar">
+    <button id="prev" title="Previous (←)">◀</button>
+    <div id="name"></div>
+    <button id="next" title="Next (→)">▶</button>
+  </div>
+  <div id="tools" class="bar">
+    <button data-time="0.02" title="Sunrise">🌅</button>
+    <button data-time="0.31" title="Midday">☀️</button>
+    <button data-time="0.6" title="Sunset">🌇</button>
+    <button data-time="0.81" title="Night">🌙</button>
+    <input id="time" type="range" min="0" max="1" step="0.002" title="Time of day">
+    <button id="paint" title="Paint every side a different color">🎨</button>
+    <button id="glow" title="Glow (High and Medium graphics)">✨</button>
+    <button id="shadows" class="on" title="Shadows">🌑</button>
+    <button id="spin" title="Spin round">🔄</button>
+  </div>
+  <div id="loading">🧪<div><span id="loading-fill"></span></div></div>
+  <script type="module" src="js/showroom.js"></script>
+</body>
+</html>

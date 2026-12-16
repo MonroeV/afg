@@ -1189,6 +1189,19 @@ Drawing a 3D world is hard work for a computer, so the game tries not to do more
   looks exactly the same. Flying round the town square, a usual frame went from about 1,300
   draw calls to 800 on Lowest, and 3,500 to 2,000 on Medium; at the airport on Lowest, 870 to 320.
 
+**The showroom** (since v0.88): Esc menu, **🔧 Debug**, **🧪 SHOWROOM** opens a page (in a tab of
+its own, so the game carries on) with every object in the game lined up on the grass, drawn by
+the game's own code: every block and piece of furniture, and the ways each can look (lamps off,
+doors open, a garage door, crops at each stage, wet or dry, pictures on a wall, the elevator's
+parts), every vehicle, every hair, hat, face and outfit, the pets (and their hats) and the zoo
+and farm animals. 309 things. Click one, or use ◀ ▶ (or the arrow keys), the section buttons or
+the 🔍 search to go to it; drag to look round it, scroll to zoom. On the right: the time of day
+(🌅 ☀️ 🌇 🌙, or the slider), 🎨 paints every side of every block a different color (to check
+paint goes on the right sides), ✨ the glow of High and Medium graphics, 🌑 shadows, 🔄 spin
+round. The address remembers what you were looking at (showroom.html#42). It's handy after a
+change to how things are drawn: look through, and anything that's wrong shows. Nothing in it
+touches a saved world: it's all made in the page, and gone when it's closed.
+
 **Checking how heavy the game is** (for whoever works on it): with the server running,
 `node tools/perf-check.cjs` (needs Playwright: `npm install --no-save playwright` and
 `npx playwright install chromium`) stands at a few busy spots in a headless browser and prints

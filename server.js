@@ -87,12 +87,12 @@ function versionedPage(html) {
     'three/addons/': `./vendor/three@${THREE_VERSION}/examples/jsm/`,
   };
   for (const [f, h] of Object.entries(v)) if (f.startsWith('js/') && f.endsWith('.js')) imports[`./${f}`] = `./${f}?v=${h}`;
-  const assets = Object.fromEntries(Object.entries(v).filter(([f]) => !f.startsWith('js/') && f !== 'index.html'));
+  const assets = Object.fromEntries(Object.entries(v).filter(([f]) => !f.startsWith('js/') && !f.endsWith('.html')));
   return html
     .replace('%BUILD%', BUILD)
     .replace(/<script type="importmap">[\s\S]*?<\/script>/, () => `<script type="importmap">${JSON.stringify({ imports })}</script>\n  <script type="application/json" id="bz-files">${JSON.stringify(assets)}</script>`)
     .replace('href="style.css"', `href="style.css?v=${v['style.css'] || BUILD}"`)
-    .replace('src="js/main.js"', `src="js/main.js?v=${v['js/main.js'] || BUILD}"`);
+    .replace(/src="js\/([\w-]+\.js)"/g, (all, f) => `src="js/${f}?v=${v[`js/${f}`] || BUILD}"`); // (the game's script, or the showroom's)
 }
 
 // (A strange request, like a mistyped address, gets an error page: it can never stop the server.)
@@ -139,11 +139,12 @@ function serve(req, res) {
     // A file asked for by its version (?v=… or a three.js with its version in the path) never
     // changes: browsers can keep it for good. Anything else (the page itself, and files asked
     // for without a version) is checked with us every time (unchanged: a quick "304").
-    const versioned = root.versioned || (url.searchParams.has('v') && !file.endsWith('index.html'));
+    const versioned = root.versioned || (url.searchParams.has('v') && !file.endsWith('.html'));
     const etag = `"${st.size}-${Math.round(st.mtimeMs)}-${BUILD}"`;
     const headers = { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': versioned ? 'public, max-age=31536000, immutable' : 'no-cache', ETag: etag };
-    // (The page itself is always sent afresh: it's small, and it lists the newest versions.)
-    const page = file.endsWith('index.html');
+    // (A page, the game's or the showroom's, is always sent afresh: it's small, and it lists the
+    // newest versions.)
+    const page = file.endsWith('.html');
     if (page) delete headers.ETag;
     if (!page && req.headers['if-none-match'] === etag) {
       res.writeHead(304, headers).end();

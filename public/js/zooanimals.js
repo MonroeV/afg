@@ -14,8 +14,9 @@ const hash = n => {
 };
 
 // ---------- The animals' models ----------
+// (Exported for the showroom, since v0.88.)
 // Each: a group (standing on y = 0, facing -z), its legs (they swing), how tall, how big round.
-function model(kind) {
+export function animalModel(kind) {
   const g = new THREE.Group(), legs = [];
   const mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 });
   const box = (w, h, d, c, x, y, z, parent = g) => {
@@ -225,7 +226,7 @@ export class ZooAnimals {
       const def = this.table[pen.kind];
       if (!def) return;
       for (let i = 0; i < def.count; i++) {
-        const m = model(pen.kind);
+        const m = animalModel(pen.kind);
         // (Pairs of grown-ups, and smaller ones too.)
         const scale = i > 1 && pen.kind !== 'penguin' && pen.kind !== 'chicken' ? 0.7 : 1;
         m.group.scale.setScalar(scale);

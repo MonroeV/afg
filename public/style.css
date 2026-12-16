@@ -330,6 +330,10 @@ body.touch .inv-style { width: 36px; height: 36px; }
 
 /* ---------- Extra buttons ---------- */
 
+/* The Esc menu's Debug section (folded away unless you open it). */
+#debug { margin-top: 14px; color: var(--muted); }
+#debug summary { cursor: pointer; padding: 6px; font-size: 15px; }
+
 button.secondary {
   background: #3a4a6b;
   box-shadow: 0 5px 0 #222c40;

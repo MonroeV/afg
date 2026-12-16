@@ -2009,6 +2009,8 @@ async function openGallery() {
 }
 $('gallery-open').addEventListener('click', openGallery);
 $('pause-gallery').addEventListener('click', openGallery);
+// Debug: the showroom, every object in the game to look at (in a tab of its own: the game carries on here).
+$('pause-showroom').addEventListener('click', () => window.open('showroom.html', '_blank'));
 
 // The Build Book: every special thing you can make out of blocks.
 function openBuildBook() {
