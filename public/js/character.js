@@ -2,6 +2,7 @@
 // Faces and clothes are drawn on small canvases; hats, hair and extras are 3D shapes.
 import * as THREE from 'three';
 import { sanitizeLook } from './shared/avatar.js';
+import { fewerParts } from './models.js';
 
 // Body measurements (in blocks). The character's feet are at y = 0.
 const LEG = { w: 0.24, h: 0.72, d: 0.26 };
@@ -163,11 +164,12 @@ function headMaterials(look) {
     ctx.fillStyle = shadeHex(look.skin, 0.85);
     ctx.fillRect(6, 7, 2, 3); // ear
   });
-  const back = hasHair ? material(hairTint(look)) : material(look.skin);
-  const top = hasHair ? material(hairTint(look)) : material(look.skin);
+  // (One material for the sides that look the same, so they're drawn together.)
+  const bottom = material(look.skin);
+  const back = hasHair ? material(hairTint(look)) : bottom;
+  const top = back;
   const face = canvas(64, 64, ctx => drawFace(ctx, look));
   const sideMat = material(side);
-  const bottom = material(look.skin);
   // +x, -x, +y, -y, +z (face, toward -z after we turn it), -z
   return [sideMat, sideMat, top, bottom, back, material(face)];
 }
@@ -284,6 +286,7 @@ function legTexture(look) {
 
 function box(w, h, d, mat, x = 0, y = 0, z = 0) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  if (Array.isArray(mat)) fewerParts(m.geometry, mat); // (sides that look the same: drawn together)
   m.position.set(x, y, z);
   m.castShadow = true;
   return m;
@@ -640,7 +643,7 @@ export function buildCharacter(rawLook) {
 
   // Torso
   const side = material(look.shirt === 'striped' ? torsoTexture(look, false) : look.shirtColor);
-  const torsoMats = [side, side, material(look.shirtColor), material(look.pantsColor), material(torsoTexture(look, false)), material(torsoTexture(look, true))];
+  const torsoMats = [side, side, look.shirt === 'striped' ? material(look.shirtColor) : side, material(look.pantsColor), material(torsoTexture(look, false)), material(torsoTexture(look, true))];
   const torso = box(TORSO.w, TORSO.h, TORSO.d, torsoMats, 0, HIP_Y + TORSO.h / 2, 0);
   group.add(torso);
   parts.torso = torso;

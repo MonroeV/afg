@@ -791,7 +791,35 @@ for (const [name, stages] of Object.entries(CROPS)) {
   MODELS[name] = MODELS[`${name}3`]; // (its picture in the item menu: all grown)
 }
 
-// A part with nothing in it: its group draws nothing (and costs no draw call).
+// A shape drawn with several materials is drawn once for each of its parts. Since v0.87, the
+// parts that share a material are joined into one (a grass block was 6 draws: 4 sides, top and
+// bottom; now 3), and parts with nothing in them are dropped (most models have no glowing part,
+// and an empty part still cost nearly as much as a full one). Same look: only the order the
+// triangles are listed in changes. (Changes the shape it's given: give it its own copy. The world's blocks and people use it.)
+export function fewerParts(geometry, materials) {
+  if (!Array.isArray(materials) || !geometry.groups.length) return;
+  const first = new Map(); // material -> the first slot it's in
+  materials.forEach((m, i) => first.has(m) || first.set(m, i));
+  const parts = geometry.groups.filter(g => g.count > 0).map(g => ({ ...g, slot: first.get(materials[g.materialIndex]) }));
+  const slots = [...new Set(parts.map(p => p.slot))].sort((a, b) => a - b);
+  if (slots.length === geometry.groups.length) return; // (nothing to join or drop)
+  const index = geometry.index, vertices = geometry.attributes.position.count;
+  const total = parts.reduce((n, p) => n + p.count, 0);
+  const out = vertices > 65535 ? new Uint32Array(total) : new Uint16Array(total);
+  let at = 0;
+  geometry.clearGroups();
+  for (const slot of slots) {
+    const start = at;
+    for (const p of parts) {
+      if (p.slot !== slot) continue;
+      for (let i = p.start; i < p.start + p.count; i++) out[at++] = index ? index.getX(i) : i;
+    }
+    geometry.addGroup(start, at - start, slot);
+  }
+  geometry.setIndex(new THREE.BufferAttribute(out, 1));
+}
+
+// A part with nothing in it: its group draws nothing (and fewerParts drops it).
 function emptyPart() {
   const g = new THREE.BufferGeometry();
   for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]]) g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(0), size));

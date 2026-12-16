@@ -1180,6 +1180,14 @@ Drawing a 3D world is hard work for a computer, so the game tries not to do more
 - Every shader (the little programs the graphics chip runs to draw each kind of thing) is
   made while the game starts (since v0.86), not the first time each thing comes into view.
   On a laptop's graphics, making one can freeze the game for a moment.
+- Fewer things to draw on every setting (since v0.87), for laptops with built-in graphics.
+  Things far beyond the haze aren't drawn any more: before, rides, farm animals, snowmen and
+  the like were drawn wherever they were (the Fun Land carousel from the airport, 400 blocks
+  away). And a block or model that's drawn in several parts is drawn in fewer: the parts that
+  look the same go together (a grass block was 6 drawings, its 4 sides, top and bottom; now 3),
+  and empty parts are skipped. Characters too: about 25 drawings each instead of 40. Everything
+  looks exactly the same. Flying round the town square, a usual frame went from about 1,300
+  draw calls to 800 on Lowest, and 3,500 to 2,000 on Medium; at the airport on Lowest, 870 to 320.
 
 **Checking how heavy the game is** (for whoever works on it): with the server running,
 `node tools/perf-check.cjs` (needs Playwright: `npm install --no-save playwright` and

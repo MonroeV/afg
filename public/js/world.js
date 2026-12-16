@@ -6,7 +6,7 @@ import {
   BLOCKS, WORLD, PAINT_COLORS, blockKey, blockId, blockMeta, paintOf, withPaint, makeBlock, shapeOf, isSolidBlock, doorBox,
   railBoxes, railMask, isSmallProp, itemOf, floorOf, carryPaint, rgbToHex, switchable, lightOff, liftRole, DOOR_OPEN, DOOR_TOP, BED_FOOT, isDeepWaterValue,
 } from './shared/blocks.js';
-import { modelGeometry, modelMaterials } from './models.js';
+import { modelGeometry, modelMaterials, fewerParts } from './models.js';
 import { openBelow, isTunnelY, tunnelKey } from './shared/underground.js';
 import { pictureCanvas } from './pictures.js';
 
@@ -713,6 +713,7 @@ export class World {
         center: new THREE.Vector3(cx, (WORLD.maxY + 1) / 2, cz),
         prop: isProp(def, blockId(v)), // (a small thing: see updateVisibility)
       };
+      fewerParts(layer.geometry, layer.material);
       this.layerList.push(layer);
       this.grow(layer, 64);
     }

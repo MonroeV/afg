@@ -88,6 +88,7 @@ import { BadgeBook } from './badges.js';
 import { detectPower, lowerOf, stepDown, LEVELS, LEVEL_NAMES } from './power.js';
 import { HOLIDAYS } from './shared/holidays.js';
 import { Lunchbox } from './lunchbox.js';
+import { FarCull, FAR_LAYER } from './farcull.js';
 import { FOODS, HUNGER_FULL, FREE_TACOS, hungerSpeed } from './shared/food.js';
 
 const $ = id => document.getElementById(id);
@@ -175,6 +176,7 @@ camera.rotation.order = 'YXZ';
 const sky = new DayNight(renderer, scene);
 sky.nightLight = settings.nightLight;
 const reflections = new Reflections(renderer, scene);
+const farCull = new FarCull(scene); // (things far beyond the haze aren't drawn: farcull.js)
 const glow = new Glow(renderer, scene, camera);
 
 let weather; // the rain (made once the world is)
@@ -289,6 +291,7 @@ const tvs = new TVs(scene);
 // A live camera follows Skye Summers, the roving reporter, and TVs on BZ Live show its picture.
 const REPORTER = -6;
 const newsCam = new THREE.PerspectiveCamera(58, LIVE_ASPECT, 0.1, 300);
+newsCam.layers.enable(FAR_LAYER); // (Skye is often far from you: her camera sees what's beyond your haze)
 const liveTarget = new THREE.WebGLRenderTarget(320, 180, { type: THREE.HalfFloatType });
 tvs.setLive(liveTarget.texture);
 const news = { on: false, place: '', guest: 0, caption: '', captionT: 0, cut: true };
@@ -7181,6 +7184,7 @@ function frame(timestamp) {
   // reflections, one side a frame, and the TV news) take turns on the frames in between: never
   // two heavy ones in the same frame (since v0.86: when they all came together, that frame took
   // several times as long, and the game stuttered).
+  farCull.update(dt, camera.position, viewDist);
   const shadowsNow = quality().shadowMap > 0 && frameCount % quality().shadowEvery === 0;
   if (shadowsNow) renderer.shadowMap.needsUpdate = true;
   let busy = shadowsNow;
@@ -7214,7 +7218,7 @@ load();
 
 // Handy for poking at the game from the browser console.
 window.buildzone = {
-  tvs, news, newsCam, keys, getOut, playHopper, startSlide, slideChain, trainTimes,
+  tvs, news, newsCam, farCull, keys, getOut, playHopper, startSlide, slideChain, trainTimes,
   get loopExpress() { return loopExpress; },
   get funRides() { return funRides; },
   get zooAnimals() { return zooAnimals; },
