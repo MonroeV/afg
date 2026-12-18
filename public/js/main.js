@@ -83,7 +83,7 @@ import { SecretAgency } from './spy.js';
 import { Weather } from './weather.js';
 import { usesFuel, fillPrice, GAS_CAN_PRICE, PUMP_REACH } from './shared/fuel.js';
 import { TURBO, MAGNET } from './shared/clubs.js';
-import { isTunnelY } from './shared/underground.js';
+import { isTunnelY, earthAt } from './shared/underground.js';
 import { BadgeBook } from './badges.js';
 import { detectPower, lowerOf, stepDown, LEVELS, LEVEL_NAMES } from './power.js';
 import { HOLIDAYS } from './shared/holidays.js';
@@ -423,6 +423,8 @@ async function load() {
   };
   cars = new Cars(scene, world, effects);
   cars.reflections = reflections;
+  cars.canDig = (x, z) => canBuildAt(x, z); // (the tunnel borer: whose land is it?)
+  cars.onBore = bored;
   player.extraBoxes = r => [...cars.boxes(myCar?.id, r), ...(loopExpress?.boxes(player.pos) || [])]; // (cars, and trains stopped at stations)
   player.onPushCar = pushCar;
   cars.people = () => [...avatars.list.values()].filter(a => !a.seat && !a.lying).map(a => ({ id: a.id, pos: a.pos }));
@@ -1027,8 +1029,12 @@ net.on('hole', ({ x, z, on, grow }) => {
 
 // Secret tunnels (we only hear about them as Tunnel Diggers).
 net.on('tunnel', ({ x, y, z, on }) => {
-  if (world.setTunnel(x, y, z, on)) ground.setTunnels(world.tunnels);
+  if (world.setTunnel(x, y, z, on)) ground.tunnelChanged(x, y, z);
   if (!on) unstick(x, y, z);
+});
+// Someone else's tunnel borer, digging along.
+net.on('tunnels', ({ cells }) => {
+  for (const [x, y, z] of cells || []) if (world.setTunnel(x, y, z, true)) ground.tunnelChanged(x, y, z);
 });
 net.on('underground', ({ tunnels, blocks }) => {
   world.setTunnels(tunnels);
@@ -2506,13 +2512,20 @@ function hornPitch(car) {
 
 // Big trucks have air horns, boats a foghorn; everything else a two-tone car horn.
 function hornStyle(car) {
-  return car.kind === 'boat' ? 'boat' : car.kind === 'dump' || car.kind === 'monster' || car.kind === 'rv' ? 'air' : 'car';
+  return car.kind === 'boat' ? 'boat' : car.kind === 'dump' || car.kind === 'monster' || car.kind === 'rv' || car.kind === 'borer' ? 'air' : 'car';
 }
 
 // G while driving: the police car's siren, the camper van's pop-up roof, the dump truck's bed.
 function carSpecial() {
   const special = myCar.kind === 'police' ? 'siren' : myCar.spec.special;
   if (!special) return;
+  if (special === 'bore') {
+    // The tunnel borer: level, then sloping down, then up (and level again).
+    myCar.mode = myCar.mode === 0 ? -1 : myCar.mode === -1 ? 1 : 0;
+    sounds.click();
+    hud.toast(`⛏️ ${borerIcon(myCar)}`);
+    return;
+  }
   // (A fire truck: lights and siren, then the hose too, then off.)
   myCar.siren = special === 'hose' ? (myCar.siren + 1) % 3 : myCar.siren ? 0 : 1;
   if (special === 'hose') hud.toast(['🚒', '🚨', '🚨💦'][myCar.siren]);
@@ -2522,6 +2535,26 @@ function carSpecial() {
   if (special === 'tip' && myCar.siren) dumpLoad(myCar);
   if (special === 'stop') hud.toast(myCar.siren ? '🛑 STOP!' : '🚌 ➡');
 }
+
+// The tunnel borer dug its way along (see Cars.driveBorer): out they go here straight away, and
+// the server hears about them with the borer's next move.
+const borePending = [];
+let boreFx = 0;
+function bored(cells) {
+  for (const [x, y, z] of cells) {
+    if (y === -1) setHoleHere(x, z, true);
+    else if (world.setTunnel(x, y, z, true)) ground.tunnelChanged(x, y, z);
+  }
+  borePending.push(...cells);
+  const now = performance.now();
+  if (now - boreFx < 150) return;
+  boreFx = now;
+  const [x, y, z] = cells[cells.length >> 1];
+  particles.burst(x, y, z, blockMaterial(materials, earthAt(y) === 'stone' ? STONE_BLOCK : DIRT_BLOCK), 4);
+  sounds.crack();
+}
+
+const borerIcon = car => ({ '-1': '⬇️', 0: '➡️', 1: '⬆️' })[car.mode || 0];
 
 // The dump truck: drive under the chute at Big Rock Quarry to fill it with dirt, then tip it
 // out (G) anywhere you're allowed to build: a big heap of dirt behind the truck. (Z undoes it.)
@@ -2889,6 +2922,10 @@ function requestEnter(car) {
     ask(`🚗 ${name}`, `Buy this ${name} for ${car.price} 🪙? It'll be yours: only you can drive it, and it stays where you park it. (You have ${wallet.coins} 🪙.)`, `💰 Buy it! (${car.price} 🪙)`, 'Not now', () => net.send({ t: 'car_buy', id: car.id }));
     return;
   }
+  if (car.spec.borer && !world.digger) {
+    hud.toast('⛏️🔒 Digger Dot 🚚'); // (Tunnel Diggers only: see the club at Big Rock Quarry)
+    return;
+  }
   if (car.driver && car.passengers.length >= seatCount(car.spec) - 1) {
     hud.addChat({ system: true, text: "It's full! Every seat is taken." });
     return;
@@ -2918,6 +2955,10 @@ function enterCar(car) {
   danceView = 0;
   hud.setCarHelp(car.spec.plane ? 'plane' : car.kind);
   if (car.kind === 'kart') hud.toast('🏎️ ➡ 🏁 · ⏱️ 🏆');
+  if (car.spec.borer) {
+    car.mode = 0;
+    hud.toast(touch ? '⛏️ ⭐ ➡️ ⬇️ ⬆️' : '⛏️ G: ➡️ ⬇️ ⬆️');
+  }
   if (car.spec.skate) hud.toast(touch ? '🛹 Ramp ➡ 🕹️ spin · ⬆ flip!' : '🛹 Up a ramp! In the air: A/D spin · Space flip');
   if (car.kind === 'firetruck') hud.toast(touch ? '🚒 ⭐ 🚨 lights · again: 💦 hose' : '🚒 G: 🚨 lights & siren · G again: 💦 water hose');
   sounds.setEngineVoice(car.id, car.kind);
@@ -3103,7 +3144,7 @@ function stepOut(car, side) {
   const grounded = p => dry(p) && (p.y < 0.05 || world.isSolid(Math.floor(p.x), Math.floor(p.y - 0.05), Math.floor(p.z)) ||
     world.isSolid(Math.floor(p.x), Math.floor(p.y - 1.05), Math.floor(p.z)));
   const fits = (off, dy) => {
-    player.pos.set(car.pos.x + off.x, Math.max(0, car.pos.y) + dy, car.pos.z + off.z);
+    player.pos.set(car.pos.x + off.x, (car.spec.borer ? car.pos.y : Math.max(0, car.pos.y)) + dy, car.pos.z + off.z); // (the borer: maybe down a tunnel)
     return !player.overlapsSomething();
   };
   let found = false;
@@ -3136,6 +3177,7 @@ function dropHelicopter(car, gently = false) {
 
 function sendCarState() {
   if (!myCar) return;
+  while (borePending.length) net.send({ t: 'bore', cells: borePending.splice(0, 60) }); // (what the tunnel borer dug)
   const r = v => Math.round(v * 100) / 100;
   net.send({
     t: 'car_state', id: myCar.id, ts: Math.round(performance.now()), x: r(myCar.pos.x), y: r(myCar.pos.y), z: r(myCar.pos.z), h: r(myCar.h),
@@ -3152,6 +3194,10 @@ function vehicleEvent(ev, car) {
     effects.sparkle(car.pos.x, car.pos.y + 1, car.pos.z, 24);
     sounds.pop();
     if (car === myCar) hud.toast('✨🚗✨');
+  } else if (ev.type === 'grind') {
+    // The tunnel borer's cutter against something it can't dig (the bedrock, someone's land, a road…).
+    effects.sparkle(ev.at[0], ev.at[1], ev.at[2], 10);
+    sounds.crash(0.25 * volume);
   } else if (ev.type === 'shift') sounds.shift();
   else if (ev.type === 'bump') sounds.crash(ev.power * volume);
   else if (ev.type === 'land') sounds.land();
@@ -4436,7 +4482,7 @@ let target = null; // { car } or { pet } when looking at one
 const lookDir = new THREE.Vector3();
 const eye = new THREE.Vector3();
 let hitState = { key: null, count: 0, timer: 0 };
-const GRASS_BLOCK = 1, DIRT_BLOCK = 2;
+const GRASS_BLOCK = 1, DIRT_BLOCK = 2, STONE_BLOCK = 3;
 let treeTipShown = false;
 
 // Cracks on a block you're hammering (it breaks on the third hit).
@@ -4617,7 +4663,7 @@ function digGround(x, y, z) {
   hitState.key = null;
   crack.visible = false;
   if (y === -1) setHoleHere(x, z, true);
-  else if (world.setTunnel(x, y, z, true)) ground.setTunnels(world.tunnels);
+  else if (world.setTunnel(x, y, z, true)) ground.tunnelChanged(x, y, z);
   net.send({ t: 'dig', x, y, z });
   particles.burst(x, y, z, dirt, 8);
   sounds.break();
@@ -4640,7 +4686,7 @@ function fillHole(item, x, y, z) {
   }
   if (world.get(x, y, z) || blockedByPlayer(x, y, z)) return true;
   if (y === -1) setHoleHere(x, z, false);
-  else if (world.setTunnel(x, y, z, false)) ground.setTunnels(world.tunnels);
+  else if (world.setTunnel(x, y, z, false)) ground.tunnelChanged(x, y, z);
   net.send({ t: 'fill', x, y, z });
   sounds.place();
   return true;
@@ -6495,9 +6541,10 @@ function updateCamera(dt) {
     } else {
       if (Math.abs(car.speed) > 2 && !(car === myCar && s.flying)) carCam.yaw *= Math.exp(-1.5 * dt);
       const yaw = car.h + carCam.yaw + (carView === 2 ? Math.PI : 0);
-      const dist = s.plane ? 15 : s.flying ? 12 : s.length + 3.5;
+      const deep = s.borer && car.pos.y < -0.5; // (down a tunnel: low and close, under the roof)
+      const dist = s.plane ? 15 : s.flying ? 12 : deep ? 5 : s.length + 3.5;
       const focus = car.pos.clone().add(new THREE.Vector3(0, s.height * 0.8, 0));
-      const lift = (s.plane ? 3.5 : s.flying ? 3 : s.height + 1.2) - carCam.pitch * 4;
+      const lift = deep ? 0.5 - carCam.pitch * 1.5 : (s.plane ? 3.5 : s.flying ? 3 : s.height + 1.2) - carCam.pitch * 4;
       const desired = focus.clone().add(new THREE.Vector3(Math.sin(yaw) * dist, lift, Math.cos(yaw) * dist));
       camera.position.copy(avoidWalls(focus, desired));
       camera.lookAt(focus);
@@ -6574,6 +6621,7 @@ function frameRateNow() {
 }
 
 let lastFrameAt = 0;
+let groundFlushT = 0; // (see ground.flush)
 function frame(timestamp) {
   requestAnimationFrame(frame);
   // Nothing from the server for a while: the connection's lost. (Unless we've been too busy to
@@ -6597,7 +6645,7 @@ function frame(timestamp) {
   // Keys held on the keyboard, plus the ones the touch joystick and pads are pressing.
   const held = touch?.enabled ? new Set([...keys, ...touch.keys]) : keys;
   if (touch) {
-    touch.setMode(myCar ? (myCar.spec.flying ? 'heli' : 'car') : myRide ? 'ride' : player?.flying ? 'fly' : 'walk', myCar?.kind === 'firetruck' ? (myCar.siren === 1 ? '💦' : '🚨') : '⭐');
+    touch.setMode(myCar ? (myCar.spec.flying ? 'heli' : 'car') : myRide ? 'ride' : player?.flying ? 'fly' : 'walk', myCar?.kind === 'firetruck' ? (myCar.siren === 1 ? '💦' : '🚨') : myCar?.spec.borer ? borerIcon(myCar) : '⭐');
     touch.update();
     if ((sleeping || seated) && !move && (touch.stick.x || touch.stick.y || touch.keys.has('Space'))) {
       wakeUp();
@@ -7189,6 +7237,13 @@ function frame(timestamp) {
     water.normalMap.offset.x += dt * 0.02;
     water.normalMap.offset.y += dt * 0.013;
     water.map.offset.x += dt * 0.006;
+  }
+
+  // Holes and tunnels dug (or filled) since last time: drawn again a few times a second.
+  groundFlushT -= dt;
+  if (groundFlushT <= 0) {
+    groundFlushT = 0.1;
+    ground.flush();
   }
 
   // Shadows only need redrawing every couple of frames. The other extra pictures (the

@@ -3,7 +3,7 @@
 import { WORLD, DOOR_TOP, BED_FOOT, ELEVATOR, makeBlock, blockId, blockMeta, turnLine, stack, itemOf, floorOf, shapeOf, isSolidBlock } from './blocks.js';
 import { liftColumn, liftStops, liftDoors } from './elevator.js';
 import { buildFrontier, buildPizzeria, buildSignposts, addFishingSpots } from './frontier.js';
-import { buildFarCountry, moreVehicles } from './farcountry.js';
+import { buildFarCountry, moreVehicles, borers } from './farcountry.js';
 import { buildSecretBase, hideSecretFiles, AGENT_SPOT } from './secretbase.js';
 import { buildGasStations } from './fuel.js';
 import { buildShops, buildOuterShops } from './shops.js';
@@ -527,7 +527,7 @@ export function generateWorld(seed = 2024) {
   // The far country: the beach and campground, the quarry, the farm and the snowy north.
   const far = buildFarCountry({ get: getB, set: put, canUse: free, canPave: () => true });
   for (const a of far.areas) markUsed(...a);
-  cars.push(...far.cars, ...moreVehicles());
+  cars.push(...far.cars, ...moreVehicles(), ...borers());
   // The Secret Agency's base, out in the south-east.
   const base = buildSecretBase({ get: getB, set: put, canUse: free });
   if (base) markUsed(...base.area);

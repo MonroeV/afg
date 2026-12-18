@@ -317,6 +317,26 @@ customize your character, drive cars, build anything and play with friends.
   and everything in them, so to anyone else the bottom of a hole is solid as ever. The hole on top
   grows back over like any hole, hiding the way in; dig back up from below to get out. Fill a
   tunnel spot back in with Grass or Dirt
+- **The Tunnel Borer** ⛏️🚜 (since v0.90): two digging machines parked by Big Rock Quarry,
+  across the road from the site office, for **Tunnel Diggers only** (anyone else gets ⛏️🔒).
+  - **Driving:** a big spinning cutter on the front digs its own tunnel as it goes, 2 wide and
+    3 high (room to walk behind it), with little lamps along the walls every few blocks. It runs
+    on caterpillar tracks: W/S forward and back, A/D turn on the spot. It's slow, slower while
+    it's digging, and slowest in the rock further down.
+  - **Three ways to go (G, or ⭐ on touch):** ➡️ level, ⬇️ sloping down, ⬆️ sloping up. The ramps
+    go one block down (or up) for every two along, so you can walk them too, with a jump. When
+    there's no room ahead, ⬇️ sinks straight down where it is, until it can go on.
+  - **Bedrock and breaking out:** at the bedrock (8 down) it carries on level. Going ⬆️ it breaks
+    out through the grass and drives on up top like a little tractor (it climbs one block).
+  - **What it never digs:** anything above the ground, anything built (or put in a tunnel),
+    anybody else's land, under deep water, or up under a road, a building or anything else
+    standing on the ground. When it can't go on, its cutter grinds and sparks.
+  - **Secret:** while it's down in the tunnels, only Tunnel Diggers see it; to everyone else it's
+    gone. The holes it digs in the grass grow back like any hole (not while it's in them).
+  - **Going home:** left somewhere for 5 minutes with nobody about, it goes back to the quarry,
+    ready for the next digger. You can make one your own (Land Flag), if you're a Tunnel Digger.
+  - **More tunnels:** the world now holds up to 80,000 dug-out tunnel spots (it was 40,000).
+    Tunnels are drawn in pieces, so digging only redraws the bit you're in.
 - **Teleporters carry things too**: the ball (it pops out of the next one and rolls off, and a pet
   fetching it dives in after it), your pet (it walks in, or comes along when you go through),
   water balloons in flight, and vehicles: drive into a teleporter (or land the helicopter on it)
@@ -966,7 +986,7 @@ customize your character, drive cars, build anything and play with friends.
 | Ctrl or C | Crouch: slow, and you won't fall off edges |
 | F | Fly (Space = up, C = down), but only once you know the secret magic words (see below) |
 | V | Switch camera: first person, behind you, in front of you |
-| G | Dance! (on a dance floor it starts a party). Driving: the police car's siren, the camper van's pop-up roof, the dump truck's bed, the RV's awning, the fire truck's lights (and again: the hose 💦) |
+| G | Dance! (on a dance floor it starts a party). Driving: the police car's siren, the camper van's pop-up roof, the dump truck's bed, the RV's awning, the fire truck's lights (and again: the hose 💦), the Tunnel Borer's way: ➡️ level, ⬇️ down, ⬆️ up |
 | J | The badge book: the clubs, what to do for each badge, and how close you are |
 | L | Your lunchbox 🍱: eat something |
 | B | Wave. In a parked camper van, or inside the RV: sleep (move to get up) |

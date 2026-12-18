@@ -16,6 +16,8 @@ const SIDES = [
 ];
 
 const SIZE = WORLD.max - WORLD.min + 1;
+const TUNNEL_CHUNK = 32;
+const tunnelChunk = (x, z) => `${Math.floor(x / TUNNEL_CHUNK)},${Math.floor(z / TUNNEL_CHUNK)}`;
 // In the hole map: a hole, and deep water (the grass isn't drawn at either; under deep water,
 // the sandy bottom is).
 const HOLE = 255, WATER = 128;
@@ -60,7 +62,10 @@ export class Ground {
       stone: new THREE.MeshStandardMaterial({ map: textures.stone.map, normalMap: textures.stone.normalMap, roughness: 0.9, color: 0xa8a8b0, side: THREE.DoubleSide }),
       bedrock: new THREE.MeshStandardMaterial({ map: textures.bedrock.map, normalMap: textures.bedrock.normalMap, roughness: 0.9, side: THREE.DoubleSide }),
     };
-    this.tunnelMeshes = [];
+    this.tunnelMaterials.lamp = new THREE.MeshBasicMaterial({ color: 0xfff2c4, side: THREE.DoubleSide });
+    this.tunnelChunks = new Map(); // chunk -> its meshes
+    this.tunnelIndex = new Map(); // chunk -> the tunnels in it ("x,y,z")
+    this.dirtyChunks = new Set(); // chunks to draw again
     // Deep water (since v0.73): a sandy bottom down below, and sandy banks round the edge.
     this.water = new Set();
     this.bankMaterial = new THREE.MeshStandardMaterial({ map: textures.sand.map, normalMap: textures.sand.normalMap, roughness: 0.95, color: 0xb8b0a0 });
@@ -75,28 +80,87 @@ export class Ground {
     this.rebuildTunnels();
   }
 
-  // Draws the inside of every tunnel: a face wherever a tunnel meets solid earth.
+  // ---------- Tunnels ----------
+  // Drawn in chunks (32 x 32 blocks: since v0.90, when the tunnel borer came, digging along fast),
+  // so digging or filling a spot only draws its own chunk again. The chunks to draw again are
+  // gathered up (tunnelChanged) and drawn a few times a second (flush, from the main loop).
+
+  // Every tunnel, drawn again from scratch (a whole new set of them).
   rebuildTunnels() {
-    for (const m of this.tunnelMeshes) {
+    for (const k of [...this.tunnelChunks.keys()]) this.dropTunnelChunk(k);
+    this.tunnelIndex = new Map();
+    for (const k of this.tunnels) {
+      const [x, , z] = k.split(',').map(Number);
+      const c = tunnelChunk(x, z);
+      if (!this.tunnelIndex.has(c)) this.tunnelIndex.set(c, new Set());
+      this.tunnelIndex.get(c).add(k);
+    }
+    for (const c of this.tunnelIndex.keys()) this.buildTunnelChunk(c);
+  }
+
+  // (x, y, z) underground was dug out or filled in (it's already in, or out of, this.tunnels; y -1:
+  // the ground over a tunnel). Its chunk, and the next one if it's on the edge, get drawn again.
+  tunnelChanged(x, y, z) {
+    if (y < -1) {
+      const k = tunnelKey(x, y, z), c = tunnelChunk(x, z);
+      if (!this.tunnelIndex.has(c)) this.tunnelIndex.set(c, new Set());
+      if (this.tunnels.has(k)) this.tunnelIndex.get(c).add(k);
+      else this.tunnelIndex.get(c).delete(k);
+      if (y === TUNNEL_TOP && this.holes.has(`${x},${z}`)) this.holesDirty = true; // (a hole's floor, over the tunnel)
+    }
+    for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) this.dirtyChunks.add(tunnelChunk(x + dx, z + dz));
+  }
+
+  // Draws whatever's changed: the holes, and the tunnel chunks.
+  flush() {
+    if (this.holesDirty) {
+      this.holesDirty = false;
+      this.rebuild();
+    }
+    if (!this.dirtyChunks.size) return;
+    for (const c of this.dirtyChunks) this.buildTunnelChunk(c);
+    this.dirtyChunks.clear();
+  }
+
+  dropTunnelChunk(c) {
+    for (const m of this.tunnelChunks.get(c) || []) {
       this.scene.remove(m);
       m.geometry.dispose();
     }
-    this.tunnelMeshes = [];
-    if (!this.tunnels.size) return;
-    const parts = { dirt: { pos: [], uv: [], idx: [] }, stone: { pos: [], uv: [], idx: [] }, bedrock: { pos: [], uv: [], idx: [] } };
+    this.tunnelChunks.delete(c);
+  }
+
+  // The inside of the tunnels in one chunk: a face wherever a tunnel meets solid earth, and little
+  // lamps along the walls (every few blocks, up off the floor).
+  buildTunnelChunk(c) {
+    this.dropTunnelChunk(c);
+    const cells = this.tunnelIndex.get(c);
+    if (!cells?.size) {
+      this.tunnelIndex.delete(c);
+      return;
+    }
+    const parts = { dirt: { pos: [], uv: [], idx: [] }, stone: { pos: [], uv: [], idx: [] }, bedrock: { pos: [], uv: [], idx: [] }, lamp: { pos: [], uv: [], idx: [] } };
     const solid = (x, y, z) => (y === -1 ? !this.holes.has(`${x},${z}`) : y < TUNNEL_BOTTOM || (y <= TUNNEL_TOP && !this.tunnels.has(tunnelKey(x, y, z))));
-    for (const k of this.tunnels) {
+    const quad = (p, corners) => {
+      const base = p.pos.length / 3;
+      for (const c of corners) p.pos.push(c[0], c[1], c[2]);
+      p.uv.push(0, 0, 1, 0, 1, 1, 0, 1);
+      p.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    };
+    for (const k of cells) {
       const [x, y, z] = k.split(',').map(Number);
       for (const [[dx, dy, dz], corners] of SIDES) {
         const ny = y + dy;
         if (!solid(x + dx, ny, z + dz)) continue;
-        const p = parts[ny < TUNNEL_BOTTOM ? 'bedrock' : earthAt(ny)];
-        const base = p.pos.length / 3;
-        for (const c of corners) p.pos.push(x + c[0], y + c[1], z + c[2]);
-        p.uv.push(0, 0, 1, 0, 1, 1, 0, 1);
-        p.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+        quad(parts[ny < TUNNEL_BOTTOM ? 'bedrock' : earthAt(ny)], corners.map(([cx, cy, cz]) => [x + cx, y + cy, z + cz]));
+        // A lamp on the wall: one block up off the floor, every 5 blocks along.
+        const along = dx ? z : x;
+        if (dy || ((along % 5) + 5) % 5 || !this.tunnels.has(tunnelKey(x, y - 1, z))) continue;
+        const cx = x + 0.5 + dx * 0.47, cz = z + 0.5 + dz * 0.47, tx = dz ? 0.12 : 0, tz = dx ? 0.12 : 0;
+        quad(parts.lamp, [[cx - tx, y + 0.3, cz - tz], [cx + tx, y + 0.3, cz + tz], [cx + tx, y + 0.62, cz + tz], [cx - tx, y + 0.62, cz - tz]]);
       }
     }
+    const meshes = [];
     for (const [name, p] of Object.entries(parts)) {
       if (!p.idx.length) continue;
       const geo = new THREE.BufferGeometry();
@@ -105,10 +169,11 @@ export class Ground {
       geo.setIndex(p.idx);
       geo.computeVertexNormals();
       const mesh = new THREE.Mesh(geo, this.tunnelMaterials[name]);
-      mesh.receiveShadow = true;
+      mesh.receiveShadow = name !== 'lamp';
       this.scene.add(mesh);
-      this.tunnelMeshes.push(mesh);
+      meshes.push(mesh);
     }
+    this.tunnelChunks.set(c, meshes);
   }
 
   // The season (see seasons.js): snow (0..1) all over, and a tint for the grass.
@@ -294,8 +359,8 @@ export class Ground {
     if (on) this.holes.add(k);
     else this.holes.delete(k);
     this.mark(k);
-    this.rebuild();
-    if (this.tunnels.size) this.rebuildTunnels(); // (a tunnel's roof opened, or closed)
+    this.holesDirty = true; // (drawn on the next flush)
+    if (this.tunnels.size) this.tunnelChanged(x, -1, z); // (a tunnel's roof opened, or closed)
   }
 
   mark(k) {

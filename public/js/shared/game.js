@@ -7,10 +7,10 @@ import { generateWorld, helipadBlocks, upgradeLamps, buildLandmarks, buildLake, 
 import { buildSecretBase, hideSecretFiles, AGENCY, AGENT_SPOT, FILES_NEEDED, FILE_HINTS, inZone } from './secretbase.js';
 import { NpcCrew, NPC_ACT } from './npcs.js';
 import { buildFrontier, buildPizzeria, buildSignposts, refurnish, addFishingSpots } from './frontier.js';
-import { buildFarCountry, moreVehicles } from './farcountry.js';
+import { buildFarCountry, moreVehicles, borers } from './farcountry.js';
 import { VEHICLES, MAX_HP, FIRE_HP, findVehicleSpot, seatCount } from './vehicles.js';
 import { buildGasStations, usesFuel, getsDirty, TANK_RANGE, GAS_PUMP, GAS_CAN, GAS_CAN_PRICE, FULL_TANK_PRICE, PUMP_REACH, DIRT_RANGE, WASH_TIME, fillPrice, paved, isWash } from './fuel.js';
-import { MAX_TUNNELS, isTunnelY, tunnelKey, openBelow } from './underground.js';
+import { MAX_TUNNELS, TUNNEL_BOTTOM, BORE_REACH, isTunnelY, tunnelKey, openBelow, borable } from './underground.js';
 import { buildShops, buildOuterShops } from './shops.js';
 import { buildChurch, meetingOn, meetingAt, giftSpots, MEETING_COINS, MEETING_STAY, GIFT_COINS } from './church.js';
 import { buildAirport, hangarPlanes, planesOutOfTheWay, airportCurb, addTaxiway, inApproach, airportFrame, airportFuel, FUEL_SIGN_TEXT } from './airport.js';
@@ -49,7 +49,7 @@ import { CLUBS, clubById, PIZZA_TIP, MAGNET, STREAK_MAX } from './clubs.js';
 import { normalizeRect, claimSizeOk, rectsOverlap, canBuild, claimAt, nameKey, CLAIM_EXPIRE_DAYS, CLAIM_MAX, possessive } from './claims.js';
 
 const PLANE_HOME_AFTER = 300; // seconds a town airplane sits idle away from the airport before it's taken back
-export const SAVE_VERSION = 52;
+export const SAVE_VERSION = 53;
 const MAX_FAMILY = 5; // people in a family (from the Luxe Store)
 const MAX_HOLES = 3000; // holes in the ground at once
 const JOB_TIP = 2; // extra coins for a quick pizza delivery
@@ -295,7 +295,7 @@ export class GameRoom {
     const owned = this.homes.get(home);
     const v = {
       id: this.nextVehicleId++, kind, color, home,
-      x: clampWorld(x), y: Math.max(0, num(y)), z: clampWorld(z), h: num(h),
+      x: clampWorld(x), y: Math.max(lowest(kind), num(y)), z: clampWorld(z), h: num(h),
       hp: Math.max(1, Math.min(MAX_HP, Number.isFinite(hp) ? hp : MAX_HP)),
       speed: 0, steer: 0, siren: 0, pitch: 0, roll: 0, rotor: 0, flags: 0, driver: 0, passengers: [],
       owner: owned?.key ? owned.owner : '', key: owned?.key || '', loaded: false,
@@ -374,6 +374,7 @@ export class GameRoom {
       this.upgradeTo50();
       this.upgradeTo51();
       this.upgradeTo52();
+      this.upgradeTo53();
       this.setOriginal(generateWorld());
       this.populate();
       return true;
@@ -508,6 +509,7 @@ export class GameRoom {
     if (data.version < 50) this.upgradeTo50();
     if (data.version < 51) this.upgradeTo51();
     if (data.version < 52) this.upgradeTo52();
+    if (data.version < 53) this.upgradeTo53();
     this.setOriginal(generateWorld(), data.damaged);
     this.populate();
     return true;
@@ -1405,6 +1407,21 @@ export class GameRoom {
     }
     this.log(`Added the castle (${castle ? 'yes' : 'no room'})`);
     this.onDirty();
+  }
+
+  // Worlds saved before version 53: the two Tunnel Borers by Big Rock Quarry (just vehicles,
+  // parked wherever there's room near their spots: no blocks change). Not on anybody's land.
+  upgradeTo53() {
+    let n = 0;
+    for (const c of borers()) {
+      let mine = false;
+      for (let x = Math.floor(c.x - 2); x <= c.x + 2; x++) for (let z = Math.floor(c.z - 3); z <= c.z + 3; z++) if (claimAt(this.claims, x, z)) mine = true;
+      if (mine) continue;
+      this.spawn(this.addHome(c));
+      n++;
+    }
+    this.log(`Added the Tunnel Borers (${n})`);
+    if (n) this.onDirty();
   }
 
   // Worlds saved before version 52: flowers only grow in the earth now. Any Flowers or Sunflower
@@ -2642,20 +2659,21 @@ export class GameRoom {
   }
 
   // The airport's airplanes (not anyone's own) left somewhere else, with nobody about, for a
-  // while: back to their hangar or spot on the apron, ready for the next pilot.
+  // while: back to their hangar or spot on the apron, ready for the next pilot. (And the tunnel
+  // borers, since v0.90: back to the quarry from wherever they were left, up top or down a tunnel.)
   planesHome(now) {
     const players = [...this.clients.values()].filter(c => c.joined && c.pos);
     for (const v of [...this.vehicles.values()]) {
       const home = this.homes.get(v.home);
-      if (!home || home.key || v.key || v.driver || v.passengers.length || !VEHICLES[v.kind].plane) continue;
-      if (now - (v.idleAt || now) < PLANE_HOME_AFTER * 1000 || Math.hypot(v.x - home.x, v.z - home.z) < 10) continue;
+      if (!home || home.key || v.key || v.driver || v.passengers.length || !(VEHICLES[v.kind].plane || VEHICLES[v.kind].borer)) continue;
+      if (now - (v.idleAt || now) < PLANE_HOME_AFTER * 1000 || (Math.hypot(v.x - home.x, v.z - home.z) < 10 && v.y > -0.5)) continue;
       if (players.some(c => Math.hypot(c.pos[0] - v.x, c.pos[2] - v.z) < 40)) continue;
       this.vehicles.delete(v.id);
       this.broadcast({ t: 'car_gone', id: v.id });
       const back = this.spawn(home);
       if (back) this.broadcast({ t: 'car', car: publicVehicle(back) });
       else this.respawns.push({ home: home.id, at: now + 10000 });
-      this.log(`A ${VEHICLES[v.kind].name} went back to the airport`);
+      this.log(`A ${VEHICLES[v.kind].name} went back ${VEHICLES[v.kind].plane ? 'to the airport' : 'home'}`);
       this.onDirty();
     }
   }
@@ -3122,6 +3140,7 @@ export class GameRoom {
       const v = this.vehicles.get(id);
       if (!v || client.car || v.falling) return;
       if (v.price) return client.send({ t: 'chat', system: true, text: `💰 This ${VEHICLES[v.kind].name} is for sale: ${v.price} 🪙. Right-click it to buy it!` });
+      if (VEHICLES[v.kind].borer && !this.perk(client, 'tunnel')) return; // (Tunnel Diggers only)
       if (!v.driver) {
         // Someone's own vehicle: only they can drive it (anyone can ride along with them).
         if (v.key && v.key !== nameKey(client.name)) {
@@ -3145,7 +3164,7 @@ export class GameRoom {
       if (!v || v.driver !== client.id) return;
       const was = [v.x, v.y, v.z];
       v.x = clampWorld(msg.x);
-      v.y = Math.max(0, Math.min(WORLD.maxY + 40, num(msg.y)));
+      v.y = Math.max(lowest(v.kind), Math.min(WORLD.maxY + 40, num(msg.y)));
       v.z = clampWorld(msg.z);
       v.h = num(msg.h);
       v.speed = num(msg.speed);
@@ -3242,6 +3261,7 @@ export class GameRoom {
       if (v.key === key) return reply(`🔑 This ${name} is already yours!`);
       if (v.key) return reply(`🔑 This ${name} is ${possessive(v.owner)}.`);
       if (v.driver && v.driver !== client.id) return reply(`🔑 Someone's driving it right now.`);
+      if (VEHICLES[v.kind].borer && !this.perk(client, 'tunnel')) return reply('⛏️🔒');
       if (this.ownedVehicles(key).length >= MAX_OWNED_VEHICLES) return reply(`🔑 You have ${MAX_OWNED_VEHICLES} vehicles already! Give one back first (click it with the Land Flag).`);
       const town = this.homes.get(v.home);
       const home = this.addHome({ kind: v.kind, color: v.color, x: v.x, y: v.y, z: v.z, h: v.h, owner: client.name, key });
@@ -4032,6 +4052,49 @@ export class GameRoom {
       this.onDirty();
     },
 
+    // The tunnel borer dug its way along (cells: [[x, y, z], ...]): the ground (y -1) and the
+    // earth under it, right where the borer is, on land that's nobody else's (see borable in
+    // underground.js for what it can't dig). Anything it can't have is put back for the driver.
+    bore(client, { cells }) {
+      const v = this.vehicles.get(client.car);
+      if (!v || v.driver !== client.id || !VEHICLES[v.kind].borer || !this.perk(client, 'tunnel') || !Array.isArray(cells)) return;
+      const get = (x, y, z) => this.get(x, y, z);
+      const dug = [];
+      for (const c of cells.slice(0, 60)) {
+        if (!Array.isArray(c)) continue;
+        const [x, y, z] = c;
+        if (!Number.isInteger(x) || !Number.isInteger(y) || !Number.isInteger(z) || !inBounds(x, 0, z)) continue;
+        const undo = () => client.send(y === -1 ? { t: 'hole', x, z, on: this.holes.has(`${x},${z}`) } : { t: 'tunnel', x, y, z, on: this.tunnels.has(tunnelKey(x, y, z)) });
+        const ok = Math.abs(x + 0.5 - v.x) < BORE_REACH && Math.abs(z + 0.5 - v.z) < BORE_REACH && y > v.y - 3 && y < v.y + 4
+          && this.allow(client, 'bore', 30, 50) && canBuild(this.claims, client.name, x, z) && borable(get, x, y, z);
+        if (!ok) {
+          undo();
+          continue;
+        }
+        if (y === -1) {
+          if (this.holes.has(`${x},${z}`)) continue;
+          if (this.holes.size >= MAX_HOLES) {
+            undo();
+            continue;
+          }
+          this.holes.set(`${x},${z}`, Date.now());
+          this.broadcast({ t: 'hole', x, z, on: true });
+          this.wilt(x, 0, z);
+        } else {
+          const k = tunnelKey(x, y, z);
+          if (this.tunnels.has(k)) continue;
+          if (this.tunnels.size >= MAX_TUNNELS) {
+            undo();
+            continue;
+          }
+          this.tunnels.add(k);
+          dug.push([x, y, z]);
+        }
+      }
+      if (dug.length) this.tellDiggers({ t: 'tunnels', cells: dug }, client);
+      this.onDirty();
+    },
+
     // Giving up your home land, or your vacation land (msg.vacation).
     unclaim(client, msg = {}) {
       const land = msg.vacation ? this.vacationOf(client) : this.homeOf(client);
@@ -4164,7 +4227,8 @@ export class GameRoom {
       const [x, z] = k.split(',').map(Number);
       if (this.world.has(blockKey(x, -1, z))) continue; // (something's been put in it: it stays)
       const inside = p => Math.floor(p[0]) === x && Math.floor(p[2]) === z && p[1] < 0.5 && p[1] > -1.5;
-      if ([...this.clients.values()].some(c => c.joined && inside(c.pos))) {
+      const borer = v => VEHICLES[v.kind].borer && v.y < 0.5 && v.y > -4 && Math.abs(v.x - x - 0.5) < 2.6 && Math.abs(v.z - z - 0.5) < 2.6;
+      if ([...this.clients.values()].some(c => c.joined && inside(c.pos)) || [...this.vehicles.values()].some(borer)) {
         this.holes.set(k, now - HOLE_HEAL * 1000 + 10000); // try again in a little while
         continue;
       }
@@ -4561,7 +4625,7 @@ export class GameRoom {
     if (slow) t.state = Math.max(0, t.state + 1 / TICK_RATE);
     let joined = 0;
     for (const c of this.clients.values()) if (c.joined) joined++;
-    const list = [], cars = [];
+    const list = [], cars = [], secret = [];
     for (const c of this.clients.values()) {
       if (c.joined && c.fresh && joined > 1) list.push([c.id, ...c.pos, ...c.rot, c.pet, c.ball, c.flags, c.ts, c.drone || 0]);
       c.fresh = false;
@@ -4569,15 +4633,21 @@ export class GameRoom {
     for (const v of this.vehicles.values()) {
       // Driven vehicles, plus parked ones that are rolling after being knocked.
       if (joined > 1 && (v.driver ? v.fresh : slow && now - (v.nudgedAt || 0) < 1500)) {
-        cars.push([v.id, v.x, v.y, v.z, v.h, v.speed, v.steer, v.siren, v.pitch, v.roll, v.rotor, v.driver ? v.flags : 0, v.driver ? v.ts : null]);
+        const state = [v.id, v.x, v.y, v.z, v.h, v.speed, v.steer, v.siren, v.pitch, v.roll, v.rotor, v.driver ? v.flags : 0, v.driver ? v.ts : null];
+        // (A tunnel borer down in the tunnels: only Tunnel Diggers hear where it is. Everyone
+        // else just hears it's gone down out of sight.)
+        if (v.y < -0.6 && VEHICLES[v.kind].borer) secret.push(state);
+        else cars.push(state);
       }
       v.fresh = false;
     }
     const people = slow && joined && this.npcs.list.length;
-    if (!list.length && !cars.length && !people) return;
+    if (!list.length && !cars.length && !secret.length && !people) return;
     const msg = { t: 'states', list, cars };
     if (people) Object.assign(msg, { npcs: this.npcs.states(), ts: Math.round(performance.now()) });
-    this.broadcast(msg);
+    if (!secret.length) return this.broadcast(msg);
+    const hidden = { ...msg, cars: [...cars, ...secret.map(([id]) => [id, 0, -40, 0, 0, 0, 0, 0, 0, 0, 0, 0, null])] }, known = { ...msg, cars: [...cars, ...secret] };
+    for (const c of this.clients.values()) if (c.joined) c.send(this.perk(c, 'tunnel') ? known : hidden);
   }
 }
 
@@ -4585,6 +4655,9 @@ export class GameRoom {
 function isDoorToggle(old, b) {
   return shapeOf(old) === 'door' && (old ^ b) === DOOR_OPEN << 8;
 }
+
+// How low a vehicle can go: the tunnel borer, down to the bedrock; everything else, the ground.
+const lowest = kind => (VEHICLES[kind]?.borer ? TUNNEL_BOTTOM : 0);
 
 const publicPlayer = c => ({ id: c.id, name: c.name, look: c.look, pos: c.pos, rot: c.rot });
 const publicVehicle = ({ id, kind, color, x, y, z, h, driver, passengers, hp, owner, loaded, fuel, dirt, siren, price, paid }) => ({ id, kind, color, x, y, z, h, driver, passengers, hp: Math.round(hp), owner: owner || '', loaded: !!loaded, fuel: round3(fuel), dirt: round3(dirt), siren: siren === 2 ? 2 : siren ? 1 : 0, price: price || 0, paid: paid || 0 });

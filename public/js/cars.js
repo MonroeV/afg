@@ -1,7 +1,8 @@
 // Cars you can spawn, drive and share with other players.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BLOCKS, blockId, blockMeta, itemOf, floorOf, isWaterBlock, WORLD } from './shared/blocks.js';
+import { BLOCKS, blockId, blockMeta, itemOf, floorOf, isWaterBlock, isSolidBlock, WORLD } from './shared/blocks.js';
+import { BORE_SLOPE, TUNNEL_TOP, TUNNEL_BOTTOM, borable, earthAt } from './shared/underground.js';
 import { PlayClock, Track } from './smooth.js';
 import { VEHICLES, MAX_HP, SMOKE_HP, FIRE_HP, PERSON_MASS, outlinePoints, rotorPoints, vehicleBlocked, toWorld, afloat, findVehicleSpot } from './shared/vehicles.js';
 import { usesFuel } from './shared/fuel.js';
@@ -148,6 +149,7 @@ export function buildCarModel(kind, color) {
   if (kind === 'skateboard') return buildSkateModel(color);
   if (kind === 'bmx') return buildBmxModel(color);
   if (kind === 'boat') return buildBoatModel(color);
+  if (kind === 'borer') return buildBorerModel(color);
   const s = CAR_SPECS[kind];
   const g = new THREE.Group();
   const mats = {
@@ -626,6 +628,68 @@ function tractorBody(add, B, { length: L, width: W, ride, bodyH, cabinH }) {
 }
 
 // Boxes with the same material are merged into one mesh, so each vehicle only costs a few draw calls.
+// The Tunnel Borer: caterpillar tracks, a big painted nose with a round cutter on the front that
+// spins as it digs (its own group, so it can turn), and an open seat under a roof at the back.
+function buildBorerModel(color) {
+  const s = CAR_SPECS.borer, { length: L, width: W } = s;
+  const g = new THREE.Group();
+  const mats = {
+    paint: new THREE.MeshPhysicalMaterial({ color, metalness: 0.1, roughness: 0.55, clearcoat: 0.4, clearcoatRoughness: 0.3 }),
+    dark: new THREE.MeshStandardMaterial({ color: 0x1d1f24, roughness: 0.8 }),
+    steel: new THREE.MeshStandardMaterial({ color: 0xaeb4bc, metalness: 0.85, roughness: 0.35 }),
+    head: new THREE.MeshStandardMaterial({ color: 0xfff6d8, emissive: 0xfff2c0, emissiveIntensity: 0.3 }),
+    tail: new THREE.MeshStandardMaterial({ color: 0x8a0a0a, emissive: 0xff0000, emissiveIntensity: 0.3 }),
+    brake: new THREE.MeshStandardMaterial({ color: 0x5a0808, emissive: 0xff0000, emissiveIntensity: 0.04 }),
+    reverse: new THREE.MeshStandardMaterial({ color: 0xdddddd, emissive: 0xffffff, emissiveIntensity: 0.05 }),
+    amber: new THREE.MeshStandardMaterial({ color: 0x804000, emissive: 0xff9800, emissiveIntensity: 1.2 }),
+  };
+  const parts = {};
+  const add = (geo, mat, x, y, z) => (parts[mat] ??= []).push(geo.translate(x, y, z));
+  const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+  // Tracks, with steel wheels along their sides.
+  const tw = 0.34, tz0 = -L / 2 + 0.25, tz1 = L / 2 - 0.05, tl = tz1 - tz0, tc = (tz0 + tz1) / 2;
+  for (const x of [-1, 1]) {
+    add(B(tw, 0.6, tl), 'dark', x * (W / 2 - tw / 2), 0.3, tc);
+    for (let i = 0; i < 4; i++) add(new THREE.CylinderGeometry(0.2, 0.2, 0.04, 12).rotateZ(Math.PI / 2), 'steel', x * (W / 2 + 0.01), 0.3, tz0 + 0.35 + i * (tl - 0.7) / 3);
+  }
+  // The deck, and the big nose behind the cutter (with headlights on top).
+  add(B(W, 0.25, L - 0.35), 'paint', 0, 0.725, (-L / 2 + 0.35 + L / 2) / 2);
+  add(B(W, 0.75, 1.05), 'paint', 0, 1.225, -L / 2 + 0.875);
+  add(B(W * 0.7, 0.08, 0.08), 'dark', 0, 1.0, -0.33);
+  for (const x of [-1, 1]) add(B(0.22, 0.14, 0.12), 'head', x * 0.55, 1.67, -L / 2 + 0.45);
+  // The seat, the roof over it on four posts, and a flashing amber light on top.
+  add(B(0.6, 0.3, 0.5), 'dark', 0, 1.0, 0.8);
+  add(B(0.6, 0.5, 0.12), 'dark', 0, 1.4, 1.1);
+  for (const x of [-1, 1]) for (const z of [-0.25, L / 2 - 0.12]) add(B(0.08, 1.02, 0.08), 'paint', x * (W / 2 - 0.06), 1.36, z);
+  add(B(W, 0.06, L / 2 + 0.15), 'paint', 0, 1.88, (L / 2 - 0.25) / 2 + 0.1);
+  add(B(0.18, 0.12, 0.18), 'amber', 0, 1.97, 0.8);
+  // Lights at the back.
+  for (const x of [-1, 1]) {
+    add(B(0.26, 0.14, 0.04), 'tail', x * (W / 2 - 0.3), 0.72, L / 2 + 0.01);
+    add(B(0.12, 0.08, 0.04), 'reverse', x * (W / 2 - 0.55), 0.72, L / 2 + 0.01);
+  }
+  add(B(0.3, 0.06, 0.04), 'brake', 0, 1.82, L / 2 - 0.1);
+  const meshes = mergeParts(g, parts, mats);
+  // The cutter: a steel disc with teeth round the edge and a point in the middle.
+  const cut = {};
+  const r = s.height / 2 - 0.03;
+  (cut.steel ??= []).push(new THREE.CylinderGeometry(r, r, 0.22, 24).rotateX(Math.PI / 2));
+  (cut.steel).push(new THREE.ConeGeometry(0.2, 0.4, 10).rotateX(-Math.PI / 2).translate(0, 0, -0.3));
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    (cut.dark ??= []).push(new THREE.BoxGeometry(0.12, 0.16, 0.14).rotateZ(a).translate(Math.cos(a) * (r - 0.1), Math.sin(a) * (r - 0.1), -0.15));
+    if (i % 3 === 0) cut.dark.push(new THREE.BoxGeometry(r * 0.9, 0.08, 0.06).translate(r * 0.45, 0, -0.12).rotateZ(a));
+  }
+  const cutter = new THREE.Group();
+  cutter.position.set(0, s.height / 2, -L / 2 + 0.1);
+  mergeParts(cutter, cut, mats);
+  g.add(cutter);
+  return {
+    group: g, wheels: [], steerers: [], paint: mats.paint, paintMesh: meshes.paint, baseColor: new THREE.Color(color),
+    headMat: mats.head, tailMat: mats.tail, brakeMat: mats.brake, reverseMat: mats.reverse, siren: null, cutter, beacon: mats.amber,
+  };
+}
+
 function mergeParts(group, parts, mats) {
   const meshes = {};
   for (const [mat, geos] of Object.entries(parts)) {
@@ -1125,6 +1189,28 @@ const GEAR_TOPS = [0, 0.3, 1.0, 1 / 0.58];
 const IDLE_RPM = 0.14;
 const gearTop = (spec, gear) => spec.maxSpeed * GEAR_TOPS[gear];
 const rpmIn = (spec, gear, speed) => IDLE_RPM + (1 - IDLE_RPM) * Math.min(1, Math.max(0, speed) / gearTop(spec, gear));
+
+// The Tunnel Borer: what's in its way (see Cars.boreCell), the cutter's height (3 high tunnels),
+// and how much it can dig: cells a second, and all at once.
+const BORE_OPEN = 0, BORE_DIG = 1, BORE_STOP = 2;
+const BORER_CUT = 2.9;
+const BORE_RATE = 24, BORE_BURST = 36;
+
+// The whole-block cells a vehicle's box covers, from y up `height`: [x, y, z] each.
+function borerCells(spec, x, y, z, h, height) {
+  const out = new Map();
+  const hw = spec.width / 2 - 0.02, hl = spec.length / 2 - 0.02;
+  const nx = Math.ceil(spec.width / 0.45), nz = Math.ceil(spec.length / 0.45);
+  const y0 = Math.floor(y + 0.001), y1 = Math.floor(y + height - 0.001);
+  const sin = Math.sin(h), cos = Math.cos(h);
+  for (let i = 0; i <= nx; i++)
+    for (let j = 0; j <= nz; j++) {
+      const lx = -hw + (2 * hw * i) / nx, lz = -hl + (2 * hl * j) / nz;
+      const cx = Math.floor(x + lx * cos + lz * sin), cz = Math.floor(z - lx * sin + lz * cos);
+      for (let cy = y0; cy <= y1; cy++) out.set(`${cx},${cy},${cz}`, [cx, cy, cz]);
+    }
+  return [...out.values()];
+}
 
 export class Cars {
   constructor(scene, world, effects) {
@@ -1704,8 +1790,9 @@ export class Cars {
     const events = (car.spec.boat ? this.sail(car, dt, keys)
       : car.spec.plane ? this.flyPlane(car, dt, keys, aimYaw)
         : car.spec.skate ? this.driveSkate(car, dt, keys)
-          : car.spec.flying ? this.fly(car, dt, keys, aimYaw) : this.driveCar(car, dt, keys)) || [];
-    this.rescue(car, dt, keys, events);
+          : car.spec.borer ? this.driveBorer(car, dt, keys)
+            : car.spec.flying ? this.fly(car, dt, keys, aimYaw) : this.driveCar(car, dt, keys)) || [];
+    if (!car.spec.borer) this.rescue(car, dt, keys, events); // (the borer digs its own way out)
     return events;
   }
 
@@ -2055,6 +2142,126 @@ export class Cars {
     car.target.copy(car.pos);
     car.targetH = car.h;
     return events;
+  }
+
+  // ---------- The Tunnel Borer (since v0.90) ----------
+  // W and S drive it forward and back (slowly, slower still while it's digging, and slowest in
+  // the rock further down), A and D turn it on the spot. Whatever earth its cutter runs into it
+  // digs out as it goes, so it makes its own tunnel: 2 wide and 3 high (the cutter's a bit taller
+  // than the borer, so there's room to walk). car.mode (G): 0 level, -1 sloping down, 1 sloping up.
+  // It never digs anything above the ground, or anything built, or anybody else's land; if the
+  // way's blocked when sloping it carries on level, and when it can't go on at all, its cutter
+  // grinds. Up top it drives like a little tractor (and climbs one block). cars.canDig(x, z) says
+  // whose land it is; cars.onBore(cells) hears what it dug.
+  boreCell(x, y, z) {
+    const w = this.world;
+    if (x < WORLD.min || x > WORLD.max || z < WORLD.min || z > WORLD.max) return BORE_STOP;
+    if (y >= 0) return w.vehicleSolid(x, y, z) ? BORE_STOP : BORE_OPEN;
+    if (w.openBelow(x, y, z)) return isSolidBlock(w.get(x, y, z)) ? BORE_STOP : BORE_OPEN;
+    if (!w.digger || !this.canDig?.(x, z) || !borable((a, b, c) => w.get(a, b, c), x, y, z)) return BORE_STOP;
+    return BORE_DIG;
+  }
+
+  // Can the borer be at (x, y, z) facing h? null if not; otherwise the cells it would have to dig
+  // out first. Its body has to fit (digging if need be); the top of the cutter, above that, digs
+  // whatever it can.
+  borePlan(car, x, y, z, h, dig = true) {
+    const s = car.spec, out = [];
+    const body = borerCells(s, x, y, z, h, s.height), top = Math.floor(y + s.height - 0.001);
+    for (const [cx, cy, cz] of body) {
+      const k = this.boreCell(cx, cy, cz);
+      if (k === BORE_STOP || (k === BORE_DIG && !dig)) return null;
+      if (k === BORE_DIG) out.push([cx, cy, cz]);
+    }
+    // (Not the grass, though: only the borer itself comes up through that.)
+    if (dig) for (const [cx, cy, cz] of borerCells(s, x, y, z, h, BORER_CUT)) if (cy > top && cy <= TUNNEL_TOP && this.boreCell(cx, cy, cz) === BORE_DIG) out.push([cx, cy, cz]);
+    if (this.vehicleInWay(s, x, y, z, h, car.id)) return null;
+    return out;
+  }
+
+  driveBorer(car, dt, keys) {
+    const s = car.spec, events = [];
+    const throttle = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0);
+    const turn = (keys.has('KeyA') ? 1 : 0) - (keys.has('KeyD') ? 1 : 0);
+    car.mode ??= 0;
+    // Digging slows it down: earth, and the rock further down even more.
+    const rock = car.pos.y < -0.5 && earthAt(Math.floor(car.pos.y)) === 'stone';
+    car.digT = Math.max(0, (car.digT || 0) - dt);
+    const top = car.digT > 0 ? (rock ? 1.0 : 1.6) : s.maxSpeed; // (still digging if it dug a moment ago)
+    car.speed += (throttle * top * (throttle < 0 ? 0.7 : 1) - car.speed) * Math.min(1, dt * 3);
+    if (!throttle && Math.abs(car.speed) < 0.05) car.speed = 0;
+    car.steer += (turn * 0.5 - car.steer) * Math.min(1, dt * 6);
+    car.tokens = Math.min(BORE_BURST, (car.tokens ?? BORE_BURST) + BORE_RATE * dt);
+    const x = car.pos.x, y = car.pos.y, z = car.pos.z, h = car.h;
+    const dist = car.speed * dt, nh = h + turn * 1.1 * dt;
+    const nx = x - Math.sin(nh) * dist, nz = z - Math.cos(nh) * dist;
+    // Sloping: down (or up) as it goes forward, back the other way in reverse. Never up out of the
+    // ground into the air: up top it's level.
+    let dy = car.mode * dist * BORE_SLOPE;
+    if (dy > 0) dy = Math.max(0, Math.min(dy, -y));
+    if (y + dy < TUNNEL_BOTTOM) dy = Math.min(0, TUNNEL_BOTTOM - y); // (the bedrock)
+    const tries = [[nx, y + dy, nz, nh]];
+    if (dy) tries.push([nx, y, nz, nh], [x, y + dy, z, nh]); // (then level; then straight down, or up, where it is)
+    if (y > -0.01 && dist) tries.push([nx, Math.floor(y + 0.01) + 1, nz, nh]); // (up top: up one block)
+    if (turn && dist) tries.push([x, y, z, nh]);
+    let moved = false;
+    if (dist || turn) {
+      for (const [tx, ty, tz, th] of tries) {
+        const plan = this.borePlan(car, tx, ty, tz, th);
+        if (!plan) continue;
+        if (plan.length > car.tokens && car.tokens < BORE_BURST) {
+          moved = true; // (it's chewing through: it gets there in a moment)
+          car.digT = 0.5;
+          break;
+        }
+        if (plan.length) {
+          car.tokens -= plan.length;
+          car.digT = 0.5;
+          this.onBore?.(plan, car);
+        }
+        car.pos.set(tx, ty, tz);
+        car.h = th;
+        moved = true;
+        car.sloping = ty !== y && ty < 0;
+        break;
+      }
+    }
+    car.boreGrind = Math.max(0, (car.boreGrind || 0) - dt);
+    if (!moved && (dist || turn)) {
+      car.speed = 0;
+      car.sloping = false;
+      if (!car.boreGrind) {
+        car.boreGrind = 0.6;
+        const [gx, gy, gz] = toWorld([0, s.height / 2, -s.length / 2 - 0.2], car.pos.x, car.pos.y, car.pos.z, car.h);
+        events.push({ type: 'grind', at: [gx, gy, gz] });
+      }
+    }
+    if (!dist) car.sloping = false;
+    // Level (or up top): it settles down onto whatever's under it (into a hole, down a tunnel).
+    if (!car.sloping) this.settleBorer(car, dt);
+    car.pitch += ((car.sloping ? car.mode * 0.4 : 0) - car.pitch) * Math.min(1, dt * 5);
+    car.roll = 0;
+    car.braking = !throttle && Math.abs(car.speed) > 0.2;
+    car.reversing = car.speed < -0.05;
+    car.gear = car.reversing ? 0 : 1;
+    car.rpm = IDLE_RPM + (1 - IDLE_RPM) * Math.min(1, Math.abs(car.speed) / s.maxSpeed * 0.7 + (car.digT > 0 ? 0.35 : 0));
+    car.load = throttle ? 1 : 0;
+    car.target.copy(car.pos);
+    car.targetH = car.h;
+    return events;
+  }
+
+  // Down onto whatever's under it (gently: it's on tracks).
+  settleBorer(car, dt) {
+    const s = car.spec, y = car.pos.y, floor = Math.floor(y + 0.001);
+    const feet = borerCells(s, car.pos.x, floor, car.pos.z, car.h, 0.5);
+    const resting = y - floor < 0.002 && feet.some(([cx, , cz]) => this.world.isSolid(cx, floor - 1, cz));
+    if (resting) {
+      car.pos.y = floor;
+      return;
+    }
+    const to = Math.max(y - 4 * dt, y - floor > 0.002 ? floor : floor - 1);
+    if (this.borePlan(car, car.pos.x, to, car.pos.z, car.h, false)) car.pos.y = to;
   }
 
   // If you're pressing the gas but the car hasn't really moved (its corner is caught
@@ -2538,12 +2745,14 @@ export class Cars {
         if (car.hp < FIRE_HP) for (let i = 0; i < 3; i++) this.effects.flame(x, y, z, 1.4);
       }
 
-      const d2 = this.viewer ? car.pos.distanceToSquared(this.viewer) : 0, far = this.viewer && d2 > this.viewDistance ** 2;
+      const d2 = this.viewer ? car.pos.distanceToSquared(this.viewer) : 0;
+      // (A tunnel borer down in its tunnels: only Tunnel Diggers know it's there.)
+      const far = (this.viewer && d2 > this.viewDistance ** 2) || (car.pos.y < -0.6 && !this.world.digger);
       car.model.group.visible = !far;
       const shade = d2 < VEHICLE_SHADOWS ** 2;
       if (!far && (car.shadows !== shade || car.shadowsFor !== car.model)) this.setShadows(car, shade);
       if (car.tag) {
-        car.tag.visible = !car.driver && !!this.viewer && car.pos.distanceToSquared(this.viewer) < 30 * 30;
+        car.tag.visible = !far && !car.driver && !!this.viewer && car.pos.distanceToSquared(this.viewer) < 30 * 30;
         car.tag.position.set(car.pos.x, car.pos.y + s.height + (s.flying ? 0.9 : 0.55), car.pos.z);
       }
       if (far) continue;
@@ -2561,6 +2770,12 @@ export class Cars {
         car.model.tailRotor.rotation.x = car.rotorAngle * 1.7;
         car.model.blur.material.opacity = Math.max(0, car.rotorSpin - 0.5) * 0.35;
         continue;
+      }
+      if (car.model.cutter) {
+        // The borer's cutter spins while someone's in it (fast while it's going), and its light flashes.
+        car.cutterSpin = (car.cutterSpin || 0) + dt * (car.driver ? 2.5 + Math.min(1, Math.abs(car.speed)) * 6 : 0) * (car.reversing ? -1 : 1);
+        car.model.cutter.rotation.z = car.cutterSpin;
+        car.model.beacon.emissiveIntensity = car.driver ? (Math.sin(time * 9) > 0 ? 2.5 : 0.2) : 0.2;
       }
       car.spin -= (car.speed * dt) / s.wheelR;
       for (const w of car.model.wheels) w.rotation.x = car.spin * (w.userData.turns ?? 1);

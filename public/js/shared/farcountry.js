@@ -37,6 +37,16 @@ export function moreVehicles() {
   ];
 }
 
+// The Tunnel Borers (since v0.90, version 53 of the save): two of them, parked across the road
+// from the quarry's site office (facing away from the road, out over open land), for the Tunnel
+// Diggers (Digger Dot's club meets at the quarry).
+export function borers() {
+  return [
+    { kind: 'borer', color: '#ffb300', x: QUARRY.x - 38.5, y: 0, z: QUARRY.z + 8.5, h: Math.PI, landmark: true },
+    { kind: 'borer', color: '#ff7043', x: QUARRY.x - 32.5, y: 0, z: QUARRY.z + 8.5, h: Math.PI, landmark: true },
+  ];
+}
+
 // Where the sea's shore is along the south edge (it curves round into a bay).
 export const seaShore = x => 296 + Math.round(2 * Math.sin(x * 0.045) + 1.5 * Math.sin(x * 0.11 + 1) + Math.max(0, Math.abs(x - SX) - 95) * 0.9);
 

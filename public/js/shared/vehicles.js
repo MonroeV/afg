@@ -108,6 +108,14 @@ export const VEHICLES = {
     name: 'Sports Car', mass: 1100, length: 3.9, width: 1.86, ride: 0.2, bodyH: 0.42, cabinH: 0.5, wheelR: 0.33, maxSpeed: 24, accel: 13, gears: 3, respawn: 30,
     seats: [[-0.4, 0.34, 0.25], [0.4, 0.34, 0.25]], engine: 'sport',
   },
+  // The Tunnel Borer (since v0.90, at Big Rock Quarry): only Tunnel Diggers can drive it. A big
+  // spinning cutter on the front bores a tunnel as it goes (2 wide, 3 high), on caterpillar
+  // tracks: slow, and it turns on the spot. G points it level (➡️), down (⬇️) or up (⬆️). See
+  // driveBorer in cars.js, and the rules in underground.js.
+  borer: {
+    name: 'Tunnel Borer', mass: 5000, length: 3.4, width: 1.7, ride: 0.08, bodyH: 0.9, cabinH: 0.92, wheelR: 0.3, height: 1.9, maxSpeed: 3.4, accel: 5, gears: 3, respawn: 30,
+    seats: [[0, 0.95, 0.75]], special: 'bore', borer: true, noDamage: true, engine: 'diesel', pitch: 0.7,
+  },
 };
 // The engine sound of each kind (shared/../sounds): normal cars, sports cars, big V8 trucks, diesels.
 VEHICLES.car.engine = 'normal';
