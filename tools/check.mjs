@@ -1,0 +1,66 @@
+#!/usr/bin/env node
+// Quick check of the game's rules, without a browser (about half a minute). Prints a few lines,
+// and exits 1 if anything's wrong:
+//   - a brand-new world: made, run for a while, saved and loaded back the same;
+//   - every kind of message the server takes, sent junk by a player: nothing crashes;
+//   - the saved world in data/world.json (if there is one) still loads. (Only read: never written.)
+//
+//   node tools/check.mjs
+import fs from 'fs';
+import { GameRoom, SAVE_VERSION } from '../public/js/shared/game.js';
+
+const problems = [];
+const t0 = Date.now();
+const counts = r => ({ blocks: r.world.size, vehicles: r.vehicles.size, claims: r.claims.length, homes: r.homes.size, tunnels: r.tunnels.size });
+
+// A new world, a couple of players, a minute of play.
+const room = new GameRoom({ log: () => {} });
+room.onError = (what, err) => problems.push(`${what}: ${err.message}`);
+room.generate();
+const join = name => {
+  const out = [];
+  const c = room.connect(m => out.push(m), () => {});
+  room.handle(c, { t: 'join', name, look: {} });
+  return c;
+};
+const a = join('Checker'), b = join('Helper');
+for (let i = 0; i < 600; i++) room.tick(0.1);
+console.log(`new world: ${JSON.stringify(counts(room))} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+
+// Saved and loaded back: the same.
+const saved = JSON.parse(JSON.stringify(room.serialize()));
+const again = new GameRoom({ log: () => {} });
+if (!again.load(saved)) problems.push('a saved new world would not load');
+else if (JSON.stringify(counts(again)) !== JSON.stringify(counts(room))) problems.push(`save and load changed it: ${JSON.stringify(counts(again))}`);
+
+// Junk for every message: nothing should throw (handle() reports it to onError).
+const junk = [undefined, null, 0, -1, 1e9, NaN, '', 'x'.repeat(300), [], [1, 2, 3], {}, { x: 1 }, true];
+const pick = () => junk[Math.floor(Math.random() * junk.length)];
+const fields = ['id', 'x', 'y', 'z', 'h', 'b', 'v', 'kind', 'name', 'text', 'item', 'cells', 'list', 'color', 'on', 'what', 'to', 'key', 'pos', 'rot', 'look', 'msg'];
+let sent = 0;
+for (const t of Object.keys(room.handlers)) {
+  if (t === 'join') continue;
+  for (let n = 0; n < 40; n++) {
+    const msg = { t };
+    for (const f of fields) if (Math.random() < 0.4) msg[f] = pick();
+    room.handle(Math.random() < 0.5 ? a : b, msg);
+    sent++;
+  }
+}
+for (let i = 0; i < 50; i++) room.tick(0.1);
+console.log(`messages: ${Object.keys(room.handlers).length} kinds, ${sent} junk sent`);
+
+// The real saved world, if this computer has one.
+const file = new URL('../data/world.json', import.meta.url);
+if (fs.existsSync(file)) {
+  const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const r = new GameRoom({ log: () => {} });
+  if (!r.load(data)) problems.push('data/world.json would not load');
+  else console.log(`data/world.json: version ${data.version} -> ${SAVE_VERSION}, ${JSON.stringify(counts(r))}`);
+}
+
+if (problems.length) {
+  console.log(`PROBLEMS (${problems.length}):\n  ${[...new Set(problems)].slice(0, 20).join('\n  ')}`);
+  process.exit(1);
+}
+console.log(`check ok (${((Date.now() - t0) / 1000).toFixed(1)} s)`);

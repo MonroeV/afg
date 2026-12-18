@@ -12,7 +12,7 @@ import { CharacterStore } from './public/js/shared/characters.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 5010;
-const DATA_DIR = path.join(ROOT, 'data');
+const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT, 'data'); // (DATA_DIR: a different folder, e.g. a throwaway world for tools/smoke.cjs)
 const WORLD_FILE = path.join(DATA_DIR, 'world.json');
 const CHARACTERS_FILE = path.join(DATA_DIR, 'characters.json');
 

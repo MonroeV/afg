@@ -1453,6 +1453,13 @@ tools/
   record-voices.py     Records Now Showing's lines with VoiceStudio (running on this computer, at
                        localhost:3900) and writes their lengths into nowshowing-lines.js. Re-record
                        one line with `python3 tools/record-voices.py l05` (macOS: uses afconvert)
+  lint.sh              Checks the code for mistakes (ESLint, installed once into tools/.lint)
+  check.mjs            Quick check of the game's rules without a browser: a new world, saving and
+                       loading, junk sent to every kind of message (`node tools/check.mjs`)
+  smoke.cjs            Opens the game (or the showroom) in a headless browser on a throwaway world
+                       and reports any errors (`node tools/smoke.cjs`)
+  perf-check.cjs, stutter-check.cjs   How heavy the game is to draw, and where it stutters
+CLAUDE.md              Short notes for Claude (the AI helper): the rules for changes, and where things are
 ```
 
 ### Ideas for what to add next

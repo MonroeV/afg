@@ -16,7 +16,6 @@ const ZIP_MAX = 15; // top speed on a zip line
 const BALLOON_COLORS = [[0xe53935, 0xfdd835], [0x1e88e5, 0xffffff], [0x43a047, 0xffeb3b], [0x8e24aa, 0xff7043], [0xff4fa3, 0x4fd2ff]];
 
 const rope = new THREE.MeshStandardMaterial({ color: 0xc9b38a, roughness: 0.9 });
-const wood = new THREE.MeshStandardMaterial({ color: 0x9c6b3f, roughness: 0.8 });
 const red = new THREE.MeshStandardMaterial({ color: 0xe53935, roughness: 0.6 });
 const white = new THREE.MeshStandardMaterial({ color: 0xf4f4f4, roughness: 0.5 });
 const orange = new THREE.MeshStandardMaterial({ color: 0xff6d1f, roughness: 0.4, metalness: 0.3 });
