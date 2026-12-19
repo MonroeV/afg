@@ -317,6 +317,14 @@ customize your character, drive cars, build anything and play with friends.
   and everything in them, so to anyone else the bottom of a hole is solid as ever. The hole on top
   grows back over like any hole, hiding the way in; dig back up from below to get out. Fill a
   tunnel spot back in with Grass or Dirt
+- **Lamps light up the area round them** 💡 (since v0.92): at night every lamp, not just the
+  few nearest you, brightens the ground, walls and floors around it, so streets, yards and rooms
+  are easy to see. Street lamps light about 14 blocks round; small lamps and candles less. It
+  works by a small "light map" of the blocks round you that the block and grass shaders read
+  (`lightpools.js`): no extra lights or draw calls, so it's fine on cheap laptops. Light stays
+  near the lamp's own height (a lamp on the ground doesn't light the roof), and lamps indoors
+  reach less far, so less shows through the walls. (It replaced the glowing circles that were
+  painted on the floor under lamps before.)
 - **The Tunnel Borer** ⛏️🚜 (since v0.90): two digging machines parked by Big Rock Quarry,
   across the road from the site office, for **Tunnel Diggers only** (anyone else gets ⛏️🔒).
   - **Driving:** a big spinning cutter on the front digs its own tunnel as it goes, 2 wide and
@@ -1385,7 +1393,7 @@ public/
     guardcatch.js      Bodyguards keeping you off their land: caught and walked off, blown away, flushed out
     guardui.js         Someone asking your bodyguards to let them in: your answer
     lighting.js        Live reflections and the glow effect
-    lightpools.js      Soft pools of light on the ground under every lamp
+    lightpools.js      Every lamp's light on the area round it (a light map the shaders read)
     models.js          3D models for the lamps and furniture
     pictures.js        The paintings, posters and whiteboards (drawn in code)
     petmove.js         How pets find their way around and move (jumps, ladders, no walls)

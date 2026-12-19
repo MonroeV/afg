@@ -1,6 +1,7 @@
 // Stores the blocks and draws them. Each kind of block is one InstancedMesh,
 // so tens of thousands of blocks render in a handful of draw calls.
 import * as THREE from 'three';
+import { lampLit } from './lightpools.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   BLOCKS, WORLD, PAINT_COLORS, blockKey, blockId, blockMeta, paintOf, withPaint, makeBlock, shapeOf, isSolidBlock, doorBox,
@@ -187,6 +188,7 @@ function paintable(material) {
           totalEmissiveRadiance = paintTint * glow * 1.3;
         }
       `);
+    lampLit(shader); // (lit by the lamps round it: see lightpools.js)
   };
   return material;
 }

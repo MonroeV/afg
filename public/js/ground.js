@@ -1,6 +1,7 @@
 // The ground: a big grassy plane (snowy up north), with holes where it's been dug out down to
 // the bedrock, and the soft force field around the edge of the world.
 import * as THREE from 'three';
+import { lampLit } from './lightpools.js';
 import { WORLD, SNOW_LINE, WATER_DEPTH } from './shared/blocks.js';
 import { TUNNEL_TOP, TUNNEL_BOTTOM, tunnelKey, earthAt } from './shared/underground.js';
 
@@ -228,6 +229,7 @@ export class Ground {
           float snowK = max(seasonSnow, smoothstep(snowLine + 5.0, snowLine - 5.0, vGround.y + sin(vGround.x * 0.09) * 4.0 + sin(vGround.x * 0.27) * 1.5));
           float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.85, 0.93) * (0.82 + lum * 0.7), snowK);`);
+  lampLit(shader); // (lamps light up the grass round them: see lightpools.js)
     };
     const ground = new THREE.Mesh(geo, material);
     ground.receiveShadow = true;

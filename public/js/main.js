@@ -305,7 +305,7 @@ const liveTarget = new THREE.WebGLRenderTarget(320, 180, { type: THREE.HalfFloat
 tvs.setLive(liveTarget.texture);
 const news = { on: false, place: '', guest: 0, caption: '', captionT: 0, cut: true };
 let liveTimer = 0;
-const lightPools = new LightPools(scene);
+const lightPools = new LightPools(); // (every lamp lights the area round it)
 const landView = new LandView(scene);
 const sounds = new Sounds();
 sounds.volume = settings.volume;
@@ -7145,7 +7145,7 @@ function frame(timestamp) {
   }
   sky.update(dt, camera, world, materials);
   if (structures) {
-    lightPools.update(world, structures.version, sky.lampK || 0);
+    lightPools.update(world, structures.version, sky.lampK || 0, camera.position);
     tvs.sync(structures);
     const phase = sky.phase;
     tvs.update(dt, time, camera.position, { players: avatars.list.size + 1, clock: sky.clockText(), night: sky.isNight, dayPhase: phase < 0.62 ? phase / 0.62 : 0, news: { ...news, on: news.on && npcs.has(REPORTER) } });
