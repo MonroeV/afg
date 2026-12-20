@@ -387,7 +387,6 @@ async function load() {
   world = new World(scene, materials);
   structures = new Structures(world);
   minimap = new Minimap({ world, textures, small: $('minimap'), big: $('bigmap-canvas'), bigBox: $('bigmap') });
-  passengers = new Passengers({ scene, minimap, hud, sounds, effects });
   // (Tap the map for the big map, tap again to close it.)
   $('minimap').addEventListener('pointerdown', e => {
     e.stopPropagation();
@@ -467,6 +466,7 @@ async function load() {
       if (fillable(item)) lastBlock = item;
     },
   });
+  passengers = new Passengers({ scene, minimap, hud, sounds, effects }); // (after the hud: it shows the jobs' toasts)
   book = new BadgeBook({
     sounds,
     onOpen: () => {
@@ -1072,9 +1072,10 @@ net.on('states', ({ list, cars: carStates, npcs: npcStates, ts }) => {
   avatars.applyStates(list || [], myId);
   cars.applyStates(carStates || [], myCar?.id);
   // The town's people: where they are and what they're doing.
-  for (const [id, x, y, z, yaw, action, pose] of npcStates || []) {
+  for (const [id, x, y, z, yaw, action, pose, ride] of npcStates || []) {
     const a = npcs.get(id);
     if (!a) continue;
+    a.ride = ride || 0; // (a passenger, in a vehicle: they sit in its seat, below)
     // Sitting on a chair or the couch (maybe with a book), lying in bed, reading at a bookshelf.
     const flags = (pose === NPC_POSE.lie ? FLAG.sleeping : pose === NPC_POSE.sit || pose === NPC_POSE.read ? FLAG.sitting : 0) | (action === NPC_ACT.pet ? FLAG.crouching : 0);
     a.setState(x, y, z, yaw, 0, Number.isFinite(ts) ? ts : null, flags);
@@ -2379,7 +2380,7 @@ window.addEventListener('keydown', e => {
     hud.select(Number(e.code.slice(5)) - 1);
     saveSettings();
   } else if (e.code === 'KeyV') {
-    if (riding()) carView = (carView + 1) % 3;
+    if (riding()) nextCarView();
     else viewMode = (viewMode + 1) % 3;
     danceView = 0;
   } else if (e.code === 'KeyF') {
@@ -2480,7 +2481,7 @@ const touch = IS_TOUCH ? new TouchControls({
   pause: () => unlock(),
   items: () => toggleInventory(true),
   camera: () => {
-    if (riding()) carView = (carView + 1) % 3;
+    if (riding()) nextCarView();
     else viewMode = (viewMode + 1) % 3;
     danceView = 0;
   },
@@ -6565,6 +6566,53 @@ function avoidWalls(focus, desired) {
   return desired;
 }
 
+// V in a vehicle: the next view. Aircraft have four (since v0.96): 👀 the cockpit (banking with
+// it), 🎥 just behind (looking ahead, so you see where you're going), 🔭 far back, and ⬇️ looking
+// straight down (for landing on the spot). Other vehicles: the seat, behind, and in front.
+const FLY_VIEWS = ['👀', '🎥', '🔭', '⬇️'];
+function nextCarView() {
+  const flying = riding()?.spec.flying;
+  carView = (carView + 1) % (flying ? FLY_VIEWS.length : 3);
+  if (flying) hud.toast(FLY_VIEWS[carView]);
+}
+
+// The camera in an aircraft (see nextCarView). The way it sits behind eases round (it doesn't
+// jerk when the aircraft turns), but stays the same distance back however fast it flies.
+const flyCam = { off: new THREE.Vector3(), want: new THREE.Vector3(), focus: new THREE.Vector3(), look: new THREE.Vector3(), car: null, view: -1 };
+function flyCamera(car, dt) {
+  const s = car.spec, yaw = car.h + carCam.yaw, { off, want, focus, look } = flyCam;
+  const snap = flyCam.car !== car || flyCam.view !== carView;
+  Object.assign(flyCam, { car, view: carView });
+  if (carView === 0) {
+    const seat = cars.seat(car, mySeat());
+    camera.position.copy(seat.position).y += EYE_HEIGHT * SEAT_SCALE;
+    camera.rotation.set(carCam.pitch * 0.6 + car.pitch, yaw, car.roll * 0.8);
+    return;
+  }
+  if (car !== myCar && Math.abs(car.speed) > 2) carCam.yaw *= Math.exp(-1.5 * dt); // (a passenger's view swings back behind)
+  focus.copy(car.pos).y += s.height * 0.8;
+  if (carView === 3) {
+    // Straight down from above (the way it's going is up the screen).
+    want.set(0, s.plane ? 22 : 15, 0);
+    camera.position.copy(avoidWalls(focus, want.add(focus)));
+    camera.rotation.set(-Math.PI / 2, car.h, 0);
+    return;
+  }
+  const far = carView === 2, dist = far ? (s.plane ? 30 : 22) : s.plane ? 11 : 8.5;
+  const lift = (far ? 9 : s.plane ? 3.2 : 2.6) - carCam.pitch * (far ? 8 : 4);
+  want.set(Math.sin(yaw) * dist, lift, Math.cos(yaw) * dist);
+  if (snap) off.copy(want);
+  else off.lerp(want, 1 - Math.exp(-6 * dt));
+  camera.position.copy(avoidWalls(focus, want.copy(off).add(focus)));
+  if (far) camera.lookAt(focus);
+  else {
+    // (Looking past it, ahead: the horizon in view, the aircraft low in the middle.)
+    const ahead = s.plane ? 16 : 9;
+    camera.lookAt(look.set(focus.x - Math.sin(yaw) * ahead, focus.y + 0.6, focus.z - Math.cos(yaw) * ahead));
+    camera.rotation.z += car.roll * 0.3;
+  }
+}
+
 // Asleep in a camper van or the RV: the camera looks at it from outside.
 function vanSleepView(car) {
   const s = car.spec;
@@ -6586,7 +6634,8 @@ function updateCamera(dt) {
   camSleepK += ((sleeping || vanSleep || rv.bed >= 0 ? 1 : 0) - camSleepK) * Math.min(1, dt * 2.4);
   if (car) {
     const s = car.spec;
-    if (carView === 0) {
+    if (s.flying) flyCamera(car, dt);
+    else if (carView === 0) {
       const seat = cars.seat(car, mySeat());
       camera.position.copy(seat.position).y += EYE_HEIGHT * (seat.stand ? 0.85 : SEAT_SCALE);
       camera.rotation.set(carCam.pitch * 0.6 + (s.skate ? 0 : car.pitch), car.h + carCam.yaw, 0);
@@ -7152,6 +7201,12 @@ function frame(timestamp) {
       const a = id && id !== myId && avatars.list.get(id);
       if (a) a.seat = a.lying && car.spec.beds ? cars.bed(car, seat) : cars.seat(car, seat);
     });
+  }
+  // Passengers (passenger jobs): in the next free seat.
+  for (const a of npcs.values()) {
+    if (!a.ride && !a.seat) continue;
+    const car = a.ride && cars.list.get(a.ride);
+    a.seat = car ? cars.seat(car, Math.min((car.spec.seats?.length || 3) - 1, 1 + (car.passengers?.length || 0))) : null;
   }
 
   // Other people's vehicles nearby: their engines (the nearest two that are being driven).

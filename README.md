@@ -317,6 +317,19 @@ customize your character, drive cars, build anything and play with friends.
   and everything in them, so to anyone else the bottom of a hole is solid as ever. The hole on top
   grows back over like any hole, hiding the way in; dig back up from below to get out. Fill a
   tunnel spot back in with Grass or Dirt
+- **The City Line** 🚉 (since v0.96): a train from the middle of town out to the Outer Loop. A
+  🏙️ **City** station high up beside the road east out of town (stairs up from the street), and a
+  🔁 **Outer Loop** station at the other end, a short walk from the Loop Express's East Road
+  station, to change trains. Two trains, one on each track, go back and forth (a cab at each end),
+  so there's usually one waiting at each end. Walk in when the doors open; the hint says when the
+  next one comes. In saved worlds it's added only where the land is empty and nobody owns it.
+- **Paths to the new places** 🛤️ (since v0.96): a sidewalk from the nearest road to the way in of
+  the Hedge Maze, Igloo Village, Snowball Fort, Orchard and Splash Pool, going round anything in
+  the way (only over empty land nobody owns).
+- **Aircraft camera views** 🎥 (since v0.96): V in a helicopter, airplane, Sky Cub or jet switches
+  between 👀 the cockpit (it tilts as you bank), 🎥 just behind (looking ahead, so you can see
+  where you're going), 🔭 far back, and ⬇️ looking straight down (for landing on the spot, or right
+  beside a passenger).
 - **Passenger jobs** 🤒🙋 (since v0.95): ways to earn coins with a vehicle. Now and then someone
   around town needs a ride, with a 🤒 or 🙋 floating over them (you can see it through walls) and
   on the map (at the map's edge, pointing the way, when they're far off).
@@ -326,6 +339,7 @@ customize your character, drive cars, build anything and play with friends.
   - 🙋 **Someone waving for a lift**, by one of the town's places: stop beside them in anything with
     room for a passenger (not a plane, a board, a bike or a go-kart) and take them where they want
     to go (📍 over it, and on the map): up to 10 🪙.
+  - They sit in a seat while you take them (since v0.96), and everybody can see them in there.
   - One passenger per vehicle. Whoever's driving when they get there is paid. They hop out, say
     thanks, and wander off. Nobody comes for 8 minutes? They go home, and someone else needs a ride.
 - **Five new places out in the open land** (since v0.95; on the map, and on their own land):
@@ -1030,7 +1044,7 @@ customize your character, drive cars, build anything and play with friends.
 | Shift | Sprint |
 | Ctrl or C | Crouch: slow, and you won't fall off edges |
 | F | Fly (Space = up, C = down), but only once you know the secret magic words (see below) |
-| V | Switch camera: first person, behind you, in front of you |
+| V | Switch camera: first person, behind you, in front of you (in a vehicle: the seat, behind, in front; in an aircraft: 👀 cockpit, 🎥 behind, 🔭 far, ⬇️ looking down) |
 | G | Dance! (on a dance floor it starts a party). Driving: the police car's siren, the camper van's pop-up roof, the dump truck's bed, the RV's awning, the fire truck's lights (and again: the hose 💦), the Tunnel Borer's way: ➡️ level, ⬇️ down, ⬆️ up |
 | J | The badge book: the clubs, what to do for each badge, and how close you are |
 | L | Your lunchbox 🍱: eat something |
@@ -1478,7 +1492,7 @@ public/
       church.js        The church: building it, and its meetings (when, who, what's said, the gifts)
       airport.js       The airport: finding room for it, the runway, terminal, tower and hangars
       park.js          Friendship Park: the paths, flowers, trees, swings and slides
-      train.js         The Loop Express: its two tracks, the timetable, where the trains are, the stations and pillars
+      train.js         The Loop Express (two tracks) and the City Line (two straight ones): the timetable, where the trains are, the stations and pillars
       funland.js       Fun Land: its layout, the bumper car arena, and the coaster's and wheel's shapes
       zoo.js           The zoo: its paths, the seven pens (and what's in them), Zara's hut, the animals' favorite foods
       farm.js          Sunny Acres Farm: fields, barn, silo, windmill, farmhouse, pastures, farm stand, tractors
@@ -1489,7 +1503,7 @@ public/
       skatepark.js     Ramp City Skate Park: kickers, fun box, half-pipe, quarter pipes, rails, boards and bikes
       hospital.js      BuildZone Hospital: the building, beds, the ambulance bay and its ambulances
       fares.js         Passenger jobs: who needs a ride where, pickups, drop-offs, pay
-      meadows.js       The hedge maze, Igloo Village, Snowball Fort, the orchard, the pool
+      meadows.js       The hedge maze, Igloo Village, Snowball Fort, the orchard, the pool; the paths to them
       mapplaces.js     The places on the map (emoji and names)
       school.js        BuildZone Elementary: classrooms, library, cafeteria, gym, playground, bus; the quiz
       mall.js          BuildZone Mall: two floors, the atrium and its escalators, the four stores

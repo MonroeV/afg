@@ -651,7 +651,7 @@ export class NpcCrew {
 
   states() {
     const r = v => Math.round(v * 100) / 100;
-    return this.list.map(n => [n.id, r(n.pos[0]), r(n.pos[1]), r(n.pos[2]), r(n.yaw), n.action, n.pose || 0]);
+    return this.list.map(n => (n.ride ? [n.id, r(n.pos[0]), r(n.pos[1]), r(n.pos[2]), r(n.yaw), n.action, n.pose || 0, n.ride] : [n.id, r(n.pos[0]), r(n.pos[1]), r(n.pos[2]), r(n.yaw), n.action, n.pose || 0]));
   }
 
   // ---------- Where they can walk ----------

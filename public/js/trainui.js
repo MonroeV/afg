@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
-  TRACKS, TRACK_Y, FLOOR_Y, TRAINS, CARS, CAR_LENGTH, CAR_WIDTH, CAR_HEIGHT, DOOR_AT, DOOR_WIDTH, PLATFORM_Y,
+  TRACKS, TRACK_Y, FLOOR_Y, trainsOn, CARS, CAR_LENGTH, CAR_WIDTH, CAR_HEIGHT, DOOR_AT, DOOR_WIDTH, PLATFORM_Y,
   carBack, trackPoint, timetables, trainAt, nextTrain,
 } from './shared/train.js';
 
@@ -83,7 +83,7 @@ export class LoopExpress {
     this.cars = []; // every car, with where it is now: { track, k, c, x, z, yaw, v, doors, side, open }
     this.t = null;
     this.buildTracks();
-    for (let ti = 0; ti < TRACKS.length; ti++) for (let k = 0; k < TRAINS; k++) for (let c = 0; c < CARS; c++) this.cars.push({ track: ti, k, c });
+    for (let ti = 0; ti < TRACKS.length; ti++) for (let k = 0; k < trainsOn(TRACKS[ti]); k++) for (let c = 0; c < CARS; c++) this.cars.push({ track: ti, k, c });
     this.draw = carMeshes(scene, this.cars.length);
   }
 
@@ -91,12 +91,15 @@ export class LoopExpress {
     this.stations = Array.isArray(stations) ? stations : [];
     this.tables = timetables(this.stations);
     this.t = null;
+    // (The City Line's tracks only once it has its stations: older worlds might not have room.)
+    this.trackMeshes.forEach((meshes, ti) => meshes.forEach(mesh => (mesh.visible = !TRACKS[ti].shuttle || this.tables[ti].legs.length > 0)));
   }
 
   // The tracks: a concrete beam with two rails on top, in short straight pieces (one instanced
   // mesh each).
   buildTracks() {
     const beamMat = new THREE.MeshStandardMaterial({ color: 0xcfd2d6, roughness: 0.8 }), railMat = new THREE.MeshStandardMaterial({ color: 0x5d6168, metalness: 0.6, roughness: 0.4 });
+    this.trackMeshes = [];
     for (const track of TRACKS) {
       const n = Math.ceil(track.length / SEG);
       const beam = new THREE.InstancedMesh(new THREE.BoxGeometry(2.4, 0.6, SEG + 0.05), beamMat, n);
@@ -109,7 +112,9 @@ export class LoopExpress {
         beam.setMatrixAt(i, m);
         rails.setMatrixAt(i, m);
       }
+      this.trackMeshes.push([beam, rails]);
       for (const mesh of [beam, rails]) {
+        mesh.visible = !track.shuttle;
         mesh.frustumCulled = false;
         mesh.receiveShadow = true;
         this.scene.add(mesh);
@@ -121,9 +126,17 @@ export class LoopExpress {
   place(t) {
     if (this.t === t) return;
     this.t = t;
-    const trains = TRACKS.map((track, ti) => [...Array(TRAINS)].map((_, k) => trainAt(this.tables[ti], k, t)));
+    const trains = (this.trains ??= TRACKS.map(track => Array(trainsOn(track))));
+    TRACKS.forEach((track, ti) => {
+      for (let k = 0; k < trains[ti].length; k++) trains[ti][k] = trainAt(this.tables[ti], k, t);
+    });
     for (const car of this.cars) {
       const tr = trains[car.track][car.k], track = TRACKS[car.track];
+      if (track.shuttle && !this.tables[car.track].legs.length) {
+        // (No City Line here: its trains are kept far away, out of sight.)
+        Object.assign(car, { x: 1e5, z: 1e5, yaw: 0, v: 1, doors: 0, station: null, train: tr, side: 0, open: 0 });
+        continue;
+      }
       const p = trackPoint(tr.s - carBack(car.c), track);
       Object.assign(car, { x: p.x, z: p.z, yaw: p.yaw, v: tr.v, doors: tr.doors, station: tr.station, train: tr });
       // (Its doors open on the platform's side.)
@@ -337,7 +350,8 @@ export class LoopExpress {
   nextStop(car) {
     const table = this.tables[car.track];
     if (!table.legs.length) return null;
-    if (car.station !== null && car.doors > 0) return this.stations.find(s => s.id === car.station);
+    if (car.station !== null) return this.stations.find(s => s.id === car.station); // (stopped at one)
+    if (car.train.next !== undefined) return this.stations.find(st => st.id === car.train.next);
     const s = car.train.s, len = TRACKS[car.track].length;
     const leg = table.legs.map(l => ({ l, d: (((l.s0 - s) % len) + len) % len })).sort((a, b) => a.d - b.d)[0].l;
     return this.stations.find(st => st.id === leg.station);
@@ -437,7 +451,7 @@ function carMeshes(scene, n) {
     scene.add(mesh);
     return mesh;
   };
-  const ends = TRACKS.length * TRAINS * 2;
+  const ends = TRACKS.reduce((n, track) => n + trainsOn(track) * 2, 0);
   return {
     body: make(mergeGeometries(colored), mat, n, true),
     glass: make(mergeGeometries(glassGeos), new THREE.MeshStandardMaterial({ color: 0x1e3a5f, transparent: true, opacity: 0.35, roughness: 0.1, metalness: 0.5, side: THREE.DoubleSide, depthWrite: false }), n, false),

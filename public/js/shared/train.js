@@ -64,14 +64,33 @@ function makeTrack(d, backward) {
   }
   return { pts, at, length: at[pts.length] };
 }
-// Track 0: the inner one (clockwise); track 1: the outer one (the other way round).
-export const TRACKS = [makeTrack(0, false), makeTrack(APART, true)];
+// The City Line (since v0.96): from a station in the city out east to the Outer Loop (by the
+// East Road station, to change trains), high up beside the road out of town. Two straight tracks
+// side by side, one train on each, shuttling back and forth (a cab at each end, so it just
+// drives back the other way), half a trip apart: so there's usually one at each end.
+export const CITY = { x0: 56, x1: 432, z: -26.5 }; // (the middle between its two tracks)
+function makeLine(x0, x1, z, phase) {
+  const pts = [];
+  for (let x = x0; x <= x1; x++) pts.push([x, z]);
+  const at = pts.map(([x]) => x - x0);
+  return { pts, at, length: x1 - x0, shuttle: true, trains: 1, phase };
+}
+// Tracks 0 and 1: the Loop Express, the inner one (clockwise) and the outer one (the other way
+// round). Tracks 2 and 3: the City Line.
+export const LOOP_TRACKS = [makeTrack(0, false), makeTrack(APART, true)];
+export const TRACKS = [...LOOP_TRACKS, makeLine(CITY.x0, CITY.x1, CITY.z - APART / 2, 0), makeLine(CITY.x0, CITY.x1, CITY.z + APART / 2, 0.5)];
 export const TRACK = TRACKS[0];
+export const trainsOn = track => track.trains ?? TRAINS;
 const mod = (a, m) => ((a % m) + m) % m;
 
 // Where along a track (0 to its length) is, and which way it's heading there.
 export function trackPoint(s, track = TRACK) {
   const { pts, at, length } = track;
+  if (track.shuttle) {
+    // (A straight line, there and back: no going round.)
+    const k = Math.max(0, Math.min(length, s)), [x0, z0] = pts[0], [x1, z1] = pts.at(-1);
+    return { x: x0 + ((x1 - x0) * k) / length, z: z0 + ((z1 - z0) * k) / length, yaw: Math.atan2(-(x1 - x0), -(z1 - z0)) };
+  }
   s = mod(s, length);
   let lo = 0, hi = pts.length - 1;
   while (lo < hi) {
@@ -88,7 +107,7 @@ export function trackPoint(s, track = TRACK) {
 export function nearestOnTrack(x, z, track = TRACK) {
   const { pts, at } = track;
   let best = 0, bestD = Infinity;
-  for (let i = 0; i < pts.length; i++) {
+  for (let i = 0; i < pts.length - (track.shuttle ? 1 : 0); i++) {
     const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % pts.length];
     const len2 = (bx - ax) ** 2 + (bz - az) ** 2, k = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / (len2 || 1)));
     const px = ax + (bx - ax) * k, pz = az + (bz - az) * k, d = (px - x) ** 2 + (pz - z) ** 2;
@@ -127,34 +146,41 @@ function runAt(D, T, tau) {
 export function timetables(stations) {
   return TRACKS.map((track, ti) => {
     const stops = (stations || []).filter(st => Number.isFinite(st.s?.[ti])).map(st => ({ s: st.s[ti], id: st.id })).sort((a, b) => a.s - b.s);
-    if (!stops.length) return { track, legs: [], lap: track.length / TRAIN_SPEED };
+    const n = trainsOn(track), phase = track.phase || 0;
+    if (track.shuttle) {
+      // There and back: stop at one end, run to the other, stop, run back.
+      if (stops.length < 2) return { track, legs: [], lap: 1, n: 0, phase };
+      const [a, b] = [stops[0], stops.at(-1)], D = b.s - a.s, run = runTime(D);
+      return { track, n, phase, lap: 2 * (DWELL + run), legs: [{ t0: 0, s0: a.s, D, run, dir: 1, station: a.id, next: b.id }, { t0: DWELL + run, s0: b.s, D, run, dir: -1, station: b.id, next: a.id }] };
+    }
+    if (!stops.length) return { track, legs: [], lap: track.length / TRAIN_SPEED, n, phase };
     const legs = [];
     let t = 0;
     stops.forEach((st, i) => {
       const next = stops[(i + 1) % stops.length], D = mod(next.s - st.s, track.length) || track.length, run = runTime(D);
-      legs.push({ t0: t, s0: st.s, D, run, station: st.id });
+      legs.push({ t0: t, s0: st.s, D, run, dir: 1, station: st.id, next: next.id });
       t += DWELL + run;
     });
-    return { track, legs, lap: t };
+    return { track, legs, lap: t, n, phase };
   });
 }
 
 // Train k on a track at game time t: its front (how far along), its speed, and (stopped at a
 // station) which one, and how open its doors are (0 shut to 1 open).
 export function trainAt(table, k, t) {
-  const { legs, lap, track } = table;
-  if (!legs.length) return { s: mod(t * TRAIN_SPEED + (k * track.length) / TRAINS, track.length), v: TRAIN_SPEED, station: null, doors: 0 };
-  const tt = mod(t + (k * lap) / TRAINS, lap);
+  const { legs, lap, track } = table, n = table.n || TRAINS;
+  if (!legs.length) return track.shuttle ? { s: TRAIN_LENGTH, v: 0, station: null, doors: 0 } : { s: mod(t * TRAIN_SPEED + (k * track.length) / n, track.length), v: TRAIN_SPEED, station: null, doors: 0 };
+  const tt = mod(t + (k * lap) / n + (table.phase || 0) * lap, lap);
   let leg = legs[legs.length - 1];
   for (const l of legs) if (l.t0 <= tt) leg = l;
   const tau = tt - leg.t0;
   if (tau < DWELL) {
     // Stopped: the doors slide open, stay open, slide shut; then a moment to go.
     const doors = tau < 1 ? 0 : tau < 2 ? tau - 1 : tau < DWELL - 3 ? 1 : tau < DWELL - 2 ? DWELL - 2 - tau : 0;
-    return { s: leg.s0, v: 0, station: leg.station, doors, wait: DWELL - tau };
+    return { s: leg.s0, v: 0, station: leg.station, doors, wait: DWELL - tau, next: leg.next };
   }
   const [d, v] = runAt(leg.D, leg.run, tau - DWELL);
-  return { s: mod(leg.s0 + d, track.length), v, station: null, doors: 0 };
+  return { s: track.shuttle ? leg.s0 + leg.dir * d : mod(leg.s0 + d, track.length), v, station: null, doors: 0, next: leg.next };
 }
 
 // When the next train on a track stops at a station (seconds from now), if one ever does.
@@ -162,8 +188,9 @@ export function nextTrain(table, stationId, t) {
   const leg = table.legs.find(l => l.station === stationId);
   if (!leg) return null;
   let best = Infinity;
-  for (let k = 0; k < TRAINS; k++) {
-    const tt = mod(t + (k * table.lap) / TRAINS, table.lap), d = mod(leg.t0 - tt, table.lap);
+  const n = table.n || TRAINS;
+  for (let k = 0; k < n; k++) {
+    const tt = mod(t + (k * table.lap) / n + (table.phase || 0) * table.lap, table.lap), d = mod(leg.t0 - tt, table.lap);
     best = Math.min(best, d > table.lap - DWELL + 2 ? 0 : d); // (one there now, doors still open: 0)
   }
   return best;
@@ -207,16 +234,17 @@ export function buildTrainLine({ get, set, canUse, places, old = [] }) {
     return true;
   };
   // Pillars, along the straight parts.
-  for (const track of TRACKS)
+  for (const track of LOOP_TRACKS)
     for (let s = 0; s < track.length; s += 24) {
       const p = trackPoint(s, track), x = Math.floor(p.x), z = Math.floor(p.z);
       if (Math.abs(Math.abs(p.x) - Math.abs(p.z)) < R * 2 + 20) continue; // (not round the corners)
       if (!empty(x, z, 0, Math.ceil(TRACK_Y) + 1)) continue;
       for (let y = 0; y < Math.floor(TRACK_Y); y++) set(x, y, z, y % 4 === 3 ? 12 : 13);
     }
-  const stations = (Array.isArray(old) ? old : []).filter(st => Number.isFinite(st?.x)).map(st => ({ ...st }));
+  const all = (Array.isArray(old) ? old : []).filter(st => Number.isFinite(st?.x)).map(st => ({ ...st }));
+  const city = all.filter(st => st.line === 'city'), stations = all.filter(st => st.line !== 'city'); // (the City Line's own: kept as they are)
   const signs = [];
-  let nextId = stations.reduce((m, st) => Math.max(m, st.id + 1), 0);
+  let nextId = all.reduce((m, st) => Math.max(m, st.id + 1), 0);
   const renamed = new Set();
   for (const stop of trainStops(places)) {
     // (Already a station by this stop? Then that's it, with its name brought up to date.)
@@ -239,7 +267,49 @@ export function buildTrainLine({ get, set, canUse, places, old = [] }) {
     stations.push(made);
     renamed.add(made); // (named this time round: another stop sharing it adds its name)
   }
-  return { stations: stations.sort((a, b) => a.sc - b.sc), signs };
+  // The City Line: its two stations (one in the city, one out by the Loop), once there's room
+  // for both; and pillars under it.
+  if (!city.length) {
+    const a = findLineStation(1, empty), b = a && findLineStation(-1, empty, a);
+    if (a && b) {
+      for (const [st, icon, name] of [[a, '🏙️', 'City'], [b, '🔁', 'Outer Loop']]) {
+        buildStation(st, set, signs, `🚉 ${icon} ${name}`);
+        city.push({ ...st, id: nextId++, icon, name, line: 'city' });
+      }
+      for (const track of TRACKS.slice(LOOP_TRACKS.length))
+        for (let s = 12; s < track.length; s += 24) {
+          const p = trackPoint(s, track), x = Math.floor(p.x), z = Math.floor(p.z);
+          if (!empty(x, z, 0, Math.ceil(TRACK_Y) + 1)) continue;
+          for (let y = 0; y < Math.floor(TRACK_Y); y++) set(x, y, z, y % 4 === 3 ? 12 : 13);
+        }
+    }
+  }
+  return { stations: [...stations.sort((a, b) => a.sc - b.sc), ...city], signs };
+}
+
+// A City Line station: from the city end (from = 1) or the Loop end (-1), the first spot along
+// it with room for a platform between its tracks and stairs at one end.
+function findLineStation(from, empty, other) {
+  const [t2, t3] = TRACKS.slice(LOOP_TRACKS.length), half = Math.ceil(TRAIN_LENGTH / 2) + 1;
+  const cz = CITY.z, across = Math.floor(cz - 1.5);
+  for (let i = 0; i < 160; i++) {
+    const cx = from > 0 ? CITY.x0 + half + i : CITY.x1 - half - i, a0 = cx - PLATFORM / 2;
+    if (other && Math.abs(other.x - cx) < 120) return null; // (the two ends: well apart)
+    let ok = true;
+    for (let a = a0; a < a0 + PLATFORM && ok; a++) for (let c = across; c < across + 3 && ok; c++) ok = empty(a, c, PLATFORM_Y - 1, PLATFORM_Y + 5);
+    if (!ok) continue;
+    for (const end of [-from, from]) {
+      const stepA = d => (end > 0 ? a0 + PLATFORM + d : a0 - 1 - d);
+      let room = true;
+      for (let d = 0; d < STEPS && room; d++) for (let c = across; c < across + 3 && room; c++) room = empty(stepA(d), c, 0, PLATFORM_Y + 2);
+      for (let c = across; c < across + 3 && room; c++) room = empty(stepA(STEPS), c, 0, 2);
+      if (!room) continue;
+      const s = [];
+      for (const [k, track] of [[2, t2], [3, t3]]) s[k] = Math.min(track.length, nearestOnTrack(cx, cz, track) + TRAIN_LENGTH / 2);
+      return { x: cx, z: cz, sc: -1, s, ax: 1, az: 0, ox: 0, oz: 1, a0, across, end, steps: [...Array(STEPS)].map((_, d) => [stepA(d), across + 1]) };
+    }
+  }
+  return null;
 }
 
 // Somewhere for a station near a stop: a straight bit of track with empty, unowned land for the
@@ -273,7 +343,7 @@ function findStation(stop, stations, empty) {
       if (!room) continue;
       const [cx, cz] = ax ? [along, across + 1.5] : [across + 1.5, along];
       // Where each track's trains stop: their middles beside the middle of the platform.
-      const s = TRACKS.map(track => mod(nearestOnTrack(cx, cz, track) + TRAIN_LENGTH / 2, track.length));
+      const s = LOOP_TRACKS.map(track => mod(nearestOnTrack(cx, cz, track) + TRAIN_LENGTH / 2, track.length));
       return { x: cx, z: cz, sc: nearestOnTrack(cx, cz), s, ax, az, ox, oz, a0, across, end, steps: [...Array(STEPS)].map((_, d) => cell(stepA(d), across + 1)) };
     }
   }

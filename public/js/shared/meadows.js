@@ -296,3 +296,86 @@ export function buildPool({ get, set, canUse, near = [300, 90] }) {
 
 // All five (in this order: the same in a new world and an upgraded one).
 export const MEADOW_BUILDERS = [buildMaze, buildIgloos, buildSnowFort, buildOrchard, buildPool];
+
+// Paths (since v0.96): a sidewalk from each place's way in to the nearest road or sidewalk, over
+// empty land nobody owns (round anything in the way, with as few turns as it can). Two wide where
+// there's room. Safe to run again: a place whose path is there already just finds it at once.
+export const MEADOW_KEYS = ['maze', 'igloos', 'snowfort', 'orchard', 'pool'];
+const PAVED = new Set([22, 23, 24]); // (road, road line, sidewalk)
+const REACH = 180;
+export function buildMeadowPaths({ get, set, canUse, places }) {
+  let laid = 0;
+  for (const key of MEADOW_KEYS) {
+    const rect = places?.[key]?.rect;
+    if (!Array.isArray(rect)) continue;
+    const path = findPath(gateOf(rect), get, canUse);
+    if (!path) continue;
+    for (let i = 0; i < path.length; i++) {
+      const [x, z] = path[i], [nx, nz] = path[Math.min(path.length - 1, i + 1)], [px, pz] = path[Math.max(0, i - 1)];
+      // (The second row: to the right of the way out.)
+      const dx = Math.sign(nx - px), dz = Math.sign(nz - pz), side = [[x, z], [x - dz, z + dx]];
+      for (const [sx, sz] of i === 0 ? side.slice(0, 1) : side)
+        if (canUse(sx, sz) && !get(sx, 0, sz) && !get(sx, 1, sz)) {
+          set(sx, 0, sz, B.sidewalk);
+          laid++;
+        }
+    }
+  }
+  return laid;
+}
+
+// The cell just outside the middle of a place's front (the side facing the middle of town, as
+// makeSpot chose it).
+function gateOf([x0, z0, x1, z1]) {
+  const W = x1 - x0 + 1, D = z1 - z0 + 1, cx = x0 + W / 2, cz = z0 + D / 2;
+  const front = Math.abs(cx) > Math.abs(cz) ? (cx > 0 ? 'w' : 'e') : cz > 0 ? 'n' : 's';
+  return { n: [x0 + Math.floor(W / 2), z0 - 1], s: [x0 + Math.floor(W / 2), z1 + 1], w: [x0 - 1, z0 + Math.floor(D / 2)], e: [x1 + 1, z0 + Math.floor(D / 2)] }[front];
+}
+
+// The way from (sx, sz) to the nearest paved cell: the cells to pave, or null (none near, or it's
+// there already). Steps cost 2, turns 3 more (so it goes straight where it can): a search over
+// (cell, way) with a queue of buckets (the costs are small whole numbers).
+const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+function findPath([sx, sz], get, canUse) {
+  const N = REACH * 2 + 1, at = (x, z) => (z - sz + REACH) * N + (x - sx + REACH);
+  const open = (x, z) => Math.abs(x - sx) <= REACH && Math.abs(z - sz) <= REACH && x > WORLD.min + 1 && x < WORLD.max - 1 && z > WORLD.min + 1 && z < WORLD.max - 1;
+  const paved = (x, z) => PAVED.has(get(x, 0, z) & 255);
+  if (!open(sx, sz) || paved(sx, sz) || !canUse(sx, sz) || get(sx, 0, sz) || get(sx, 1, sz)) return null;
+  const cost = new Uint16Array(N * N * 4).fill(65535), from = new Int32Array(N * N * 4).fill(-1);
+  const pass = new Int8Array(N * N); // (0: not looked at yet, 1: can walk, 2: can't, 3: paved: the end)
+  const kind = (x, z) => {
+    const i = at(x, z);
+    if (!pass[i]) pass[i] = paved(x, z) ? 3 : canUse(x, z) && !get(x, 0, z) && !get(x, 1, z) && !get(x, 2, z) ? 1 : 2;
+    return pass[i];
+  };
+  const buckets = [[]];
+  for (let d = 0; d < 4; d++) {
+    cost[at(sx, sz) * 4 + d] = 0;
+    buckets[0].push(at(sx, sz) * 4 + d);
+  }
+  for (let c = 0; c < buckets.length; c++) {
+    for (const s of buckets[c] || []) {
+      if (cost[s] !== c) continue;
+      const cell = s >> 2, d = s & 3, x = (cell % N) - REACH + sx, z = Math.floor(cell / N) - REACH + sz;
+      for (let nd = 0; nd < 4; nd++) {
+        const nx = x + DIRS[nd][0], nz = z + DIRS[nd][1];
+        if (!open(nx, nz)) continue;
+        const k = kind(nx, nz);
+        if (k === 2) continue;
+        if (k === 3) {
+          // Here: back along the way it came.
+          const out = [];
+          for (let t = s; t >= 0; t = from[t]) out.push([((t >> 2) % N) - REACH + sx, Math.floor((t >> 2) / N) - REACH + sz]);
+          return out.reverse();
+        }
+        const ns = at(nx, nz) * 4 + nd, nc = c + 2 + (nd === d || c === 0 ? 0 : 3);
+        if (nc >= cost[ns] || nc > 2000) continue;
+        cost[ns] = nc;
+        from[ns] = s;
+        (buckets[nc] ||= []).push(ns);
+      }
+    }
+    buckets[c] = null;
+  }
+  return null;
+}

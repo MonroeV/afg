@@ -96,6 +96,13 @@ export class Fares {
 
   // The waiting passenger, every tick (from npcs.js): lying poorly, or waving at anyone near.
   npcTick(n, players) {
+    if (n.ride) {
+      // (In a vehicle: sitting in a seat, going where it goes.)
+      const v = this.room.vehicles.get(n.ride);
+      if (v) n.pos = [v.x, v.y, v.z];
+      n.pose = NPC_POSE.sit;
+      return;
+    }
     if (n.def.fare === 'sick') {
       n.pose = NPC_POSE.lie;
       return;
@@ -151,7 +158,7 @@ export class Fares {
       f.car = v.id;
       f.since = Date.now();
       v.fare = f.id;
-      this.room.npcs.removeVisitor(f.npc);
+      f.npc.ride = v.id; // (they sit in a seat, for everyone to see: npcs.js states)
       const driver = this.room.clients.get(v.driver);
       driver?.send({ t: 'fare_on', kind: f.kind, to: f.toName, dest: f.dest, pay: f.pay });
       return;
@@ -184,6 +191,7 @@ export class Fares {
       if (f.kind === 'sick' && Math.random() < 0.3) this.room.npcs.headline(`${driver.name} flew a poorly friend to the hospital! What a hero! 🚁🏥`);
     }
     this.room.broadcast({ t: 'fx', kind: 'sparkle', x: v.x, y: v.y + 2, z: v.z });
+    this.room.npcs.removeVisitor(f.npc);
     // (They hop out, say thanks, and off they go: a little while later they're gone.)
     const out = this.room.npcs.findStand(v.x + 3, Math.max(0, Math.round(v.y)), v.z, null) || this.room.npcs.findStand(v.x - 3, Math.max(0, Math.round(v.y)), v.z, null);
     if (out) {
@@ -197,7 +205,7 @@ export class Fares {
   }
 
   end(f) {
-    if (!f.car) this.room.npcs.removeVisitor(f.npc);
+    this.room.npcs.removeVisitor(f.npc);
     this.list = this.list.filter(g => g !== f);
   }
 
