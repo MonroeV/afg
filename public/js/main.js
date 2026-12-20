@@ -43,6 +43,7 @@ import { Structures } from './structures.js';
 import { TVs, CHANNELS, LIVE_ASPECT } from './tv.js';
 import { Reflections, Glow } from './lighting.js';
 import { LightPools } from './lightpools.js';
+import { Minimap } from './minimap.js';
 import { LandView, describeSize } from './landview.js';
 import { Ball, PetBrain } from './pets.js';
 import { PetNav } from './petmove.js';
@@ -306,6 +307,8 @@ tvs.setLive(liveTarget.texture);
 const news = { on: false, place: '', guest: 0, caption: '', captionT: 0, cut: true };
 let liveTimer = 0;
 const lightPools = new LightPools(); // (every lamp lights the area round it)
+let minimap = null; // the map in the corner (M: the big map)
+const mapLook = new THREE.Vector3();
 const landView = new LandView(scene);
 const sounds = new Sounds();
 sounds.volume = settings.volume;
@@ -379,6 +382,16 @@ async function load() {
   view.setPaint(paintHex());
   world = new World(scene, materials);
   structures = new Structures(world);
+  minimap = new Minimap({ world, textures, small: $('minimap'), big: $('bigmap-canvas'), bigBox: $('bigmap') });
+  // (Tap the map for the big map, tap again to close it.)
+  $('minimap').addEventListener('pointerdown', e => {
+    e.stopPropagation();
+    minimap.toggle();
+  });
+  $('bigmap').addEventListener('pointerdown', e => {
+    e.stopPropagation();
+    minimap.toggle(false);
+  });
   lifts = new SkiLifts(scene, world);
   contraptions = new Contraptions({ scene, world, structures, effects, sounds });
   // (A rocket: everyone sees it take off, and fireworks at the top. A wish: what you wished for.)
@@ -399,9 +412,11 @@ async function load() {
   world.onChange = (x, y, z) => {
     structures.changed(x, y, z);
     signs.changed(x, y, z);
+    minimap.changed(x, y, z);
   };
   world.onLoad = () => {
     structures.scan();
+    minimap.rebuild();
     ground?.setWater(world.water); // (deep water: the sandy bottoms and banks)
   };
   world.onWater = (x, z, on) => ground?.setWaterCell(x, z, on);
@@ -931,6 +946,7 @@ function startGame(welcome, resume = false) {
   agency.setWorld({ base: welcome.base, files: welcome.files, landmarks: welcome.landmarks });
   gasStations = (welcome.landmarks || []).filter(([k]) => /^gas\d/.test(k));
   landmarks = welcome.landmarks || [];
+  minimap.setPlaces(landmarks);
   worldDay = welcome.day || 0;
   churchPlace = welcome.church || null;
   loopExpress.setStations(welcome.train);
@@ -2320,6 +2336,10 @@ window.addEventListener('keydown', e => {
   // (Ctrl is crouch: stop Ctrl+S, Ctrl+D and friends from opening browser windows.)
   if (['Space', 'Tab', 'ControlLeft', 'ControlRight'].includes(e.code) || e.ctrlKey || e.metaKey) e.preventDefault();
   if (e.repeat) return;
+  if (e.code === 'KeyM') {
+    minimap?.toggle(); // (the big map)
+    return;
+  }
   keys.add(e.code);
   if (vanSleep && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].includes(e.code)) {
     keys.delete(e.code);
@@ -3386,6 +3406,7 @@ let lastLandKey = null, landMsgTime = 0;
 function setClaims(list) {
   claims = list;
   landView.set(claims, settings.name);
+  minimap?.setClaims(claims, settings.name);
   seasonLook?.refresh();
 }
 
@@ -6077,7 +6098,10 @@ function applyMany(cells) {
   for (let i = 0; i + 3 < cells.length; i += 4) if (world.set(cells[i], cells[i + 1], cells[i + 2], cells[i + 3])) changed++;
   world.onChange = onChange;
   if (changed) structures.scan();
-  for (let i = 0; i + 3 < cells.length; i += 4) signs.changed(cells[i], cells[i + 1], cells[i + 2]);
+  for (let i = 0; i + 3 < cells.length; i += 4) {
+    signs.changed(cells[i], cells[i + 1], cells[i + 2]);
+    minimap.changed(cells[i], cells[i + 1], cells[i + 2]);
+  }
   if (player && player.overlapsSomething()) player.unstick();
 }
 
@@ -7146,6 +7170,8 @@ function frame(timestamp) {
   sky.update(dt, camera, world, materials);
   if (structures) {
     lightPools.update(world, structures.version, sky.lampK || 0, camera.position);
+    camera.getWorldDirection(mapLook);
+    minimap.update(dt, myCar ? myCar.pos : player.pos, Math.atan2(mapLook.x, -mapLook.z), avatars.list);
     tvs.sync(structures);
     const phase = sky.phase;
     tvs.update(dt, time, camera.position, { players: avatars.list.size + 1, clock: sky.clockText(), night: sky.isNight, dayPhase: phase < 0.62 ? phase / 0.62 : 0, news: { ...news, on: news.on && npcs.has(REPORTER) } });
@@ -7286,6 +7312,7 @@ load();
 window.buildzone = {
   tvs, news, newsCam, farCull, keys, getOut, playHopper, startSlide, slideChain, trainTimes,
   get loopExpress() { return loopExpress; },
+  get minimap() { return minimap; },
   get funRides() { return funRides; },
   get zooAnimals() { return zooAnimals; },
   get farmAnimals() { return farmAnimals; },

@@ -21,7 +21,7 @@ build step: plain ES modules in `public/js`. Rules shared by the server and the 
   geometry (`mergeParts` in `cars.js`, `fewerParts` in `models.js`). Far meshes are hidden by
   `farcull.js`, and `power.js` handles Auto quality.
 - **Every change:**
-  - bump the version in `package.json` (0.92.0 → 0.93.0);
+  - bump the version in `package.json` (0.93.0 → 0.94.0);
   - add README notes (the feature list, "since vX");
   - make one commit titled `vX.YY: what changed`, ending with the attribution lines this session
     gives you, then push.

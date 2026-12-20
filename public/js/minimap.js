@@ -1,0 +1,325 @@
+// The map (since v0.93): a little round map in the corner, north up, with you as an arrow in
+// the middle, the town's places as emoji, other players as dots and your own land outlined.
+// M (or tapping it) opens the big map of the whole world, with the places' names.
+//
+// The picture of the world is one pixel per block, the color of the top block of each
+// column (lighter the higher it is). It's drawn once when the world loads, then just the
+// columns that change, so it costs nothing while you play. The little map is redrawn a few
+// times a second from that picture (one drawImage and a few emoji).
+import { BLOCKS, WORLD, SNOW_LINE, blockId, itemOf, floorOf, paintOf, PAINT_COLORS } from './shared/blocks.js';
+import { nameKey } from './shared/claims.js';
+
+const SIZE = WORLD.max - WORLD.min + 1;
+const SHOW = 112; // blocks across the little map
+const EVERY = 1 / 12; // the little map is redrawn this often (seconds)
+
+// The places on the map: emoji and (on the big map) a short name. Secret places aren't here.
+export const MAP_PLACES = {
+  plaza: ['⛲', 'Town Square'], store: ['💎', 'Luxe Store'], tower: ['🏢', 'Tower'], pizza: ['🍕', 'Pizza'],
+  lodge: ['🎿', 'Ski Lodge'], camp: ['⛺', 'Camp'], quarry: ['⛏️', 'Quarry'], farm: ['🚜', 'Farm'],
+  gas1: ['⛽', 'Gas'], gas2: ['⛽', 'Gas'], shop_garden: ['🌻', 'Garden'], shop_toys: ['🧸', 'Toys'],
+  shop_pets: ['🐶', 'Pets'], shop_grocery: ['🛒', 'Grocery'], shop_fiesta: ['🪅', 'Fiesta'], shop_salon: ['💇', 'Salon'],
+  church: ['⛪', 'Church'], park: ['🌳', 'Park'], funland: ['🎡', 'Funland'], zoo: ['🦁', 'Zoo'],
+  firestation: ['🚒', 'Fire Station'], dealer: ['🚗', 'Cars'], raceway: ['🏎️', 'Raceway'], space: ['🚀', 'Space Center'],
+  stadium: ['🏟️', 'Stadium'], golf: ['⛳', 'Golf'], skatepark: ['🛹', 'Skatepark'], hospital: ['🏥', 'Hospital'],
+  school: ['🏫', 'School'], mall: ['🛍️', 'Mall'], cinema: ['🎬', 'Cinema'], castle: ['🏰', 'Castle'],
+  airport: ['✈️', 'Airport'], skytowers: ['🏙️', 'Sky Towers'], weather: ['🌦️', 'Weather'], buildpark: ['🧱', 'Build Park'],
+};
+
+const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+
+// The average color of a texture (its canvas), as [r, g, b].
+function average(image, scratch) {
+  const g = scratch.getContext('2d', { willReadFrequently: true });
+  g.clearRect(0, 0, 8, 8);
+  g.drawImage(image, 0, 0, 8, 8);
+  const d = g.getImageData(0, 0, 8, 8).data;
+  let r = 0, gr = 0, b = 0, n = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 128) continue;
+    r += d[i];
+    gr += d[i + 1];
+    b += d[i + 2];
+    n++;
+  }
+  return n ? [r / n, gr / n, b / n] : null;
+}
+
+export class Minimap {
+  constructor({ world, textures, small, big, bigBox }) {
+    this.world = world;
+    this.small = small;
+    this.big = big;
+    this.bigBox = bigBox;
+    this.open = false;
+    this.timer = 0;
+    this.bigTimer = 0;
+    // The world picture.
+    this.canvas = document.createElement('canvas');
+    this.canvas.width = this.canvas.height = SIZE;
+    this.ctx = this.canvas.getContext('2d');
+    this.image = this.ctx.createImageData(SIZE, SIZE);
+    this.top = new Int8Array(SIZE * SIZE).fill(-1); // the top block's height in each column (-1: none)
+    this.dirty = null; // the part of the picture that changed: [x0, z0, x1, z1]
+    this.pending = new Set(); // columns to look at again
+    // Each kind of block's color on the map (blocks with no picture, like furniture, are left off:
+    // you see what's under them).
+    const scratch = document.createElement('canvas');
+    scratch.width = scratch.height = 8;
+    const byTex = new Map();
+    this.colors = [];
+    for (const [id, def] of Object.entries(BLOCKS)) {
+      if (!def.tex || ['plant', 'ladder', 'picture', 'rail'].includes(def.shape)) continue;
+      const name = typeof def.tex === 'string' ? def.tex : def.tex.top;
+      if (!byTex.has(name)) byTex.set(name, textures[name]?.map?.image ? average(textures[name].map.image, scratch) : null);
+      if (byTex.get(name)) this.colors[Number(id)] = byTex.get(name);
+    }
+    this.grass = byTex.get('grass_top') || [95, 158, 74];
+    this.snow = [232, 238, 245];
+    this.paints = PAINT_COLORS.map(c => c && hex(c));
+    this.places = [];
+    this.view = { x: WORLD.min, z: WORLD.min, span: SIZE }; // (what the big map shows)
+    this.claims = [];
+    this.me = '';
+    this.bigStatic = document.createElement('canvas'); // (the big map's world and places, drawn again only when they change)
+    this.bigStale = true;
+  }
+
+  setPlaces(landmarks) {
+    // (Little shops last: where it's crowded, the big places get their names written first.)
+    const minor = k => /^(gas|shop_)|^(pizza|tower|weather|buildpark|store)$/.test(k);
+    this.places = (landmarks || []).filter(([k]) => MAP_PLACES[k]).sort(([a], [b]) => minor(a) - minor(b))
+      .map(([k, x, z]) => ({ x, z, icon: MAP_PLACES[k][0], name: MAP_PLACES[k][1] }));
+    // The big map shows the part of the world with places in it (the far edges are just grass).
+    let x0 = 0, z0 = 0, x1 = 0, z1 = 0;
+    for (const p of this.places) {
+      x0 = Math.min(x0, p.x);
+      z0 = Math.min(z0, p.z);
+      x1 = Math.max(x1, p.x);
+      z1 = Math.max(z1, p.z);
+    }
+    const span = Math.min(SIZE, Math.max(x1 - x0, z1 - z0) + 120);
+    const clamp = v => Math.max(WORLD.min, Math.min(WORLD.max + 1 - span, Math.round(v - span / 2)));
+    this.view = { x: clamp((x0 + x1) / 2), z: clamp((z0 + z1) / 2), span };
+    this.bigStale = true;
+  }
+
+  setClaims(claims, name) {
+    this.me = nameKey(name || '');
+    this.claims = claims || [];
+    this.bigStale = true;
+  }
+
+  // The color a block shows on the map, or null for none.
+  colorOf(v) {
+    const item = itemOf(v), id = blockId(item);
+    const c = this.colors[id] || this.colors[blockId(floorOf(v))];
+    if (!c) return null;
+    const paint = paintOf(this.colors[id] ? item : floorOf(v));
+    return (paint && this.paints[paint]) || c;
+  }
+
+  // Find a column's top block again, and color its pixel.
+  column(x, z) {
+    const i = (z - WORLD.min) * SIZE + (x - WORLD.min);
+    let y = WORLD.maxY, c = null;
+    for (; y >= 0; y--) {
+      const v = this.world.get(x, y, z);
+      if (v && (c = this.colorOf(v))) break;
+    }
+    this.top[i] = y;
+    this.paint(i, x, z, y, c);
+  }
+
+  paint(i, x, z, y, c) {
+    const d = this.image.data, j = i * 4;
+    let r, g, b;
+    if (c) {
+      // (Higher is lighter, so buildings stand out from the roads round them.)
+      const k = 0.72 + 0.36 * Math.min(1, (y + 1) / 12);
+      [r, g, b] = [c[0] * k, c[1] * k, c[2] * k];
+    } else [r, g, b] = z < SNOW_LINE ? this.snow : this.grass;
+    d[j] = r;
+    d[j + 1] = g;
+    d[j + 2] = b;
+    d[j + 3] = 255;
+    const px = x - WORLD.min, pz = z - WORLD.min;
+    if (!this.dirty) this.dirty = [px, pz, px, pz];
+    else {
+      const r0 = this.dirty;
+      r0[0] = Math.min(r0[0], px);
+      r0[1] = Math.min(r0[1], pz);
+      r0[2] = Math.max(r0[2], px);
+      r0[3] = Math.max(r0[3], pz);
+    }
+  }
+
+  // The whole world, when it loads.
+  rebuild() {
+    const { top, world } = this;
+    top.fill(-1);
+    const best = new Int32Array(SIZE * SIZE); // (the top block's value in each column)
+    for (const [k, v] of world.blocks) {
+      const a = k.indexOf(','), b = k.indexOf(',', a + 1);
+      const y = +k.slice(a + 1, b);
+      if (y < 0) continue;
+      const x = +k.slice(0, a), z = +k.slice(b + 1);
+      if (x < WORLD.min || z < WORLD.min || x > WORLD.max || z > WORLD.max) continue;
+      const i = (z - WORLD.min) * SIZE + (x - WORLD.min);
+      if (y > top[i] && this.colorOf(v)) {
+        top[i] = y;
+        best[i] = v;
+      }
+    }
+    for (let i = 0; i < SIZE * SIZE; i++) {
+      const x = (i % SIZE) + WORLD.min, z = Math.floor(i / SIZE) + WORLD.min;
+      this.paint(i, x, z, top[i], top[i] >= 0 ? this.colorOf(best[i]) : null);
+    }
+    this.pending.clear();
+    this.flush();
+  }
+
+  // A block changed (look at its column on the next redraw).
+  changed(x, y, z) {
+    if (y >= 0 && x >= WORLD.min && z >= WORLD.min && x <= WORLD.max && z <= WORLD.max) this.pending.add((z - WORLD.min) * SIZE + (x - WORLD.min));
+  }
+
+  flush() {
+    let n = 0;
+    for (const i of this.pending) {
+      this.column((i % SIZE) + WORLD.min, Math.floor(i / SIZE) + WORLD.min);
+      this.pending.delete(i);
+      if (++n > 600) break; // (lots at once, like a whole house: a bit each time)
+    }
+    const r = this.dirty;
+    if (!r) return;
+    this.ctx.putImageData(this.image, 0, 0, r[0], r[1], r[2] - r[0] + 1, r[3] - r[1] + 1);
+    this.dirty = null;
+    this.bigStale = true;
+  }
+
+  toggle(on = !this.open) {
+    this.open = on;
+    this.bigBox.classList.toggle('hidden', !on);
+    this.bigTimer = 0;
+  }
+
+  // at = where you are, angle = which way you're looking (0 = north, clockwise), others = the other
+  // players (a Map of things with a pos).
+  update(dt, at, angle, others) {
+    this.timer -= dt;
+    this.bigTimer -= dt;
+    const small = this.timer <= 0, big = this.open && this.bigTimer <= 0;
+    if (!small && !big) return;
+    if (this.pending.size || this.dirty) this.flush();
+    if (small) {
+      this.timer = EVERY;
+      this.drawSmall(at, angle, others);
+    }
+    if (big) {
+      this.bigTimer = 0.25;
+      this.drawBig(at, angle, others);
+    }
+  }
+
+  // Outlines of your own land, in yellow. (x, z) on the map = (ox + x * k, oz + z * k)
+  drawClaims(g, ox, oz, k, width) {
+    g.strokeStyle = '#ffd54f';
+    g.lineWidth = width;
+    for (const c of this.claims) {
+      if (nameKey(c.owner || '') !== this.me) continue;
+      g.strokeRect(ox + c.x0 * k, oz + c.z0 * k, (c.x1 - c.x0 + 1) * k, (c.z1 - c.z0 + 1) * k);
+    }
+  }
+
+  arrow(g, x, y, angle, s) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(angle);
+    g.beginPath();
+    g.moveTo(0, -s);
+    g.lineTo(s * 0.7, s * 0.75);
+    g.lineTo(0, s * 0.4);
+    g.lineTo(-s * 0.7, s * 0.75);
+    g.closePath();
+    g.fillStyle = '#ff3b30';
+    g.strokeStyle = '#fff';
+    g.lineWidth = Math.max(1.5, s * 0.22);
+    g.fill();
+    g.stroke();
+    g.restore();
+  }
+
+  dots(g, list, ox, oz, k, r) {
+    g.fillStyle = '#4fc3f7';
+    g.strokeStyle = '#fff';
+    g.lineWidth = r * 0.5;
+    for (const { pos } of list.values()) {
+      g.beginPath();
+      g.arc(ox + pos.x * k, oz + pos.z * k, r, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+    }
+  }
+
+  drawSmall(at, angle, others) {
+    const c = this.small, W = c.width, g = c.getContext('2d'), k = W / SHOW;
+    const sx = at.x - WORLD.min - SHOW / 2, sz = at.z - WORLD.min - SHOW / 2;
+    g.imageSmoothingEnabled = false;
+    g.fillStyle = '#26323a';
+    g.fillRect(0, 0, W, W);
+    g.drawImage(this.canvas, sx, sz, SHOW, SHOW, 0, 0, W, W);
+    // (map spot of world (x, z) = ((x - at.x) * k + W/2, ...))
+    const ox = W / 2 - at.x * k, oz = W / 2 - at.z * k;
+    this.drawClaims(g, ox, oz, k, W / 90);
+    g.font = `${Math.round(W / 9)}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const reach = SHOW / 2 + 4;
+    for (const p of this.places) if (Math.abs(p.x - at.x) < reach && Math.abs(p.z - at.z) < reach) g.fillText(p.icon, ox + p.x * k, oz + p.z * k);
+    this.dots(g, others, ox, oz, k, W / 45);
+    this.arrow(g, W / 2, W / 2, angle, W / 14);
+    // North.
+    g.font = `bold ${Math.round(W / 11)}px system-ui, sans-serif`;
+    g.lineWidth = W / 40;
+    g.strokeStyle = 'rgba(0,0,0,0.7)';
+    g.strokeText('N', W / 2, W / 14);
+    g.fillStyle = '#fff';
+    g.fillText('N', W / 2, W / 14);
+  }
+
+  drawBig(at, angle, others) {
+    const c = this.big, W = c.width, v = this.view, k = W / v.span, ox = -v.x * k, oz = -v.z * k;
+    if (this.bigStale) {
+      // The world, your land and the places' emoji and names: drawn once, then just copied.
+      this.bigStale = false;
+      const s = this.bigStatic;
+      if (s.width !== W) s.width = s.height = W;
+      const g = s.getContext('2d');
+      g.imageSmoothingEnabled = true;
+      g.drawImage(this.canvas, v.x - WORLD.min, v.z - WORLD.min, v.span, v.span, 0, 0, W, W);
+      this.drawClaims(g, ox, oz, k, W / 300);
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      const big = Math.round(W / 26), small = Math.round(W / 56), named = [];
+      g.font = `${big}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+      for (const p of this.places) g.fillText(p.icon, ox + p.x * k, oz + p.z * k);
+      // The names on top, each only where there's room for it.
+      g.font = `bold ${small}px system-ui, sans-serif`;
+      g.lineWidth = small / 4;
+      g.strokeStyle = 'rgba(0,0,0,0.75)';
+      g.fillStyle = '#fff';
+      for (const p of this.places) {
+        const x = ox + p.x * k, y = oz + p.z * k + big * 0.85;
+        if (named.some(([nx, ny]) => Math.abs(nx - x) < small * 6 && Math.abs(ny - y) < small * 1.6)) continue;
+        named.push([x, y]);
+        g.strokeText(p.name, x, y);
+        g.fillText(p.name, x, y);
+      }
+    }
+    const g = c.getContext('2d');
+    g.drawImage(this.bigStatic, 0, 0);
+    this.dots(g, others, ox, oz, k, W / 160);
+    this.arrow(g, ox + at.x * k, oz + at.z * k, angle, W / 50);
+  }
+}

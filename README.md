@@ -317,6 +317,14 @@ customize your character, drive cars, build anything and play with friends.
   and everything in them, so to anyone else the bottom of a hole is solid as ever. The hole on top
   grows back over like any hole, hiding the way in; dig back up from below to get out. Fill a
   tunnel spot back in with Grass or Dirt
+- **The map** 🗺️ (since v0.93): a little round map in the top-right corner, north up, with you
+  as a red arrow in the middle. It shows the streets, buildings, water and snow from above,
+  the town's places as emoji (🏰 🎡 🦁 🚀 …), other players as blue dots, and your own land
+  outlined in yellow. **M** (or tapping the map) opens the **big map** of the whole town with
+  the places' names; M or a tap closes it again, and you can keep walking while it's open.
+  Secret places aren't on it. Building shows up on the map right away. It's drawn from one
+  picture of the world (one pixel a block) made when the world loads, so it costs almost
+  nothing while you play (`minimap.js`).
 - **Lamps light up the area round them** 💡 (since v0.92): at night every lamp, not just the
   few nearest you, brightens the ground, walls and floors around it, so streets, yards and rooms
   are easy to see. Street lamps light about 14 blocks round; small lamps and candles less. It
@@ -1394,6 +1402,7 @@ public/
     guardui.js         Someone asking your bodyguards to let them in: your answer
     lighting.js        Live reflections and the glow effect
     lightpools.js      Every lamp's light on the area round it (a light map the shaders read)
+    minimap.js         The map in the corner, and the big map (M)
     models.js          3D models for the lamps and furniture
     pictures.js        The paintings, posters and whiteboards (drawn in code)
     petmove.js         How pets find their way around and move (jumps, ladders, no walls)
