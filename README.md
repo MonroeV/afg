@@ -326,10 +326,10 @@ customize your character, drive cars, build anything and play with friends.
 - **Paths to the new places** 🛤️ (since v0.96): a sidewalk from the nearest road to the way in of
   the Hedge Maze, Igloo Village, Snowball Fort, Orchard and Splash Pool, going round anything in
   the way (only over empty land nobody owns).
-- **Aircraft camera views** 🎥 (since v0.96): V in a helicopter, airplane, Sky Cub or jet switches
-  between 👀 the cockpit (it tilts as you bank), 🎥 just behind (looking ahead, so you can see
-  where you're going), 🔭 far back, and ⬇️ looking straight down (for landing on the spot, or right
-  beside a passenger).
+- **A cockpit view you can see out of** 👀 (since v0.97): in a helicopter, airplane, Sky Cub or
+  jet, V's first-person view looks from the front of the cockpit, just above the nose, instead of
+  from inside the body. An airplane's spinning propeller is hidden while you look from there. (The
+  views behind and in front are the same as before.)
 - **Passenger jobs** 🤒🙋 (since v0.95): ways to earn coins with a vehicle. Now and then someone
   around town needs a ride, with a 🤒 or 🙋 floating over them (you can see it through walls) and
   on the map (at the map's edge, pointing the way, when they're far off).
@@ -1044,7 +1044,7 @@ customize your character, drive cars, build anything and play with friends.
 | Shift | Sprint |
 | Ctrl or C | Crouch: slow, and you won't fall off edges |
 | F | Fly (Space = up, C = down), but only once you know the secret magic words (see below) |
-| V | Switch camera: first person, behind you, in front of you (in a vehicle: the seat, behind, in front; in an aircraft: 👀 cockpit, 🎥 behind, 🔭 far, ⬇️ looking down) |
+| V | Switch camera: first person, behind you, in front of you (in a vehicle: your seat or the cockpit, behind, in front) |
 | G | Dance! (on a dance floor it starts a party). Driving: the police car's siren, the camper van's pop-up roof, the dump truck's bed, the RV's awning, the fire truck's lights (and again: the hose 💦), the Tunnel Borer's way: ➡️ level, ⬇️ down, ⬆️ up |
 | J | The badge book: the clubs, what to do for each badge, and how close you are |
 | L | Your lunchbox 🍱: eat something |

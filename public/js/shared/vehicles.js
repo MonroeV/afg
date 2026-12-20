@@ -5,19 +5,19 @@ export const VEHICLES = {
   police: { name: 'Police Car', mass: 1400, length: 3.8, width: 1.85, ride: 0.32, bodyH: 0.55, cabinH: 0.72, wheelR: 0.35, maxSpeed: 21, accel: 11, gears: 3, respawn: 30 },
   monster: { name: 'Monster Truck', mass: 3000, length: 4.0, width: 2.5, ride: 1.05, bodyH: 0.7, cabinH: 0.85, wheelR: 0.8, maxSpeed: 14, accel: 8, gears: 3, climb: true, respawn: 30 },
   boat: { name: 'Boat', mass: 700, length: 3.8, width: 1.7, ride: 0, bodyH: 0.55, cabinH: 0.4, wheelR: 0.3, height: 0.95, maxSpeed: 13, accel: 5.5, boat: true, respawn: 30 },
-  heli: { name: 'Helicopter', mass: 1800, length: 3.4, width: 2.0, tail: 3.0, height: 2.4, rotor: 3.6, flying: true, respawn: 300 },
+  heli: { name: 'Helicopter', mass: 1800, length: 3.4, width: 2.0, tail: 3.0, height: 2.4, rotor: 3.6, flying: true, respawn: 300, eye: [0, 1.62, -1.7] }, // (eye: the cockpit view, up front in the bubble)
   // A little propeller plane (high wings, two seats side by side). Unlike the helicopter it needs
   // speed to fly: down the runway, then pull up (see flyPlane in cars.js). width: wingtip to
   // wingtip.
   plane: {
     name: 'Airplane', mass: 1100, length: 7.2, width: 8.4, height: 2.8, flying: true, plane: true, respawn: 120,
-    seats: [[-0.32, 0.92, -1.0], [0.32, 0.92, -1.0]], engine: 'big', pitch: 0.62,
+    seats: [[-0.32, 0.92, -1.0], [0.32, 0.92, -1.0]], engine: 'big', pitch: 0.62, eye: [0, 2.3, -2.3],
   },
   // The Sky Cub: a little slow plane with big wings, for sightseeing. It takes off in no time,
   // floats along gently (it can fly really slowly without stalling) and lands almost anywhere.
   cub: {
     name: 'Sky Cub', mass: 650, length: 6.6, width: 10.2, height: 2.8, flying: true, plane: true, respawn: 120,
-    seats: [[0, 0.92, -1.1], [0, 1.0, 0.1]], engine: 'normal', pitch: 0.9,
+    seats: [[0, 0.92, -1.1], [0, 1.0, 0.1]], engine: 'normal', pitch: 0.9, eye: [0, 2.25, -2.5],
     // (How it flies: see flyPlane in cars.js. Slow top speed, and slow enough to land gently.)
     flight: { thrust: 3.2, dragK: 0.0058, liftSpeed: 10, stall: 6.5, rotate: 7.5, maxTurn: 1.3, crash: 13, hardLanding: 6 },
     frame: { nose: -3.6, tail: 3.2, bodyY: 1.2, finTop: 2.6, wingY: 2.1, half: 5.0, wingZ: [-1.3, 0.3], mainZ: -0.6, wheel: 'tail' },
@@ -26,7 +26,7 @@ export const VEHICLES = {
   // long run down the runway to take off, and a long, careful approach to land.
   jet: {
     name: 'Jet', mass: 1400, length: 9.4, width: 6.8, height: 2.7, flying: true, plane: true, respawn: 120,
-    seats: [[0, 0.82, -2.3], [0, 0.95, -1.15]], engine: 'sport', pitch: 1.5,
+    seats: [[0, 0.82, -2.3], [0, 0.95, -1.15]], engine: 'sport', pitch: 1.5, eye: [0, 1.95, -2.5],
     flight: { thrust: 17, dragK: 0.0034, liftSpeed: 32, stall: 23, rotate: 25, maxTurn: 1.0, turnBoost: 2.2, crash: 16, hardLanding: 7 },
     frame: { nose: -5.0, tail: 4.2, bodyY: 1.1, finTop: 2.6, wingY: 0.95, half: 3.3, wingZ: [-0.6, 1.8], mainZ: 0.6, wheel: 'nose' },
   },
