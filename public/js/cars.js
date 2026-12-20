@@ -694,7 +694,7 @@ function mergeParts(group, parts, mats) {
   const meshes = {};
   for (const [mat, geos] of Object.entries(parts)) {
     const mesh = new THREE.Mesh(mergeGeometries(geos), mats[mat]);
-    mesh.castShadow = ['paint', 'dark', 'glass', 'chrome', 'cream', 'white'].includes(mat);
+    mesh.castShadow = ['paint', 'dark', 'gear', 'glass', 'chrome', 'cream', 'white'].includes(mat);
     mesh.receiveShadow = true;
     group.add(mesh);
     meshes[mat] = mesh;
@@ -966,11 +966,11 @@ function buildPlaneModel(color) {
   for (const x of [-1, 1]) {
     strut([x * 0.62, 0.9, -0.6], [x * 2.4, 2.0, -0.45]);
     // The main wheels on their legs.
-    strut([x * 0.5, 0.75, -0.3], [x * 1.1, 0.3, -0.25], 0.05);
-    add(new THREE.CylinderGeometry(0.3, 0.3, 0.2, 14).rotateZ(Math.PI / 2), 'dark', x * 1.1, 0.3, -0.25);
+    strut([x * 0.5, 0.75, -0.3], [x * 1.1, 0.3, -0.25], 0.05, 'gear');
+    add(new THREE.CylinderGeometry(0.3, 0.3, 0.2, 14).rotateZ(Math.PI / 2), 'gear', x * 1.1, 0.3, -0.25);
   }
-  strut([0, 0.7, -2.6], [0, 0.25, -2.6], 0.05);
-  add(new THREE.CylinderGeometry(0.24, 0.24, 0.16, 12).rotateZ(Math.PI / 2), 'dark', 0, 0.25, -2.6);
+  strut([0, 0.7, -2.6], [0, 0.25, -2.6], 0.05, 'gear');
+  add(new THREE.CylinderGeometry(0.24, 0.24, 0.16, 12).rotateZ(Math.PI / 2), 'gear', 0, 0.25, -2.6);
   add(along(0.18, 0.02, 0.4, 10), 'dark', 0, 1.25, -3.82); // the spinner
   add(B(0.12, 0.08, 0.12), 'red', -4.18, 2.06, -0.45); // (left wingtip: red)
   add(B(0.12, 0.08, 0.12), 'green', 4.18, 2.06, -0.45); // (right wingtip: green)
@@ -986,7 +986,7 @@ function buildPlaneModel(color) {
   prop.add(blur);
   g.add(prop);
   return {
-    group: g, wheels: [], steerers: [], rotor: prop, tailRotor: null, blur, paint: mats.paint, paintMesh: meshes.paint,
+    group: g, wheels: [], steerers: [], rotor: prop, tailRotor: null, blur, paint: mats.paint, paintMesh: meshes.paint, gear: meshes.gear,
     baseColor: new THREE.Color(color), headMat: mats.head, tailMat: mats.red, siren: null, plane: true,
   };
 }
@@ -1003,19 +1003,36 @@ function planeKit(color) {
     green: new THREE.MeshStandardMaterial({ color: 0x0a6a14, emissive: 0x20ff50, emissiveIntensity: 0.8 }),
     head: new THREE.MeshStandardMaterial({ color: 0xfff6d8, emissive: 0xfff2c0, emissiveIntensity: 0.3 }),
   };
+  mats.gear = mats.dark; // (the landing gear: its own mesh, so it can fold up: see foldGear)
   const parts = {};
   const add = (geo, mat, x, y, z) => (parts[mat] ??= []).push(geo.translate(x, y, z));
   const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
   const along = (rTop, rBottom, len, seg = 12) => new THREE.CylinderGeometry(rTop, rBottom, len, seg).rotateX(Math.PI / 2); // (top end toward +z)
-  const strut = (a, b, r = 0.04) => {
+  const strut = (a, b, r = 0.04, mat = 'dark') => {
     const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b), len = va.distanceTo(vb);
     const geo = new THREE.CylinderGeometry(r, r, len, 6);
     geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), vb.clone().sub(va).normalize()));
     const mid = va.add(vb).multiplyScalar(0.5);
-    add(geo, 'dark', mid.x, mid.y, mid.z);
+    add(geo, mat, mid.x, mid.y, mid.z);
   };
-  const wheel = (r, x, y, z) => add(new THREE.CylinderGeometry(r, r, r * 0.65, 14).rotateZ(Math.PI / 2), 'dark', x, y, z);
+  const wheel = (r, x, y, z) => add(new THREE.CylinderGeometry(r, r, r * 0.65, 14).rotateZ(Math.PI / 2), 'gear', x, y, z);
   return { mats, parts, add, B, along, strut, wheel };
+}
+
+// The landing gear folding up into the plane (G, in the air) and down again: squashed up and in
+// toward the belly, then hidden. car.gearUp says which way; it takes about a second.
+const GEAR_TOP = 0.8; // (where the legs meet the body)
+function foldGear(car, dt) {
+  const gear = car.model.gear;
+  if (!gear) return;
+  const want = car.gearUp ? 1 : 0, was = car.gearK ?? 0;
+  if (was === want && gear.userData.k === want) return;
+  car.gearK = want > was ? Math.min(want, was + dt * 1.1) : Math.max(want, was - dt * 1.1);
+  const k = car.gearK, e = k * k * (3 - 2 * k), sy = 1 - 0.95 * e;
+  gear.userData.k = k;
+  gear.visible = k < 0.97;
+  gear.scale.set(1 - 0.6 * e, sy, 1);
+  gear.position.y = GEAR_TOP * (1 - sy);
 }
 
 // The Sky Cub: a little slow plane for sightseeing. A short, round body with big windows, a big
@@ -1035,10 +1052,10 @@ function buildCubModel(color) {
   add(B(0.08, 1.3, 1.0), 'white', 0, 2.0, 3.45); // the tail fin
   for (const x of [-1, 1]) {
     strut([x * 0.62, 0.85, -0.5], [x * 2.6, 2.04, -0.5]);
-    strut([x * 0.5, 0.75, -0.7], [x * 1.1, 0.42, -0.65], 0.05);
+    strut([x * 0.5, 0.75, -0.7], [x * 1.1, 0.42, -0.65], 0.05, 'gear');
     wheel(0.42, x * 1.1, 0.42, -0.65); // (fat tires)
   }
-  strut([0, 0.85, 3.4], [0, 0.17, 3.55], 0.04);
+  strut([0, 0.85, 3.4], [0, 0.17, 3.55], 0.04, 'gear');
   wheel(0.16, 0, 0.17, 3.55); // (the tail wheel)
   add(along(0.17, 0.02, 0.4, 10), 'dark', 0, 1.2, -3.4); // the spinner
   add(B(0.12, 0.08, 0.12), 'red', -5.12, 2.1, -0.5);
@@ -1054,7 +1071,7 @@ function buildCubModel(color) {
   prop.add(blur);
   g.add(prop);
   return {
-    group: g, wheels: [], steerers: [], rotor: prop, tailRotor: null, blur, paint: mats.paint, paintMesh: meshes.paint,
+    group: g, wheels: [], steerers: [], rotor: prop, tailRotor: null, blur, paint: mats.paint, paintMesh: meshes.paint, gear: meshes.gear,
     baseColor: new THREE.Color(color), headMat: mats.head, tailMat: mats.red, siren: null, plane: true,
   };
 }
@@ -1077,10 +1094,10 @@ function buildJetModel(color) {
   }
   add(B(0.1, 1.3, 1.3).rotateX(0.45), 'paint', 0, 1.95, 3.35);
   // Landing gear: a nose wheel and the main wheels.
-  strut([0, 0.7, -3.4], [0, 0.2, -3.4], 0.05);
+  strut([0, 0.7, -3.4], [0, 0.2, -3.4], 0.05, 'gear');
   wheel(0.2, 0, 0.2, -3.4);
   for (const x of [-1, 1]) {
-    strut([x * 0.9, 0.85, 0.6], [x * 1.1, 0.26, 0.6], 0.05);
+    strut([x * 0.9, 0.85, 0.6], [x * 1.1, 0.26, 0.6], 0.05, 'gear');
     wheel(0.26, x * 1.1, 0.26, 0.6);
   }
   add(B(0.4, 0.06, 0.06), 'head', 0, 0.62, -3.6);
@@ -1092,7 +1109,7 @@ function buildJetModel(color) {
   blur.position.set(0, 1.1, 4.22);
   g.add(blur);
   return {
-    group: g, wheels: [], steerers: [], rotor, tailRotor: null, blur, paint: mats.paint, paintMesh: meshes.paint,
+    group: g, wheels: [], steerers: [], rotor, tailRotor: null, blur, paint: mats.paint, paintMesh: meshes.paint, gear: meshes.gear,
     baseColor: new THREE.Color(color), headMat: mats.head, tailMat: mats.red, siren: null, plane: true, jet: true,
   };
 }
@@ -1333,6 +1350,7 @@ export class Cars {
       car.braking = !!(flags & 1);
       car.reversing = !!(flags & 2);
       if (car.driver) car.loaded = !!(flags & 4);
+      car.gearUp = !!(flags & 8);
       car.target.set(x, y, z);
       car.targetH = h;
       car.speed = speed;
@@ -2573,6 +2591,7 @@ export class Cars {
     const want = empty ? 0 : 0.3 + 0.7 * car.throttle;
     car.rotorSpin += (want - car.rotorSpin) * Math.min(1, dt * 1.5);
     const v = car.vel.length(), grounded = car.onGround;
+    if (grounded) car.gearUp = false; // (the wheels drop down by themselves when it touches down)
     const flow = Math.min(1, v / P.liftSpeed); // (how much the controls bite)
 
     // Pitch: Space up, Shift down; neither and it eases toward flying level. On the ground it
@@ -2613,7 +2632,7 @@ export class Cars {
 
     // The forces: the propeller, air drag, the wings' lift, and gravity.
     car.vel.addScaledVector(fwd, P.thrust * (this.jetEngine ? 1.2 : 1) * car.throttle * health * dt); // (Sky Pilots: a jet engine)
-    const drag = P.dragK * v * v + (grounded ? 0.5 + (braking ? P.brakes : 0) : 0);
+    const drag = P.dragK * (car.gearUp ? 0.88 : 1) * v * v + (grounded ? 0.5 + (braking ? P.brakes : 0) : 0);
     if (v > 0.01) car.vel.multiplyScalar(Math.max(0, 1 - (drag * dt) / v));
     const aoa = car.pitch - path; // (the angle the wings meet the air at)
     let cl = 0.3 + aoa * 3.2;
@@ -2762,6 +2781,7 @@ export class Cars {
         car.model.rotor.rotation.z = car.rotorAngle;
         car.model.blur.material.opacity = car.model.jet ? Math.max(0, car.rotorSpin - 0.3) * 1.4 : Math.max(0, car.rotorSpin - 0.4) * 0.45;
         car.model.headMat.emissiveIntensity = car.driver ? 0.6 + nightK * 2 : 0.2;
+        foldGear(car, dt);
         continue;
       }
       if (s.flying) {

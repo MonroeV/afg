@@ -33,11 +33,11 @@ const SITCOM = { sitcom: 'blocksons', title: 'The Blocksons 🏠', length: SITCO
 // Since v0.82, a second sitcom, with real voices: Now Showing 🍿 (nowshowing.js).
 export const NOW_SHOWING_LENGTH = 150;
 const NOW_SHOWING = { sitcom: 'nowshowing', title: 'Now Showing 🍿', length: NOW_SHOWING_LENGTH };
+// (Since v0.94 the Blocky Bunch cartoon and the Space Show are gone from the big screen: too
+// boring! They're still on TV.)
 export const FEATURES = [
   SITCOM,
-  { channel: 'Cartoons', title: 'Blocky Bunny Adventures 🐰', length: 128 },
   NOW_SHOWING,
-  { channel: 'The Space Show 🚀', title: 'Journey to the Stars 🚀', length: 128 },
   SITCOM,
   { channel: 'Animal Friends 🦁', title: 'Wild Animal Friends 🦁', length: 128 },
 ];

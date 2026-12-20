@@ -4,8 +4,10 @@
 //    catchIntruder in npcs.js). Run if you like: they're always a good bit faster than you, and
 //    when they catch you they walk you off the land (out through the doors and down the stairs).
 //    Get back off the land first and that's that, no fuss. (Can't get to you? They shoo you off.)
-//  - From above (flying, a jetpack, a balloon, up on a roof): they huff and puff and BLOW you away.
-//  - Driving: a stop sign, and your vehicle's pushed back out.
+//  - From above (flying, a jetpack, a balloon, up on a roof): they huff and puff, and a steady
+//    breeze nudges you back off the land. You can still steer: it just won't let you go further in.
+//  - Driving: a stop sign, and your vehicle's pushed back out. (Aircraft up in the air can fly
+//    over: only landing on guarded land counts.)
 //  - Tunnelling underneath: they hear the digging and flush you out with a bucket of water.
 // Whoever's watching sees it too: you're moved for real, and the guards are where they are.
 import { possessive } from './shared/claims.js';
@@ -13,6 +15,8 @@ import { possessive } from './shared/claims.js';
 const ESCORT_SPEED = 3; // (the same as the guard walking beside you: see guardChase)
 const FAILSAFE = 15; // seconds of being chased with no word from the server: shoo
 const COOLDOWN = 2;
+const WIND = 6; // how fast the breeze carries you off the land (blocks a second, once it's blowing)
+const WIND_MAX = 6; // seconds of breeze before they give up nudging and just slide you off
 
 export class GuardCatch {
   // agency: knows whose land is guarded (keptOut). splash(): the screen goes splashy.
@@ -22,9 +26,10 @@ export class GuardCatch {
     this.cooldown = 0;
   }
 
-  // Can't walk about just now (being walked off, or blown away). (Being chased, you can run!)
+  // Can't walk about just now (being walked off). (Being chased you can run, and in the breeze
+  // you can still steer.)
   get frozen() {
-    return !!this.state && this.state.kind !== 'car' && this.state.kind !== 'chase';
+    return !!this.state && this.state.kind !== 'car' && this.state.kind !== 'chase' && this.state.kind !== 'wind';
   }
 
   // Where you go to be off the land: just past the nearest edge (and `extra` further on).
@@ -55,6 +60,7 @@ export class GuardCatch {
     const s = this.state;
     if (s) return this.play(s, dt);
     if (this.cooldown > 0 || (busy && !driving)) return;
+    if (driving?.spec.flying && !driving.onGround) return; // (flying over is fine)
     const p = driving ? driving.pos : this.player.pos;
     const land = this.agency.keptOut(p.x, p.z);
     if (!land || p.y > 60) return;
@@ -66,10 +72,11 @@ export class GuardCatch {
       this.sounds.tone(2600, 2400, 0.35, 0.2, 'square', 0.32); // (the whistle: tweet-tweeeet!)
       this.shout('🛑 HALT!');
     } else if (how === 'air') {
-      const to = this.exit(land, p, 3)[0];
-      this.state = { kind: 'wind', land, t: 0, from: p.clone(), to: { x: to.x, y: p.y + 2.5, z: to.z } };
+      // The breeze blows straight out past the nearest edge.
+      const to = this.exit(land, p)[0], dx = to.x - p.x, dz = to.z - p.z, d = Math.hypot(dx, dz) || 1;
+      this.state = { kind: 'wind', land, t: 0, dx: dx / d, dz: dz / d, last: p.clone() };
       this.sounds.whoosh();
-      this.shout('💨💨💨');
+      this.shout('💨');
     } else if (how === 'car') {
       const to = this.exit(land, p, 2.5)[0];
       this.state = { kind: 'car', land, t: 0, car: driving, from: p.clone(), to };
@@ -166,18 +173,33 @@ export class GuardCatch {
       if (Math.random() < 0.5) this.effects.powder(p.x, p.y + 0.1, p.z, 0.6);
       if (k >= 1) this.done(`👋 SHOO! ${possessive(s.land.owner)} bodyguards chased you off. Guests only! (🔔 Ask a bodyguard to let you in.)`);
     } else if (s.kind === 'wind') {
-      // Swept up and away on a big gust (easing out), with puffs of wind behind.
-      const k = Math.min(1, s.t / 0.9), e = 1 - (1 - k) ** 3;
-      p.x = s.from.x + (s.to.x - s.from.x) * e;
-      p.z = s.from.z + (s.to.z - s.from.z) * e;
-      p.y = s.from.y + (s.to.y - s.from.y) * e + Math.sin(k * Math.PI) * 1.2;
-      pl.vel.set(0, 0, 0);
-      this.effects.powder(p.x, p.y + 0.6, p.z, 0.8);
-      if (k >= 1) {
-        const dx = s.to.x - s.from.x, dz = s.to.z - s.from.z, d = Math.hypot(dx, dz) || 1;
-        this.done(`💨 ${possessive(s.land.owner)} bodyguards huffed and puffed and BLEW you off their land! (🔔 Ask a bodyguard to let you in.)`);
-        pl.vel.set((dx / d) * 4, 2, (dz / d) * 4); // (still drifting a bit)
+      // A steady breeze (building up gently): any moving further in is undone, and it carries you
+      // out. Moving sideways, up or down is still up to you.
+      const ix = p.x - s.last.x, iz = p.z - s.last.z, inward = -(ix * s.dx + iz * s.dz);
+      if (inward > 0) {
+        p.x += s.dx * inward;
+        p.z += s.dz * inward;
       }
+      const push = WIND * Math.min(1, s.t / 0.8) * dt;
+      p.x += s.dx * push;
+      p.z += s.dz * push;
+      if (pl.overlapsSomething()) {
+        // (Not into a wall: back where we were, and drifting up over it instead.)
+        p.x = s.last.x;
+        p.z = s.last.z;
+        p.y += 2 * dt;
+        if (pl.overlapsSomething()) p.y -= 2 * dt;
+      }
+      s.last.copy(p);
+      if (Math.random() < 0.15) this.effects.powder(p.x - s.dx * 1.5, p.y + 0.6, p.z - s.dz * 1.5, 0.4);
+      if (!this.agency.keptOut(p.x - s.dx * 1.5, p.z - s.dz * 1.5)) {
+        // (A little way off the land. Back in again and the breeze is straight back: no gap to
+        // slip through. The words only now and then.)
+        this.state = null;
+        this.cooldown = 0.3;
+        if (!(this.windSaid > performance.now() - 20000)) this.hud.toast(`💨 ${possessive(s.land.owner)} land: guests only! (🔔 Ask a bodyguard to let you in.)`);
+        this.windSaid = performance.now();
+      } else if (s.t > WIND_MAX) this.startSlide(s.land);
     } else if (s.kind === 'car') {
       // Pushed back out, and stopped.
       const car = s.car, k = Math.min(1, s.t / 0.6), e = 1 - (1 - k) ** 2;

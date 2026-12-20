@@ -151,7 +151,7 @@ export class TouchControls {
     this.pads.jump.classList.toggle('hidden', mode === 'ride');
     this.pads.down.classList.toggle('hidden', mode === 'car' || mode === 'ride'); // walking, it's crouch
     this.pads.use.textContent = mode === 'car' || mode === 'heli' || mode === 'ride' ? '🚪' : '✋';
-    this.minis.dance.textContent = mode === 'car' ? special : '💃'; // (driving: the siren, the camper's roof, the dump bed, the fire truck's lights and hose)
+    this.minis.dance.textContent = mode === 'car' || (mode === 'heli' && special !== '⭐') ? special : '💃'; // (driving: the siren, the camper's roof, the dump bed, the fire truck's lights and hose; flying a plane, the wheels)
     this.stickKeys();
   }
 

@@ -3175,7 +3175,7 @@ export class GameRoom {
       v.pitch = num(msg.p);
       v.roll = num(msg.r);
       v.rotor = num(msg.rs);
-      v.flags = num(msg.f) & 7; // brake lights, reverse lights, a load in the dump truck
+      v.flags = num(msg.f) & 15; // brake lights, reverse lights, a load in the dump truck, an airplane's wheels up
       if (v.kind === 'dump' && v.loaded && !(v.flags & 4)) this.progress(client, 'tunnel', 'dump'); // (tipped out its load)
       v.loaded = !!(v.flags & 4);
       v.ts = Number.isFinite(msg.ts) ? msg.ts : null;

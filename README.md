@@ -108,8 +108,8 @@ customize your character, drive cars, build anything and play with friends.
       a red carpet, a lobby with a snack counter (Usher Ollie: big popcorn, nachos, slushies),
       and a big dark theater with rows of seats stepping up toward the back, facing a **giant
       screen**. The shows run all day, the same for everyone: a few previews, the title, then
-      the feature (Blocky Bunny Adventures, Journey to the Stars, Wild Animal Friends, or one of
-      the sitcoms), a new one every couple of minutes. Right-click a seat to sit and watch 🍿 (Since v0.71 the stage
+      the feature (Wild Animal Friends or one of the sitcoms; since v0.94 the Blocky Bunch
+      cartoon and the Space Show are TV only), a new one every couple of minutes. Right-click a seat to sit and watch 🍿 (Since v0.71 the stage
       under the screen stops short of the two doorways from the lobby: before, it blocked them.)
       - **The Blocksons** 🏠 (since v0.71; every third show since v0.82): a sitcom! Episode 1, "The Big
         Surprise" (about 4 minutes): it's Grandpa Gus's birthday, and Barry, Pam, Penny and Max
@@ -317,6 +317,10 @@ customize your character, drive cars, build anything and play with friends.
   and everything in them, so to anyone else the bottom of a hole is solid as ever. The hole on top
   grows back over like any hole, hiding the way in; dig back up from below to get out. Fill a
   tunnel spot back in with Grass or Dirt
+- **Landing gear that folds up** 🛞 (since v0.94): flying an airplane, Sky Cub or jet, press
+  **G** (or tap 🛫) and the wheels fold up into the belly (a little less drag, so a little
+  faster). G again (🛬) puts them down, and they drop down by themselves when you touch down.
+  Everyone else sees it too.
 - **The map** 🗺️ (since v0.93): a little round map in the top-right corner, north up, with you
   as a red arrow in the middle. It shows the streets, buildings, water and snow from above,
   the town's places as emoji (🏰 🎡 🦁 🚀 …), other players as blue dots, and your own land
@@ -788,8 +792,10 @@ customize your character, drive cars, build anything and play with friends.
       while, so you can ask to come in. Step back off the land before they catch you and that's
       that: "Thanks! Guests only. 🔔". (If they can't get to you at all, they shoo you off.)
     - **From above** (flying, a jetpack, a balloon, up on a roof): the bodyguards huff and puff
-      and BLOW you off the land in a big gust 💨
-    - **Driving**: 🚧 STOP! Your vehicle's pushed back out
+      and a steady breeze 💨 nudges you back off the land (since v0.94: gentle, and you can still
+      steer; it just won't let you go further in)
+    - **Driving**: 🚧 STOP! Your vehicle's pushed back out. (Since v0.94 aircraft in the air can
+      fly over guarded land: only landing on it counts.)
     - **Tunnelling underneath**: they hear the digging and FLUSH you out with a bucket of water 🪣💦
     - **Opening a door** on their land: a moment later a bodyguard slams it shut 🚪
     - Taken off the guest list (or your visit's over) while you're there: walked out gently

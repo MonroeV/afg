@@ -2537,6 +2537,14 @@ function hornStyle(car) {
 
 // G while driving: the police car's siren, the camper van's pop-up roof, the dump truck's bed.
 function carSpecial() {
+  if (myCar.spec.plane) {
+    // The landing gear: up and in once you're flying (and it drops by itself when you land).
+    if (myCar.onGround) return hud.toast('🛬');
+    myCar.gearUp = !myCar.gearUp;
+    sounds.click();
+    hud.toast(myCar.gearUp ? '🛞⬆️' : '🛞⬇️');
+    return;
+  }
   const special = myCar.kind === 'police' ? 'siren' : myCar.spec.special;
   if (!special) return;
   if (special === 'bore') {
@@ -3202,7 +3210,7 @@ function sendCarState() {
   net.send({
     t: 'car_state', id: myCar.id, ts: Math.round(performance.now()), x: r(myCar.pos.x), y: r(myCar.pos.y), z: r(myCar.pos.z), h: r(myCar.h),
     speed: r(myCar.speed), steer: r(myCar.steer), siren: myCar.siren, p: r(myCar.pitch), r: r(myCar.roll), rs: r(myCar.rotorSpin),
-    f: (myCar.braking ? 1 : 0) | (myCar.reversing ? 2 : 0) | (myCar.loaded ? 4 : 0),
+    f: (myCar.braking ? 1 : 0) | (myCar.reversing ? 2 : 0) | (myCar.loaded ? 4 : 0) | (myCar.gearUp ? 8 : 0),
   });
 }
 
@@ -6669,7 +6677,7 @@ function frame(timestamp) {
   // Keys held on the keyboard, plus the ones the touch joystick and pads are pressing.
   const held = touch?.enabled ? new Set([...keys, ...touch.keys]) : keys;
   if (touch) {
-    touch.setMode(myCar ? (myCar.spec.flying ? 'heli' : 'car') : myRide ? 'ride' : player?.flying ? 'fly' : 'walk', myCar?.kind === 'firetruck' ? (myCar.siren === 1 ? '💦' : '🚨') : myCar?.spec.borer ? borerIcon(myCar) : '⭐');
+    touch.setMode(myCar ? (myCar.spec.flying ? 'heli' : 'car') : myRide ? 'ride' : player?.flying ? 'fly' : 'walk', myCar?.kind === 'firetruck' ? (myCar.siren === 1 ? '💦' : '🚨') : myCar?.spec.borer ? borerIcon(myCar) : myCar?.spec.plane ? (myCar.gearUp ? '🛬' : '🛫') : '⭐');
     touch.update();
     if ((sleeping || seated) && !move && (touch.stick.x || touch.stick.y || touch.keys.has('Space'))) {
       wakeUp();

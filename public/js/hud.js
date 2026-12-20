@@ -693,7 +693,7 @@ export class Hud {
       : kind === 'boat'
         ? '<kbd>W</kbd> Go <kbd>S</kbd> Slow down / back up <kbd>A</kbd><kbd>D</kbd> Steer <kbd>Shift</kbd> Boost <kbd>H</kbd> Horn <kbd>V</kbd> Camera <kbd>E</kbd> Get out'
         : kind === 'plane'
-          ? '<kbd>W</kbd><kbd>S</kbd> Throttle (S on the ground: brakes) <kbd>Mouse</kbd> Turn <kbd>Space</kbd> Nose up <kbd>Shift</kbd> Nose down <kbd>A</kbd><kbd>D</kbd> Turn harder <kbd>V</kbd> Camera <kbd>E</kbd> Jump out 🪂'
+          ? '<kbd>W</kbd><kbd>S</kbd> Throttle (S on the ground: brakes) <kbd>Mouse</kbd> Turn <kbd>Space</kbd> Nose up <kbd>Shift</kbd> Nose down <kbd>A</kbd><kbd>D</kbd> Turn harder <kbd>G</kbd> 🛞 Wheels up / down <kbd>V</kbd> Camera <kbd>E</kbd> Jump out 🪂'
         : kind === 'borer'
           ? '<kbd>W</kbd><kbd>S</kbd> Dig forward / back <kbd>A</kbd><kbd>D</kbd> Turn <kbd>G</kbd> ➡️ ⬇️ ⬆️ <kbd>H</kbd> Horn <kbd>V</kbd> Camera <kbd>E</kbd> Get out'
         : kind === 'heli'
