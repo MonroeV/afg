@@ -738,6 +738,16 @@ export class NpcCrew {
         this.followFriend(n, dt, now); // (someone's best friend: they come everywhere with them)
         continue;
       }
+      if (n.leaveAt && now > n.leaveAt) {
+        this.removeVisitor(n); // (a passenger, dropped off a while ago: off they go)
+        continue;
+      }
+      if (n.def.fare) {
+        // (Waiting for a ride: see fares.js.)
+        this.notice(n, players, now);
+        this.room.fares?.npcTick(n, players);
+        continue;
+      }
       if (n.def.reporter) this.report(n, dt, players);
       this.notice(n, players, now);
       if (n.nav) this.homeMove(n, dt, players);
@@ -1627,6 +1637,29 @@ export class NpcCrew {
         });
       });
     }
+  }
+
+  // Someone just visiting (a passenger waiting for a ride, or just dropped off: see fares.js),
+  // standing at `at`. life: seconds until they leave (0: until removeVisitor).
+  addVisitor(def, at, life = 0) {
+    const home = this.findStand(at[0], at[1], at[2], def);
+    if (!home) return null;
+    const [hx, , hz] = home;
+    const n = {
+      def, id: def.id, home, area: [Math.floor(hx) - 3, Math.floor(hz) - 3, Math.floor(hx) + 3, Math.floor(hz) + 3], face: Math.random() * Math.PI * 2,
+      pos: home.slice(), yaw: 0, goal: null, wait: 3, action: NPC_ACT.idle, actionT: 0, saidAt: 0, look: sanitizeLook(def.look),
+      seen: new Map(), noticed: new Map(), petted: new Map(), task: null, pose: 0, leaveAt: life ? Date.now() + life * SECOND : 0,
+    };
+    this.list = this.list.filter(o => o.id !== n.id);
+    this.list.push(n);
+    this.room.broadcast({ t: 'npcs', list: this.info() });
+    return n;
+  }
+
+  removeVisitor(n) {
+    const was = this.list.length;
+    this.list = this.list.filter(o => o !== n);
+    if (this.list.length !== was) this.room.broadcast({ t: 'npcs', list: this.info() });
   }
 
   // Families (from the Luxe Store) living on their owners' land: [{ key, owner, rect, members }].

@@ -57,7 +57,9 @@ import {
   HAMMER, FIREWORKS, BALL, CLAIM, VACATION, BRUSH, SCRAPER, WRENCH, SKIS, GOGGLES, GOLDPAINT, SNEAKERS, LADDER, WATER_BALLOON, SNOWBALL, SLED, BUBBLES, BALLOON, FILL, COPY, CAMERA, JETPACK, TRAIL, SHOWTIME, WATERING_CAN, TREATS,
   ALL_ITEMS, ICON_ITEMS, GEAR, DEFAULT_HOTBAR, FAMILIES, itemName, makeIcon, ViewModel,
 } from './items.js';
-import { MAX_MANY, MAX_OWNED_VEHICLES, sellPrice, atDealer } from './shared/game.js';
+import { MAX_MANY, sellPrice } from './shared/game.js';
+import { Garage } from './garage.js';
+import { Passengers } from './passengers.js';
 import { CHUTE } from './shared/farcountry.js';
 import { NPC_ACT, NPC_POSE } from './shared/npcs.js';
 import { ShowerRain, WeatherMast } from './tacos.js';
@@ -308,6 +310,7 @@ const news = { on: false, place: '', guest: 0, caption: '', captionT: 0, cut: tr
 let liveTimer = 0;
 const lightPools = new LightPools(); // (every lamp lights the area round it)
 let minimap = null; // the map in the corner (M: the big map)
+let passengers = null; // passenger jobs: 🤒 and 🙋 waiting for a ride (passengers.js)
 const mapLook = new THREE.Vector3();
 const landView = new LandView(scene);
 const sounds = new Sounds();
@@ -345,7 +348,8 @@ let showers = null, weatherMast = null; // it's raining tacos (or ice cream, or 
 let weatherPicker = null; // Stormy's menu: what shall it rain?
 let lunchbox = null; // your lunchbox 🍱 (L): food to eat
 let funRides = null; // Fun Land's roller coaster and Ferris wheel
-let mallPlace = null, cinemaUI = null, castlePlace = null, dealerPlace = null; // (the mall: its escalators carry you up and down)
+let garage = null; // (🔑 My vehicles: see garage.js)
+let mallPlace = null, cinemaUI = null, castlePlace = null; // (the mall: its escalators carry you up and down)
 let hurt = 0, hurtNag = 0, hospitalPlace = null; // (ouch: a big fall or a crash 🤕; the hospital makes you better)
 let zooAnimals = null, farmAnimals = null, kartUI = null, rocketUI = null, spaceGate = null, stadiumUI = null, golfUI = null; // the zoo's animals, the farm's, and the go-kart track's lights and lap times
 let zooAim = null; // (the one under the crosshair)
@@ -383,6 +387,7 @@ async function load() {
   world = new World(scene, materials);
   structures = new Structures(world);
   minimap = new Minimap({ world, textures, small: $('minimap'), big: $('bigmap-canvas'), bigBox: $('bigmap') });
+  passengers = new Passengers({ scene, minimap, hud, sounds, effects });
   // (Tap the map for the big map, tap again to close it.)
   $('minimap').addEventListener('pointerdown', e => {
     e.stopPropagation();
@@ -947,6 +952,7 @@ function startGame(welcome, resume = false) {
   gasStations = (welcome.landmarks || []).filter(([k]) => /^gas\d/.test(k));
   landmarks = welcome.landmarks || [];
   minimap.setPlaces(landmarks);
+  passengers?.setFares(welcome.fares);
   worldDay = welcome.day || 0;
   churchPlace = welcome.church || null;
   loopExpress.setStations(welcome.train);
@@ -961,7 +967,6 @@ function startGame(welcome, resume = false) {
   mallPlace = welcome.mall || null;
   cinemaUI.setPlace(welcome.cinema);
   castlePlace = welcome.castle || null;
-  dealerPlace = welcome.dealer || null;
   spaceGate = welcome.space?.gate || null;
   fireHose.setFires(welcome.fires);
   airportLights.setPlace(welcome.airport);
@@ -1125,6 +1130,13 @@ net.on('weather', ({ rain, snow }) => weather.set(rain, snow));
 net.on('guards', ({ lands }) => {
   agency.setGuards(lands);
   myBody.petNav?.cache.clear();
+});
+net.on('fares', ({ list }) => passengers?.setFares(list));
+net.on('fare_on', msg => passengers?.start(msg, myCar?.id));
+net.on('fare_need', ({ kind }) => hud.toast(kind === 'sick' ? '🤒 ➡️ 🚁 🚑' : '🙋 ➡️ 🚗'));
+net.on('fare_done', msg => {
+  passengers?.done(msg);
+  if (myCar) effects.sparkle(myCar.pos.x, myCar.pos.y + 2, myCar.pos.z, 30);
 });
 net.on('npcs', ({ list }) => {
   const ids = new Set(list.map(n => n.id));
@@ -1920,7 +1932,7 @@ function goFullscreen() {
 }
 
 function updateOverlays() {
-  $('pause').classList.toggle('hidden', !inGame || locked || inventoryOpen || hud?.chatOpen || editorOpen || galleryOpen || shopOpen || book?.open || !!familyEdit || !!signOpen || !!askOpen || !!elevators?.panel || !!guestPanel || !!petMenu?.open || !!cards?.open || !!gameUI?.pickerOpen || !!weatherPicker?.open || !!lunchbox?.open || !!hopper?.open || !!palAsk?.open || !!guardAsk?.open || !!conn || idle.kicked);
+  $('pause').classList.toggle('hidden', !inGame || locked || inventoryOpen || hud?.chatOpen || editorOpen || galleryOpen || shopOpen || book?.open || !!familyEdit || !!signOpen || !!askOpen || !!elevators?.panel || !!guestPanel || !!petMenu?.open || !!cards?.open || !!gameUI?.pickerOpen || !!weatherPicker?.open || !!lunchbox?.open || !!hopper?.open || !!palAsk?.open || !!guardAsk?.open || !!garage?.isOpen || !!conn || idle.kicked);
   $('inventory').classList.toggle('hidden', !inventoryOpen);
 }
 
@@ -2256,6 +2268,10 @@ window.addEventListener('keydown', e => {
   if (!inGame || hud.chatOpen || editorOpen || galleryOpen || signOpen || askOpen) return;
   if (guestPanel) {
     if (e.code === 'Escape') closeGuestList(false);
+    return;
+  }
+  if (garage?.isOpen) {
+    if (e.code === 'Escape') garage.close();
     return;
   }
   if (petMenu?.open) {
@@ -2631,40 +2647,44 @@ function updateDumpTruck(dt) {
 }
 
 // ---------- Owning a vehicle ----------
-// Click a vehicle with the Land Flag to make it yours (or, if it's yours, to give it back).
+// Buy one at BuildZone Motors (or a board or bike at Sporty Sam's) to keep it. The town's own are
+// for everyone (since v0.95 the Land Flag can't claim them; ones claimed before then are still
+// yours). Your vehicles: ⏸ 🔑 My vehicles, to sell one (or give it back) from anywhere.
 
 const myVehicles = () => [...cars.list.values()].filter(c => c.owner && nameKey(c.owner) === nameKey(settings.name));
 
 function claimVehicleClick(car) {
-  const name = car.spec.name;
-  if (car.owner && nameKey(car.owner) !== nameKey(settings.name)) return hud.toast(`🔑 That's ${possessive(car.owner)} ${name}.`);
-  if (car.owner) {
-    // (One you bought, parked at BuildZone Motors: sell it back, for half what you paid.)
-    const coins = sellPrice(car.paid);
-    if (coins > 0 && atDealer(dealerPlace, car.pos)) {
-      ask(`💰 Sell your ${name}?`, `BuildZone Motors will give you ${coins} 🪙 for it (half what you paid).`,
-        `💰 Sell it! (+${coins} 🪙)`, 'Keep it', () => net.send({ t: 'car_sell', id: car.id }));
-      return;
-    }
-    const sell = coins > 0 ? ` 🚗 Or drive it to BuildZone Motors and sell it for ${coins} 🪙!` : '';
-    ask(`🔑 Give your ${name} back?`, `It goes back to the town, and anyone can drive the town's ones. You can claim another vehicle (up to ${MAX_OWNED_VEHICLES}) whenever you like.${sell}`,
-      '🔑 Give it back', 'Keep it', () => net.send({ t: 'car_unclaim', id: car.id }));
-    return;
-  }
-  if (myVehicles().length >= MAX_OWNED_VEHICLES) return hud.toast(`🔑 You have ${MAX_OWNED_VEHICLES} vehicles already! Give one back first (click it with the Land Flag).`);
-  ask(`🔑 Make this ${name} yours?`, `Only you can drive it (friends can ride along), nobody else can bash it or paint it, and it stays wherever you park it. If it ever blows up, it comes back there. You can have up to ${MAX_OWNED_VEHICLES}.`,
-    '🔑 Make it mine!', 'Not now', () => net.send({ t: 'car_claim', id: car.id }));
+  if (car.owner && nameKey(car.owner) !== nameKey(settings.name)) return hud.toast(`🔑 ${car.owner}`);
+  if (car.owner) return openGarage();
+  hud.toast('🚗🪙 BuildZone Motors');
 }
 
+garage = new Garage({
+  list: () => myVehicles().map(c => ({ id: c.id, name: c.spec.name, color: c.color, where: whereVehicle(c), sell: sellPrice(c.paid), busy: !!c.driver || c.passengers?.length > 0 })),
+  sell: id => net.send({ t: 'car_sell', id }),
+  giveBack: id => net.send({ t: 'car_unclaim', id }),
+  onClose: () => {
+    updateOverlays();
+    if (inGame) lock();
+  },
+  click: () => sounds.click(),
+});
+function openGarage() {
+  garage.open();
+  unlock();
+  updateOverlays();
+}
+$('pause-garage').addEventListener('click', openGarage);
+
 // Where your own vehicles are, from here: "Camper Van 85 m north-east".
+const DIRS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+function whereVehicle(c) {
+  const dx = c.pos.x - player.pos.x, dz = c.pos.z - player.pos.z, d = Math.hypot(dx, dz);
+  if (d < 6) return 'right here';
+  return `${Math.round(d)} m ${DIRS[(Math.round(Math.atan2(dx, -dz) / (Math.PI / 4)) + 8) % 8]}`;
+}
 function whereMyVehicles() {
-  const dirs = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
-  return myVehicles().map(c => {
-    const dx = c.pos.x - player.pos.x, dz = c.pos.z - player.pos.z, d = Math.hypot(dx, dz);
-    if (d < 6) return `${c.spec.name} right here`;
-    const dir = dirs[(Math.round(Math.atan2(dx, -dz) / (Math.PI / 4)) + 8) % 8];
-    return `${c.spec.name} ${Math.round(d)} m ${dir}`;
-  }).join(' · ');
+  return myVehicles().map(c => `${c.spec.name} ${whereVehicle(c)}`).join(' · ');
 }
 
 net.on('car_owner', ({ id, owner, price, paid }) => {
@@ -6949,7 +6969,7 @@ function frame(timestamp) {
       else if (item === LEVER) hint = '🕹️ Put the Lever right next to one end of your Drawbridge blocks';
       else if (hit && blockId(hit.value) === GATE_BLOCK) hint = spaceGate && Math.hypot(hit.block[0] + 0.5 - spaceGate[0], hit.block[2] + 0.5 - spaceGate[1]) < 6 ? '🚀 Right-click to fly to space!' : '🎟️ Right-click to ride!';
       else if (s?.type === 'tv') hint = tvs.onGame(s) ? '🎮 Right-click to play Block Hopper!' : '📺 Right-click to change the channel';
-      else if (item === CLAIM) hint = `🚩 Click a corner to start claiming land (max ${CLAIM_MAX}×${CLAIM_MAX}), or a vehicle to make it yours` + (myVehicles().length ? ` · 🔑 ${whereMyVehicles()}` : '');
+      else if (item === CLAIM) hint = `🚩 Click a corner to start claiming land (max ${CLAIM_MAX}×${CLAIM_MAX})` + (myVehicles().length ? ` · 🔑 ${whereMyVehicles()}` : '');
       else if (item === VACATION) hint = myLand(true) ? '🏖️ You have vacation land already' : `🏖️ Click a corner to claim your vacation land (max ${CLAIM_MAX}×${CLAIM_MAX}). It stays put for good!`;
       else if (item === WATER_BALLOON) hint = '💦 Click to throw a water balloon!';
       else if (item === BUBBLES) hint = '🫧 Hold the mouse button to blow bubbles';
@@ -7179,6 +7199,7 @@ function frame(timestamp) {
   if (structures) {
     lightPools.update(world, structures.version, sky.lampK || 0, camera.position);
     camera.getWorldDirection(mapLook);
+    passengers.update(dt, myCar, time);
     minimap.update(dt, myCar ? myCar.pos : player.pos, Math.atan2(mapLook.x, -mapLook.z), avatars.list);
     tvs.sync(structures);
     const phase = sky.phase;
@@ -7321,6 +7342,7 @@ window.buildzone = {
   tvs, news, newsCam, farCull, keys, getOut, playHopper, startSlide, slideChain, trainTimes,
   get loopExpress() { return loopExpress; },
   get minimap() { return minimap; },
+  get passengers() { return passengers; },
   get funRides() { return funRides; },
   get zooAnimals() { return zooAnimals; },
   get farmAnimals() { return farmAnimals; },

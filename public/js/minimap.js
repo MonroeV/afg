@@ -8,23 +8,14 @@
 // times a second from that picture (one drawImage and a few emoji).
 import { BLOCKS, WORLD, SNOW_LINE, blockId, itemOf, floorOf, paintOf, PAINT_COLORS } from './shared/blocks.js';
 import { nameKey } from './shared/claims.js';
+import { MAP_PLACES } from './shared/mapplaces.js';
 
 const SIZE = WORLD.max - WORLD.min + 1;
 const SHOW = 112; // blocks across the little map
 const EVERY = 1 / 12; // the little map is redrawn this often (seconds)
 
-// The places on the map: emoji and (on the big map) a short name. Secret places aren't here.
-export const MAP_PLACES = {
-  plaza: ['⛲', 'Town Square'], store: ['💎', 'Luxe Store'], tower: ['🏢', 'Tower'], pizza: ['🍕', 'Pizza'],
-  lodge: ['🎿', 'Ski Lodge'], camp: ['⛺', 'Camp'], quarry: ['⛏️', 'Quarry'], farm: ['🚜', 'Farm'],
-  gas1: ['⛽', 'Gas'], gas2: ['⛽', 'Gas'], shop_garden: ['🌻', 'Garden'], shop_toys: ['🧸', 'Toys'],
-  shop_pets: ['🐶', 'Pets'], shop_grocery: ['🛒', 'Grocery'], shop_fiesta: ['🪅', 'Fiesta'], shop_salon: ['💇', 'Salon'],
-  church: ['⛪', 'Church'], park: ['🌳', 'Park'], funland: ['🎡', 'Funland'], zoo: ['🦁', 'Zoo'],
-  firestation: ['🚒', 'Fire Station'], dealer: ['🚗', 'Cars'], raceway: ['🏎️', 'Raceway'], space: ['🚀', 'Space Center'],
-  stadium: ['🏟️', 'Stadium'], golf: ['⛳', 'Golf'], skatepark: ['🛹', 'Skatepark'], hospital: ['🏥', 'Hospital'],
-  school: ['🏫', 'School'], mall: ['🛍️', 'Mall'], cinema: ['🎬', 'Cinema'], castle: ['🏰', 'Castle'],
-  airport: ['✈️', 'Airport'], skytowers: ['🏙️', 'Sky Towers'], weather: ['🌦️', 'Weather'], buildpark: ['🧱', 'Build Park'],
-};
+// (The places on the map, and their emoji and names: shared/mapplaces.js.)
+export { MAP_PLACES };
 
 const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 
@@ -54,6 +45,7 @@ export class Minimap {
     this.open = false;
     this.timer = 0;
     this.bigTimer = 0;
+    this.marks = []; // (jobs: see drawMarks)
     // The world picture.
     this.canvas = document.createElement('canvas');
     this.canvas.width = this.canvas.height = SIZE;
@@ -250,6 +242,28 @@ export class Minimap {
     g.restore();
   }
 
+  // Jobs on the map (since v0.95: 🤒 and 🙋 waiting for a ride, 📍 where to take them):
+  // marks = [{ x, z, icon }]. On the small map one that's off the edge sits at the edge, pointing
+  // the way.
+  drawMarks(g, ox, oz, k, size, W = 0) {
+    if (!this.marks.length) return;
+    g.font = `${Math.round(size)}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+    const pulse = 1 + 0.12 * Math.sin(performance.now() / 180);
+    for (const m of this.marks) {
+      let x = ox + m.x * k, y = oz + m.z * k;
+      if (W) {
+        // (Round map: keep it just inside the circle.)
+        const dx = x - W / 2, dy = y - W / 2, d = Math.hypot(dx, dy), r = W / 2 - size * 0.6;
+        if (d > r) [x, y] = [W / 2 + (dx / d) * r, W / 2 + (dy / d) * r];
+      }
+      g.save();
+      g.translate(x, y);
+      g.scale(pulse, pulse);
+      g.fillText(m.icon, 0, 0);
+      g.restore();
+    }
+  }
+
   dots(g, list, ox, oz, k, r) {
     g.fillStyle = '#4fc3f7';
     g.strokeStyle = '#fff';
@@ -278,6 +292,7 @@ export class Minimap {
     const reach = SHOW / 2 + 4;
     for (const p of this.places) if (Math.abs(p.x - at.x) < reach && Math.abs(p.z - at.z) < reach) g.fillText(p.icon, ox + p.x * k, oz + p.z * k);
     this.dots(g, others, ox, oz, k, W / 45);
+    this.drawMarks(g, ox, oz, k, W / 8, W);
     this.arrow(g, W / 2, W / 2, angle, W / 14);
     // North.
     g.font = `bold ${Math.round(W / 11)}px system-ui, sans-serif`;
@@ -320,6 +335,9 @@ export class Minimap {
     const g = c.getContext('2d');
     g.drawImage(this.bigStatic, 0, 0);
     this.dots(g, others, ox, oz, k, W / 160);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    this.drawMarks(g, ox, oz, k, W / 22);
     this.arrow(g, ox + at.x * k, oz + at.z * k, angle, W / 50);
   }
 }

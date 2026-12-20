@@ -92,7 +92,7 @@ customize your character, drive cars, build anything and play with friends.
       Truck 45, Camper Van 60, Sports Car 90, Monster Truck 120, RV 200. It's yours, like a
       claimed one (only you can drive it, it stays where you park it), and a new car rolls into
       its spot once you've driven yours away. Done with it? **Park it back on the lot and click it
-      with the 🚩 Land Flag to sell it for half what you paid** (since v0.70). The town keeps just a few cars of its own now (the
+      with the 🚩 Land Flag to sell it for half what you paid** (since v0.70; since v0.95 from anywhere: ⏸ 🔑 My vehicles). The town keeps just a few cars of its own now (the
       rest went to the dealership; nobody's own cars were touched). The Loop Express stops there
     - **Castle Brightstone** 🏰 (since v0.69, by the Outer Loop, with its own Loop Express stop):
       a big stone castle with a **moat** all round it and a **drawbridge**. Right-click a
@@ -317,6 +317,29 @@ customize your character, drive cars, build anything and play with friends.
   and everything in them, so to anyone else the bottom of a hole is solid as ever. The hole on top
   grows back over like any hole, hiding the way in; dig back up from below to get out. Fill a
   tunnel spot back in with Grass or Dirt
+- **Passenger jobs** 🤒🙋 (since v0.95): ways to earn coins with a vehicle. Now and then someone
+  around town needs a ride, with a 🤒 or 🙋 floating over them (you can see it through walls) and
+  on the map (at the map's edge, pointing the way, when they're far off).
+  - 🤒 **Someone poorly**, lying on the grass: land a **helicopter** (or stop an ambulance) right
+    beside them and they climb in, then fly them to the 🏥 hospital and land: up to 16 🪙 (more the
+    further it is). Stop by them in anything else and they say what they need: 🚁 🚑.
+  - 🙋 **Someone waving for a lift**, by one of the town's places: stop beside them in anything with
+    room for a passenger (not a plane, a board, a bike or a go-kart) and take them where they want
+    to go (📍 over it, and on the map): up to 10 🪙.
+  - One passenger per vehicle. Whoever's driving when they get there is paid. They hop out, say
+    thanks, and wander off. Nobody comes for 8 minutes? They go home, and someone else needs a ride.
+- **Five new places out in the open land** (since v0.95; on the map, and on their own land):
+  - 🌿 **The Great Hedge Maze** (south-west): hedges taller than you, and a golden 🏆 in the middle.
+    Get to it for 5 🪙 (once a day).
+  - ⛄ **Igloo Village** (snowy north-west): snow igloos with lanterns inside, snowmen, pine trees,
+    and a frozen pond with fishing holes and stools (ice fishing! 🎣).
+  - ❄️ **Snowball Fort** (snowy north-east): two snow forts facing each other, with towers and
+    ladders, for snowball fights.
+  - 🍎 **Apple Orchard & Pumpkin Patch** (south-east): rows of apple trees, pumpkins and
+    strawberries, a farm stand with fruit stands, hay bales and picnic tables.
+  - 🏊 **Splash Pool** (east): a big pool on a sandy beach, with a diving board, a lifeguard
+    tower, umbrellas, hot tubs, rubber ducks and beach balls.
+  - In saved worlds they're added on empty, unclaimed land only (nothing anyone built is touched).
 - **Landing gear that folds up** 🛞 (since v0.94): flying an airplane, Sky Cub or jet, press
   **G** (or tap 🛫) and the wheels fold up into the belly (a little less drag, so a little
   faster). G again (🛬) puts them down, and they drop down by themselves when you touch down.
@@ -1096,18 +1119,18 @@ give your land up. You have one piece of home land: if you already have some and
 else, the game asks first ("Move your land here?"), because your old land is then given up and
 anyone could build there.
 
-**Your own vehicles:** buy one at BuildZone Motors (see above), or hold the Land Flag and click
-one of the town's cars, trucks, camper vans, boats or helicopters to make it yours (it asks first;
-not the dealership's: those you buy). Up to 5 vehicles can be yours (3 before v0.70). Only you can drive yours (friends can
+**Your own vehicles:** buy one at BuildZone Motors (see above), Sky High Aircraft or Sporty Sam's
+at the mall. The town's own cars, trucks, campers, boats and helicopters are for everyone: since
+v0.95 they can't be claimed with the Land Flag any more (ones claimed before then stay yours). Up to
+5 vehicles can be yours (3 before v0.70). Only you can drive yours (friends can
 ride along with you), nobody else can bash it with the hammer or paint it, and it stays wherever
 you park it, even when you leave the game. If it ever blows up, it comes back where you last
-parked it. A little sign over it says whose it is, and with the Land Flag in your hand the hint
-tells you where your vehicles are ("Camper Van 85 m north-east"). The town gets a new one of its
-own to replace the one you took. To give yours back, click it with the Land Flag again. **Selling
-one** (since v0.70): a vehicle you bought (a car from BuildZone Motors, or a skateboard or BMX from
-the mall) sells back to BuildZone Motors for **half what you paid**: park it on the lot and click it
-with the Land Flag ("💰 Sell your Car? +15 🪙"). Free ones you claimed can only be given back, and so
-can ones bought before v0.70 (the game didn't note what was paid back then). Like land,
+parked it. A little sign over it says whose it is. **🔑 My vehicles** (since v0.95, in the pause
+menu, or click one of yours with the Land Flag): your vehicles, how far away each one is, and a
+**💰 Sell** button (tap it twice: "✔️ Sure?"). Sell from anywhere: BuildZone Motors tows it away
+and gives you **half what you paid** (before v0.95 you had to park it on their lot and click it
+with the Land Flag). Free ones claimed before v0.95 have a **👋 Give back** button instead, and so
+do ones bought before v0.70 (the game didn't note what was paid back then). Like land,
 if nobody plays with your name for 30 days, your vehicles go back to the town.
 
 **Vacation land:** the **Vacation Flag** (150 coins at the Luxe Store) claims a second piece of land,
@@ -1409,6 +1432,8 @@ public/
     lighting.js        Live reflections and the glow effect
     lightpools.js      Every lamp's light on the area round it (a light map the shaders read)
     minimap.js         The map in the corner, and the big map (M)
+    passengers.js      Passenger jobs on screen: 🤒/🙋 markers, the 📍 where to go, the map marks
+    garage.js          🔑 My vehicles (pause menu): where yours are, and selling them
     models.js          3D models for the lamps and furniture
     pictures.js        The paintings, posters and whiteboards (drawn in code)
     petmove.js         How pets find their way around and move (jumps, ladders, no walls)
@@ -1463,6 +1488,9 @@ public/
       minigolf.js      Putt Putt Paradise: the nine holes (lanes, par, windmill, pond, bumpers, loop, castle)
       skatepark.js     Ramp City Skate Park: kickers, fun box, half-pipe, quarter pipes, rails, boards and bikes
       hospital.js      BuildZone Hospital: the building, beds, the ambulance bay and its ambulances
+      fares.js         Passenger jobs: who needs a ride where, pickups, drop-offs, pay
+      meadows.js       The hedge maze, Igloo Village, Snowball Fort, the orchard, the pool
+      mapplaces.js     The places on the map (emoji and names)
       school.js        BuildZone Elementary: classrooms, library, cafeteria, gym, playground, bus; the quiz
       mall.js          BuildZone Mall: two floors, the atrium and its escalators, the four stores
       cinema.js        The Starlight Cinema: marquee, lobby, theater, the show schedule (showAt)

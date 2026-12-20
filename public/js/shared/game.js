@@ -25,6 +25,8 @@ import { buildStadium, stepBall, kickBall, BALL_R, SOCCER_COINS } from './stadiu
 import { buildMiniGolf, HOLES, ROUND_COINS, BEST_COINS, GOLF_BOARD } from './minigolf.js';
 import { buildSkatePark, TRICK_COINS } from './skatepark.js';
 import { buildHospital, HEAL_COINS, RESCUE_COINS } from './hospital.js';
+import { Fares } from './fares.js';
+import { MEADOW_BUILDERS, MAZE_COINS } from './meadows.js';
 import { buildSchool, QUIZ, QUIZ_COINS, QUIZ_DAILY, DESKS_IN_DOORWAYS, schoolFrame } from './school.js';
 import { buildMall } from './mall.js';
 import { buildCinema, STAGE_IN_DOORWAYS, cinemaFrame } from './cinema.js';
@@ -49,7 +51,7 @@ import { CLUBS, clubById, PIZZA_TIP, MAGNET, STREAK_MAX } from './clubs.js';
 import { normalizeRect, claimSizeOk, rectsOverlap, canBuild, claimAt, nameKey, CLAIM_EXPIRE_DAYS, CLAIM_MAX, possessive } from './claims.js';
 
 const PLANE_HOME_AFTER = 300; // seconds a town airplane sits idle away from the airport before it's taken back
-export const SAVE_VERSION = 53;
+export const SAVE_VERSION = 54;
 const MAX_FAMILY = 5; // people in a family (from the Luxe Store)
 const MAX_HOLES = 3000; // holes in the ground at once
 const JOB_TIP = 2; // extra coins for a quick pizza delivery
@@ -96,8 +98,8 @@ const IDLE_WARNING = 60000;
 const PASSIVE = new Set(['state', 'ping', 'car_state', 'fx', 'snack', 'splashed', 'intrude', 'intrude_off', 'hurt', 'flight', 'douse', 'shower', 'slid']);
 const AIRCRAFT_SPOTS = [116.5, 124.5, 102.5, 90.5, 30.5, 16.5, 8.5, 66.5, 42.5]; // (u, along the airport's apron: where a bought aircraft waits) // (how far round guarded land Skye keeps away)
 export const MAX_OWNED_VEHICLES = 5; // vehicles one person can have of their own
-// Selling a vehicle you bought back to BuildZone Motors: half what you paid. Only while it's
-// parked at the dealership (or a few blocks from it).
+// Selling a vehicle you bought back to BuildZone Motors: half what you paid. (atDealer: parked
+// at the dealership, or a few blocks from it.)
 export const sellPrice = paid => Math.floor((paid || 0) / 2);
 export function atDealer(place, { x, z }) {
   const r = place?.rect;
@@ -168,6 +170,7 @@ export class GameRoom {
     this.coinTimers = []; // when to put new coins out
     this.nextCoin = 1;
     this.npcs = new NpcCrew(this);
+    this.fares = new Fares(this); // (passenger jobs: see fares.js)
     this.playground = new Playground(this); // games of Tag and Hide-and-seek on the town square
     // Bodyguards: requests to come in (id -> request), when you can ask again ("you|owner" ->
     // time), visit passes (owner -> Map(guest -> until)), who was welcome a moment ago, and doors
@@ -375,6 +378,7 @@ export class GameRoom {
       this.upgradeTo51();
       this.upgradeTo52();
       this.upgradeTo53();
+      this.upgradeTo54();
       this.setOriginal(generateWorld());
       this.populate();
       return true;
@@ -429,6 +433,7 @@ export class GameRoom {
         zooSeen: Array.isArray(w.zooSeen) ? w.zooSeen.filter(k => ANIMALS[k]) : [], // the animals they've been to see
         zooFed: Array.isArray(w.zooFed) ? w.zooFed.filter(k => ANIMALS[k]) : [], // and fed
         tacos: Number.isInteger(w.tacos) && w.tacos > 0 ? w.tacos : 0,
+        maze: typeof w.maze === 'string' ? w.maze.slice(0, 10) : '', // (the last day they found the middle of the hedge maze)
         noAsk: Array.isArray(w.noAsk) ? w.noAsk.filter(k => typeof k === 'string').slice(0, 50) : [], // (people who can't ask your bodyguards to let them in)
         challenges: Array.isArray(w.challenges) ? w.challenges.filter(id => CHALLENGES.some(c => c.id === id)) : [], // Builder Bea's cards done
         // Pet tricks: how many tries at each (learned at TRICK_TRIES).
@@ -510,6 +515,7 @@ export class GameRoom {
     if (data.version < 51) this.upgradeTo51();
     if (data.version < 52) this.upgradeTo52();
     if (data.version < 53) this.upgradeTo53();
+    if (data.version < 54) this.upgradeTo54();
     this.setOriginal(generateWorld(), data.damaged);
     this.populate();
     return true;
@@ -1329,7 +1335,7 @@ export class GameRoom {
   buyRide(client, item, price) {
     const kind = SHOP_TOOLS[item].vehicle, w = this.wallet(client), key = nameKey(client.name);
     const reply = text => client.send({ t: 'chat', system: true, text });
-    if (this.ownedVehicles(key).length >= MAX_OWNED_VEHICLES) return reply(`🔑 You have ${MAX_OWNED_VEHICLES} vehicles already! Give one back first (click it with the Land Flag).`);
+    if (this.ownedVehicles(key).length >= MAX_OWNED_VEHICLES) return reply(`🔑 You have ${MAX_OWNED_VEHICLES} vehicles already! Sell one first: ⏸ 🔑 My vehicles.`);
     if (w.coins < price) return reply(`🪙 ${price}`);
     const [x, y, z] = client.pos, spec = VEHICLES[kind];
     const color = ['#e53935', '#1e88e5', '#43a047', '#8e24aa', '#ff7043', '#fdd835', '#f5f5f5'][Math.floor(Math.random() * (spec.flying ? 7 : 5))];
@@ -1411,6 +1417,30 @@ export class GameRoom {
 
   // Worlds saved before version 53: the two Tunnel Borers by Big Rock Quarry (just vehicles,
   // parked wherever there's room near their spots: no blocks change). Not on anybody's land.
+  // Worlds saved before version 54: five new places out in the open land (meadows.js), only on
+  // empty, unclaimed land. And BuildZone Motors' sign: you sell from anywhere now (🔑 My vehicles).
+  upgradeTo54() {
+    const get = (x, y, z) => this.get(x, y, z);
+    const set = (x, y, z, v) => {
+      if (inBounds(x, y, z) && v && !this.get(x, y, z)) this.world.set(blockKey(x, y, z), v);
+    };
+    const added = [];
+    for (const build of MEADOW_BUILDERS) {
+      const m = build({ get, set, canUse: this.siteLand() });
+      if (!m) continue;
+      this.claims.push(m.claim);
+      for (const [x, y, z, text] of m.signs) this.signs.set(blockKey(x, y, z), cleanSignText(text));
+      this.places = { ...(this.places || { plaza: { x: 0, z: 0 } }), [m.key]: m.place };
+      added.push(m.key);
+    }
+    for (const [k, text] of this.signs) {
+      const [x, , z] = k.split(',').map(Number);
+      if ((text === cleanSignText(SELL_SIGN[0]) || text === cleanSignText(SELL_SIGN[1])) && claimAt(this.claims, x, z)?.key === 'dealer') this.signs.set(k, cleanSignText(SELL_SIGN[2]));
+    }
+    this.log(`Added the meadow places (${added.join(', ') || 'no room'})`);
+    this.onDirty();
+  }
+
   upgradeTo53() {
     let n = 0;
     for (const c of borers()) {
@@ -1591,6 +1621,25 @@ export class GameRoom {
           driver.send({ t: 'rescued', name: c.name, coins: RESCUE_COINS });
         }
       }
+    }
+  }
+
+  // Every second: anyone standing by the trophy in the middle of the hedge maze? Coins (once a day).
+  updateMaze() {
+    const goal = this.places?.maze?.goal;
+    if (!goal) return;
+    const today = new Date().toISOString().slice(0, 10);
+    for (const c of this.clients.values()) {
+      if (!c.joined || c.car || Math.hypot(c.pos[0] - goal[0], c.pos[2] - goal[1]) > 2 || Math.abs(c.pos[1]) > 2) continue;
+      const w = this.wallet(c);
+      if (w.maze === today) continue;
+      w.maze = today;
+      w.coins += MAZE_COINS;
+      this.sendWallet(c);
+      c.send({ t: 'chat', system: true, text: `🏆 You found the middle of the maze! +${MAZE_COINS} 🪙` });
+      c.send({ t: 'fx', kind: 'sparkle', x: goal[0], y: 1.5, z: goal[1] });
+      this.log(`${c.name} got to the middle of the hedge maze`);
+      this.onDirty();
     }
   }
 
@@ -2506,6 +2555,7 @@ export class GameRoom {
       claims: this.claims,
       players: [...this.clients.values()].filter(o => o.joined && o !== client).map(publicPlayer),
       npcs: this.npcs.info(),
+      fares: this.fares.info(),
       news: this.npcs.newsInfo(),
       // Where you were when you last left (your game puts you back there if there's room).
       resume: this.spots[nameKey(client.name)]?.slice(0, 4) || null,
@@ -3232,7 +3282,7 @@ export class GameRoom {
       if (!v || !v.price || !this.allow(client, 'carBuy', 1, 3) || !this.nearVehicle(client, v)) return;
       const key = nameKey(client.name), name = VEHICLES[v.kind].name, w = this.wallet(client);
       if (v.driver) return;
-      if (this.ownedVehicles(key).length >= MAX_OWNED_VEHICLES) return reply(`🔑 You have ${MAX_OWNED_VEHICLES} vehicles already! Give one back first (click it with the Land Flag).`);
+      if (this.ownedVehicles(key).length >= MAX_OWNED_VEHICLES) return reply(`🔑 You have ${MAX_OWNED_VEHICLES} vehicles already! Sell one first: ⏸ 🔑 My vehicles.`);
       if (w.coins < v.price) return reply(`🪙 The ${name} costs ${v.price} 🪙: you need ${v.price - w.coins} more!`);
       const paid = v.price;
       w.coins -= paid;
@@ -3252,48 +3302,31 @@ export class GameRoom {
       this.onDirty();
     },
 
-    car_claim(client, { id }) {
-      const v = this.vehicles.get(id);
-      const reply = text => client.send({ t: 'chat', system: true, text });
-      if (!v || !this.allow(client, 'carClaim', 1, 3) || !this.nearVehicle(client, v)) return;
-      const key = nameKey(client.name), name = VEHICLES[v.kind].name;
-      if (v.price) return reply(`💰 This ${name} is for sale (${v.price} 🪙): right-click it to buy it!`);
-      if (v.key === key) return reply(`🔑 This ${name} is already yours!`);
-      if (v.key) return reply(`🔑 This ${name} is ${possessive(v.owner)}.`);
-      if (v.driver && v.driver !== client.id) return reply(`🔑 Someone's driving it right now.`);
-      if (VEHICLES[v.kind].borer && !this.perk(client, 'tunnel')) return reply('⛏️🔒');
-      if (this.ownedVehicles(key).length >= MAX_OWNED_VEHICLES) return reply(`🔑 You have ${MAX_OWNED_VEHICLES} vehicles already! Give one back first (click it with the Land Flag).`);
-      const town = this.homes.get(v.home);
-      const home = this.addHome({ kind: v.kind, color: v.color, x: v.x, y: v.y, z: v.z, h: v.h, owner: client.name, key });
-      v.home = home.id;
-      Object.assign(v, { owner: home.owner, key });
-      if (town && !town.key) this.respawns.push({ home: town.id, at: Date.now() + VEHICLES[v.kind].respawn * 1000 });
-      this.broadcast({ t: 'car_owner', id: v.id, owner: v.owner });
-      reply(`🔑 The ${name} is yours! Only you can drive it, and it stays wherever you park it. (You can have up to ${MAX_OWNED_VEHICLES}.)`);
-      this.log(`${client.name} claimed a ${name}`);
-      this.npcs.headline(`${client.name} has a new ride: a ${name}! Beep beep! 🚗`);
-      this.onDirty();
+    // (Since v0.95 the town's vehicles can't be claimed any more: they're for everyone. Buy one
+    // at BuildZone Motors to keep it. Ones claimed before then are still theirs.)
+    car_claim(client) {
+      if (this.allow(client, 'carClaim', 1, 3)) client.send({ t: 'chat', system: true, text: '🚗🪙 Buy one at BuildZone Motors to keep it!' });
     },
 
     car_unclaim(client, { id }) {
       const v = this.vehicles.get(id);
-      if (!v || !this.allow(client, 'carClaim', 1, 3) || !this.nearVehicle(client, v) || v.key !== nameKey(client.name)) return;
+      if (!v || !this.allow(client, 'carClaim', 1, 3) || v.key !== nameKey(client.name)) return; // (from anywhere: see garage.js)
       if (v.driver || v.passengers.length) return client.send({ t: 'chat', system: true, text: '🔑 Everybody has to get out first.' });
       this.giveBack(v);
       client.send({ t: 'chat', system: true, text: `🔑 You gave the ${VEHICLES[v.kind].name} back to the town. Thanks!` });
     },
 
-    // Selling one you bought back to BuildZone Motors (since v0.70): park it there, click it with
-    // the Land Flag. Half what you paid; it goes off to the dealership (and you've room for another).
+    // Selling one you bought back to BuildZone Motors (since v0.70). Since v0.95 from anywhere (🔑 My
+    // vehicles, in the pause menu: they come and tow it away). Half what you paid; it goes off to
+    // the dealership (and you've room for another).
     car_sell(client, { id }) {
       const v = this.vehicles.get(id);
       const reply = text => client.send({ t: 'chat', system: true, text });
-      if (!v || !this.allow(client, 'carClaim', 1, 3) || !this.nearVehicle(client, v) || v.key !== nameKey(client.name)) return;
+      if (!v || !this.allow(client, 'carClaim', 1, 3) || v.key !== nameKey(client.name)) return;
       const home = this.homes.get(v.home), name = VEHICLES[v.kind].name;
       if (!home?.paid) return reply(`🔑 BuildZone Motors only buys back ones bought from a store. You can give this ${name} back with the 🚩 instead.`);
       if (v.driver || v.passengers.length) return reply('🔑 Everybody has to get out first.');
       if (!(v.hp > 0)) return reply(`🔧 Fix your ${name} first!`);
-      if (!atDealer(this.places?.dealer, v)) return reply(`🚗 Drive your ${name} to BuildZone Motors to sell it!`);
       const coins = sellPrice(home.paid), w = this.wallet(client);
       w.coins += coins;
       this.broadcast({ t: 'fx', kind: 'sparkle', x: v.x, y: v.y + 2, z: v.z });
@@ -4588,6 +4621,8 @@ export class GameRoom {
     if (!(t.ambulance > 0)) {
       t.ambulance = 1;
       this.updateAmbulances();
+      this.fares.update();
+      this.updateMaze();
     }
     if (!(t.rocket > 0)) {
       t.rocket = 0.5;
