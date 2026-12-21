@@ -23,7 +23,8 @@ import { buildHospital } from './hospital.js';
 import { buildSchool } from './school.js';
 import { buildMall } from './mall.js';
 import { buildCinema } from './cinema.js';
-import { MEADOW_BUILDERS, buildMeadowPaths } from './meadows.js';
+import { MEADOW_BUILDERS, buildMeadowPaths, pavePath } from './meadows.js';
+import { buildMountain } from './mountain.js';
 import { buildCastle } from './castle.js';
 import { buildFireStation } from './firestation.js';
 import { buildDealership, townCarsToKeep } from './dealership.js';
@@ -634,10 +635,18 @@ export function generateWorld(seed = 2024) {
     markUsed(...m.area);
     meadows.push(m);
   }
+  // Misty Mountain, with its waterfall and the cave behind it (mountain.js; since v1.1: in with
+  // the meadow places, for its land, signs and place).
+  const mountain = buildMountain({ get: getB, set: put, canUse: landFree });
+  if (mountain) {
+    markUsed(...mountain.area);
+    meadows.push(mountain);
+  }
   // Sidewalk paths to them, from the nearest road (since v0.96). (Their way in is on the strip
   // kept clear round each: that's allowed.)
   const rim = (x, z) => meadows.some(({ area: [ax0, az0, ax1, az1], claim: c }) => (x === ax0 || x === ax1 || z === az0 || z === az1) && x >= ax0 && x <= ax1 && z >= az0 && z <= az1 && !(x >= c.x0 && x <= c.x1 && z >= c.z0 && z <= c.z1));
   buildMeadowPaths({ get: getB, set: (x, y, z, v) => (put(x, y, z, v), markUsed(x, z, x, z)), canUse: (x, z) => free(x, z) || rim(x, z), places: Object.fromEntries(meadows.map(m => [m.key, m.place])) });
+  if (mountain) pavePath(mountain.place.gate, getB, (x, y, z, v) => (put(x, y, z, v), markUsed(x, z, x, z)), (x, z) => free(x, z) || rim(x, z));
   const places = { plaza: { x: 0, z: 0 }, store: store?.place || null, tower: towers[0]?.lobby || null, pizza: pizza?.place || null, lodge: frontier.places.lodge, ...far.places, ...(base?.places || {}), ...gas.places, ...shops.places, ...outerShops.places, church: church?.place || null, park: friendPark?.place || null, ...(funLand?.places || {}), ...(zoo?.places || {}), ...(fireStation?.places || {}), ...(dealer?.places || {}), ...(farm?.places || {}), ...(raceway?.places || {}), ...(space?.places || {}), ...(stadium?.places || {}), ...(golf?.places || {}), ...(skatepark?.places || {}), ...(hospital?.places || {}), ...(school?.places || {}), ...(mall?.places || {}), ...(cinema?.places || {}), ...(castle?.places || {}), airport: airport?.place || null, skytowers: outerTowers.towers.length ? { x: outerTowers.towers[0].x, z: outerTowers.towers[0].z, towers: outerTowers.towers } : null, weather: weather?.place || null, buildpark: buildPark?.place || null, ...Object.fromEntries(meadows.map(m => [m.key, m.place])), ...Object.fromEntries(homes.map((h, i) => [`home${i + 1}`, h])), agent: AGENT_SPOT };
   // The Loop Express: pillars for its track, and ticket machines at the stops (by the places).
   const trainLine = buildTrainLine({ get: getB, set: put, canUse: free, places });

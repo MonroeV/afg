@@ -236,6 +236,9 @@ export const BLOCKS = {
   // down it comes (see drawbridge.js).
   150: { name: 'Drawbridge', tex: 'drawbridge' },
   151: { name: 'Lever', shape: 'model', model: 'lever', facing: true, box: [0.3, 0, 0.3, 0.7, 0.95, 0.7] },
+  // Falling water (since v1.1): a see-through sheet of water that flows down, and you can walk
+  // right through it (there might be something behind it...).
+  152: { name: 'Waterfall', tex: 'water', transparent: true, glossy: true, pass: true, falls: true },
 };
 // Crops: how grown (0 seeds .. 3 ripe) and whether they've just been watered.
 export const CROP_RIPE = 3, CROP_WET = 4;
@@ -386,6 +389,7 @@ export const shapeOf = v => BLOCKS[v & 255]?.shape || 'cube';
 
 // Solid blocks stop players and cars. Roads, carpets, flowers and hanging lights don't.
 export const isSolidBlock = v => {
+  if (BLOCKS[v & 255]?.pass) return false;
   const shape = shapeOf(v);
   if (shape === 'model') return !!BLOCKS[v & 255].box;
   return v !== 0 && shape !== 'flat' && shape !== 'plant' && shape !== 'ladder' && shape !== 'rail' && shape !== 'picture';

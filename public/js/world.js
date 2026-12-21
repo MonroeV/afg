@@ -223,6 +223,7 @@ function windy(material) {
   };
 }
 
+const FALLING = []; // (waterfalls' pictures, flowing down)
 export function createBlockMaterials(textures) {
   const make = (texName, def, extra = {}) => {
     const t = textures[texName];
@@ -243,6 +244,13 @@ export function createBlockMaterials(textures) {
     m.userData.shine = def.mirror ? 1.6 : def.gold ? 1.3 : def.water ? 1.4 : def.clear ? 0.18 : def.transparent ? 0.5 : def.metal ? 1 : def.glossy ? 0.6 : 0;
     paintable(m);
     if (def.cutout) m.alphaTest = 0.5;
+    if (def.falls) {
+      // (Its own copy of the water picture, which slides down: see World.update.)
+      m.map = t.map.clone();
+      m.map.needsUpdate = true;
+      m.opacity = 0.82;
+      FALLING.push(m.map);
+    }
     if (def.transparent) {
       m.transparent = true;
       m.depthWrite = false;
@@ -414,8 +422,9 @@ export class World {
 
   partBoxes(v, x, y, z, out) {
     const shape = shapeOf(v);
-    if (shape === 'cube') out.push([x, y, z, x + 1, y + 1, z + 1]);
-    else if (shape === 'door') {
+    if (shape === 'cube') {
+      if (!BLOCKS[v & 255]?.pass) out.push([x, y, z, x + 1, y + 1, z + 1]); // (a waterfall: walk through it)
+    } else if (shape === 'door') {
       const meta = blockMeta(v);
       const role = this.doorRole(x, y, z);
       const b = doorBox(meta, role.hinge);
@@ -815,6 +824,7 @@ export class World {
 
   // Moves rolling garage doors along (every frame).
   update(dt) {
+    for (const map of FALLING) map.offset.y = (map.offset.y + dt * 1.2) % 1;
     for (const [key, r] of this.rolling) {
       const step = dt / World.rollSeconds(r.hi - r.lo + 1);
       r.t = r.target > r.t ? Math.min(r.target, r.t + step) : Math.max(r.target, r.t - step);

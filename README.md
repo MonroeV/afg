@@ -323,7 +323,15 @@ customize your character, drive cars, build anything and play with friends.
   corner of the world. Walk up to one (on foot) for 8 🪙, and you see how many you've found; all of
   them is 40 🪙 more. A ✨ bobs over each one you haven't found yet, sparkling when you're near
   (walls hide it: you have to go looking). Each player finds each one once (`shared/secrets.js`,
-  `secretsui.js`).
+  `secretsui.js`). Since v1.1 there are two more on Misty Mountain: its snowy peak, and the cave
+  behind the waterfall.
+- **Misty Mountain** ⛰️ (since v1.1): a big snowy mountain in the north woods with a path from the
+  meadows. A **waterfall** pours down its front into a pool, with a boardwalk across. Walk right
+  through the falling water (it doesn't stop you) and there's a cave behind it: a tunnel into a
+  glowing crystal room with gold and diamonds, and a sign with a riddle. Climb (or fly) to the top
+  for the view. The mountain belongs to nobody, so you can visit but not build there
+  (`shared/mountain.js`). The new **Waterfall** block (Town tab) is see-through water that moves
+  and that you can walk through, for your own falls.
 - **The City Line** 🚉 (since v0.96): a train from the middle of town out to the Outer Loop. A
   🏙️ **City** station high up beside the road east out of town (stairs up from the street), and a
   🔁 **Outer Loop** station at the other end, a short walk from the Loop Express's East Road
@@ -1495,6 +1503,7 @@ public/
       fuel.js          Gas, mud, the gas stations and their car washes
       clubs.js         The clubs: their leaders, tasks and prizes
       underground.js   Under the ground: holes, and the Tunnel Diggers' secret tunnels
+      mountain.js      Misty Mountain: the waterfall, the pool and the cave behind it
       secrets.js       The ✨ secret spots: where they are (worked out from the world), coins
       shops.js         The Garden Center, the Toy Box, the Pet Shop, and out on the Outer Loop FreshMart Grocery, Casa Fiesta and Snip & Style (what they sell is in blocks.js)
       residents.js     The residents and the houses they live in

@@ -11,5 +11,5 @@ export const MAP_PLACES = {
   stadium: ['🏟️', 'Stadium'], golf: ['⛳', 'Golf'], skatepark: ['🛹', 'Skatepark'], hospital: ['🏥', 'Hospital'],
   school: ['🏫', 'School'], mall: ['🛍️', 'Mall'], cinema: ['🎬', 'Cinema'], castle: ['🏰', 'Castle'],
   airport: ['✈️', 'Airport'], skytowers: ['🏙️', 'Sky Towers'], weather: ['🌦️', 'Weather'], buildpark: ['🧱', 'Build Park'],
-  maze: ['🌿', 'Hedge Maze'], igloos: ['⛄', 'Igloo Village'], snowfort: ['❄️', 'Snowball Fort'], orchard: ['🍎', 'Orchard'], pool: ['🏊', 'Splash Pool'],
+  maze: ['🌿', 'Hedge Maze'], igloos: ['⛄', 'Igloo Village'], snowfort: ['❄️', 'Snowball Fort'], orchard: ['🍎', 'Orchard'], pool: ['🏊', 'Splash Pool'], mountain: ['⛰️', 'Misty Mountain'],
 };

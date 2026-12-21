@@ -308,18 +308,26 @@ export function buildMeadowPaths({ get, set, canUse, places }) {
   for (const key of MEADOW_KEYS) {
     const rect = places?.[key]?.rect;
     if (!Array.isArray(rect)) continue;
-    const path = findPath(gateOf(rect), get, canUse);
-    if (!path) continue;
-    for (let i = 0; i < path.length; i++) {
-      const [x, z] = path[i], [nx, nz] = path[Math.min(path.length - 1, i + 1)], [px, pz] = path[Math.max(0, i - 1)];
-      // (The second row: to the right of the way out.)
-      const dx = Math.sign(nx - px), dz = Math.sign(nz - pz), side = [[x, z], [x - dz, z + dx]];
-      for (const [sx, sz] of i === 0 ? side.slice(0, 1) : side)
-        if (canUse(sx, sz) && !get(sx, 0, sz) && !get(sx, 1, sz)) {
-          set(sx, 0, sz, B.sidewalk);
-          laid++;
-        }
-    }
+    laid += pavePath(gateOf(rect), get, set, canUse);
+  }
+  return laid;
+}
+
+// A sidewalk from (gate) to the nearest road or sidewalk (two wide where there's room): how many
+// blocks it laid. (Nothing if there's none near, or it's joined up already.)
+export function pavePath(gate, get, set, canUse) {
+  const path = findPath(gate, get, canUse);
+  let laid = 0;
+  if (!path) return 0;
+  for (let i = 0; i < path.length; i++) {
+    const [x, z] = path[i], [nx, nz] = path[Math.min(path.length - 1, i + 1)], [px, pz] = path[Math.max(0, i - 1)];
+    // (The second row: to the right of the way out.)
+    const dx = Math.sign(nx - px), dz = Math.sign(nz - pz), side = [[x, z], [x - dz, z + dx]];
+    for (const [sx, sz] of i === 0 ? side.slice(0, 1) : side)
+      if (canUse(sx, sz) && !get(sx, 0, sz) && !get(sx, 1, sz)) {
+        set(sx, 0, sz, B.sidewalk);
+        laid++;
+      }
   }
   return laid;
 }
