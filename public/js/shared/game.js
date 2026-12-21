@@ -15,7 +15,7 @@ import { buildShops, buildOuterShops } from './shops.js';
 import { buildChurch, meetingOn, meetingAt, giftSpots, MEETING_COINS, MEETING_STAY, GIFT_COINS } from './church.js';
 import { buildAirport, hangarPlanes, planesOutOfTheWay, airportCurb, addTaxiway, inApproach, airportFrame, airportFuel, FUEL_SIGN_TEXT } from './airport.js';
 import { buildPark } from './park.js';
-import { buildTrainLine, fixPlatforms } from './train.js';
+import { buildTrainLine, fixPlatforms, trimCityLine } from './train.js';
 import { buildFunLand, rideSigns } from './funland.js';
 import { buildZoo, ANIMALS } from './zoo.js';
 import { buildFarm, FARM_ANIMALS, GIVE_EVERY, inFarmField } from './farm.js';
@@ -51,7 +51,7 @@ import { CLUBS, clubById, PIZZA_TIP, MAGNET, STREAK_MAX } from './clubs.js';
 import { normalizeRect, claimSizeOk, rectsOverlap, canBuild, claimAt, nameKey, CLAIM_EXPIRE_DAYS, CLAIM_MAX, possessive } from './claims.js';
 
 const PLANE_HOME_AFTER = 300; // seconds a town airplane sits idle away from the airport before it's taken back
-export const SAVE_VERSION = 55;
+export const SAVE_VERSION = 56;
 const MAX_FAMILY = 5; // people in a family (from the Luxe Store)
 const MAX_HOLES = 3000; // holes in the ground at once
 const JOB_TIP = 2; // extra coins for a quick pizza delivery
@@ -380,6 +380,7 @@ export class GameRoom {
       this.upgradeTo53();
       this.upgradeTo54();
       this.upgradeTo55();
+      this.upgradeTo56();
       this.setOriginal(generateWorld());
       this.populate();
       return true;
@@ -518,6 +519,7 @@ export class GameRoom {
     if (data.version < 53) this.upgradeTo53();
     if (data.version < 54) this.upgradeTo54();
     if (data.version < 55) this.upgradeTo55();
+    if (data.version < 56) this.upgradeTo56();
     this.setOriginal(generateWorld(), data.damaged);
     this.populate();
     return true;
@@ -1419,6 +1421,22 @@ export class GameRoom {
 
   // Worlds saved before version 53: the two Tunnel Borers by Big Rock Quarry (just vehicles,
   // parked wherever there's room near their spots: no blocks change). Not on anybody's land.
+  // Worlds saved before version 56: the City Line's pillars out past its stations (under track
+  // nobody used, gone now) come down: only our own, untouched, on land nobody owns.
+  upgradeTo56() {
+    const gone = trimCityLine({
+      get: (x, y, z) => this.get(x, y, z),
+      set: (x, y, z, v) => {
+        if (inBounds(x, y, z) && v && !this.get(x, y, z)) this.world.set(blockKey(x, y, z), v);
+      },
+      remove: (x, y, z) => this.world.delete(blockKey(x, y, z)),
+      canUse: this.freeLand(),
+      stations: this.places?.train?.stations,
+    });
+    this.log(`Trimmed the City Line (${gone} pillars)`);
+    this.onDirty();
+  }
+
   // Worlds saved before version 55: the City Line (two stations high up, from the city out to the
   // Loop Express, and pillars), and sidewalk paths to the meadow places. Only on empty, unclaimed
   // land.

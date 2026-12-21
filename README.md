@@ -323,6 +323,8 @@ customize your character, drive cars, build anything and play with friends.
   station, to change trains. Two trains, one on each track, go back and forth (a cab at each end),
   so there's usually one waiting at each end. Walk in when the doors open; the hint says when the
   next one comes. In saved worlds it's added only where the land is empty and nobody owns it.
+  Since v0.98 its track (and the pillars under it) goes only as far as the trains do: nothing
+  sticks out past the stations.
 - **Paths to the new places** 🛤️ (since v0.96): a sidewalk from the nearest road to the way in of
   the Hedge Maze, Igloo Village, Snowball Fort, Orchard and Splash Pool, going round anything in
   the way (only over empty land nobody owns).

@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
-  TRACKS, TRACK_Y, FLOOR_Y, trainsOn, CARS, CAR_LENGTH, CAR_WIDTH, CAR_HEIGHT, DOOR_AT, DOOR_WIDTH, PLATFORM_Y,
+  TRACKS, lineRange, TRACK_Y, FLOOR_Y, trainsOn, CARS, CAR_LENGTH, CAR_WIDTH, CAR_HEIGHT, DOOR_AT, DOOR_WIDTH, PLATFORM_Y,
   carBack, trackPoint, timetables, trainAt, nextTrain,
 } from './shared/train.js';
 
@@ -91,8 +91,13 @@ export class LoopExpress {
     this.stations = Array.isArray(stations) ? stations : [];
     this.tables = timetables(this.stations);
     this.t = null;
-    // (The City Line's tracks only once it has its stations: older worlds might not have room.)
-    this.trackMeshes.forEach((meshes, ti) => meshes.forEach(mesh => (mesh.visible = !TRACKS[ti].shuttle || this.tables[ti].legs.length > 0)));
+    // (The City Line's tracks only once it has its stations, and only as far as its trains go.)
+    TRACKS.forEach((track, ti) => {
+      if (!track.shuttle) return;
+      const range = this.tables[ti].legs.length > 0 && lineRange(this.stations, ti);
+      if (range) this.layTrack(ti, ...range);
+      for (const mesh of this.trackMeshes[ti]) mesh.visible = !!range;
+    });
   }
 
   // The tracks: a concrete beam with two rails on top, in short straight pieces (one instanced
@@ -104,21 +109,31 @@ export class LoopExpress {
       const n = Math.ceil(track.length / SEG);
       const beam = new THREE.InstancedMesh(new THREE.BoxGeometry(2.4, 0.6, SEG + 0.05), beamMat, n);
       const rails = new THREE.InstancedMesh(new THREE.BoxGeometry(1.6, 0.12, SEG + 0.05).translate(0, 0.36, 0), railMat, n);
-      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
-      for (let i = 0; i < n; i++) {
-        const p = trackPoint(i * SEG + SEG / 2, track);
-        q.setFromAxisAngle(up, p.yaw);
-        m.compose(new THREE.Vector3(p.x, TRACK_Y - 0.3, p.z), q, one);
-        beam.setMatrixAt(i, m);
-        rails.setMatrixAt(i, m);
-      }
       this.trackMeshes.push([beam, rails]);
+      this.layTrack(this.trackMeshes.length - 1, 0, track.length);
       for (const mesh of [beam, rails]) {
         mesh.visible = !track.shuttle;
         mesh.frustumCulled = false;
         mesh.receiveShadow = true;
         this.scene.add(mesh);
       }
+    }
+  }
+
+  // Track pieces along a track, from `from` to `to` (the last piece ends right at `to`).
+  layTrack(ti, from, to) {
+    const track = TRACKS[ti], [beam, rails] = this.trackMeshes[ti], n = Math.min(beam.instanceMatrix.count, Math.ceil((to - from) / SEG));
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
+    for (let i = 0; i < n; i++) {
+      const p = trackPoint(track.shuttle ? Math.min(from + i * SEG + SEG / 2, to - SEG / 2) : i * SEG + SEG / 2, track);
+      q.setFromAxisAngle(up, p.yaw);
+      m.compose(new THREE.Vector3(p.x, TRACK_Y - 0.3, p.z), q, one);
+      beam.setMatrixAt(i, m);
+      rails.setMatrixAt(i, m);
+    }
+    for (const mesh of [beam, rails]) {
+      mesh.count = n;
+      mesh.instanceMatrix.needsUpdate = true;
     }
   }
 

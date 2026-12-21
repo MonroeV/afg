@@ -276,15 +276,66 @@ export function buildTrainLine({ get, set, canUse, places, old = [] }) {
         buildStation(st, set, signs, `🚉 ${icon} ${name}`);
         city.push({ ...st, id: nextId++, icon, name, line: 'city' });
       }
-      for (const track of TRACKS.slice(LOOP_TRACKS.length))
-        for (let s = 12; s < track.length; s += 24) {
-          const p = trackPoint(s, track), x = Math.floor(p.x), z = Math.floor(p.z);
+      for (let ti = LOOP_TRACKS.length; ti < TRACKS.length; ti++)
+        for (const [x, z] of linePillars(ti, city)) {
           if (!empty(x, z, 0, Math.ceil(TRACK_Y) + 1)) continue;
-          for (let y = 0; y < Math.floor(TRACK_Y); y++) set(x, y, z, y % 4 === 3 ? 12 : 13);
+          for (let y = 0; y < Math.floor(TRACK_Y); y++) set(x, y, z, pillarBlock(y));
         }
     }
   }
   return { stations: [...stations.sort((a, b) => a.sc - b.sc), ...city], signs };
+}
+const pillarBlock = y => (y % 4 === 3 ? 12 : 13);
+
+// The part of a City Line track its trains use (since v0.98): from the back of a train at the
+// first station to the front of one at the last, [from, to] along it. The rest isn't built (no
+// track, no pillars), so it doesn't stick out past the stations. null: no stations.
+export function lineRange(stations, ti) {
+  const ss = (stations || []).map(st => st.s?.[ti]).filter(Number.isFinite);
+  if (!ss.length) return null;
+  return [Math.max(0, Math.min(...ss) - TRAIN_LENGTH - 1), Math.min(TRACKS[ti].length, Math.max(...ss) + 1)];
+}
+// Where a City Line track's pillars go: every 24 blocks, and one near each end. (all: every 24
+// blocks the whole way, as v0.96 built them.)
+function linePillars(ti, stations, all = false) {
+  const track = TRACKS[ti], r = all ? [0, track.length] : lineRange(stations, ti), out = [];
+  if (!r) return out;
+  const at = s => {
+    const p = trackPoint(s, track);
+    return [Math.floor(p.x), Math.floor(p.z)];
+  };
+  const grid = [];
+  for (let s = 12; s < track.length; s += 24) if (s >= r[0] && s <= r[1]) grid.push(s);
+  if (!all) for (const s of [r[0] + 1.5, r[1] - 1.5]) if (!grid.some(g => Math.abs(g - s) < 6)) grid.push(s); // (the ends: unless there's one near)
+  for (const s of grid) out.push(at(s));
+  return out;
+}
+
+// Worlds from v0.96: their City Line had pillars all along it, out past the stations. Those
+// (just ours: only columns still exactly as built, on land nobody owns) come down, and the ends
+// get theirs. Returns how many came down.
+export function trimCityLine({ get, set, remove, canUse, stations }) {
+  const city = (stations || []).filter(st => st.line === 'city');
+  if (city.length < 2) return 0;
+  let gone = 0;
+  for (let ti = LOOP_TRACKS.length; ti < TRACKS.length; ti++) {
+    const keep = new Set(linePillars(ti, city).map(([x, z]) => `${x},${z}`));
+    for (const [x, z] of linePillars(ti, city, true)) {
+      if (keep.has(`${x},${z}`) || !canUse(x, z)) continue;
+      let ours = true;
+      for (let y = 0; y < Math.floor(TRACK_Y) && ours; y++) ours = get(x, y, z) === pillarBlock(y);
+      if (!ours || get(x, Math.floor(TRACK_Y), z)) continue;
+      for (let y = 0; y < Math.floor(TRACK_Y); y++) remove(x, y, z);
+      gone++;
+    }
+    for (const [x, z] of linePillars(ti, city)) {
+      if (!canUse(x, z)) continue;
+      let clear = true;
+      for (let y = 0; y <= Math.ceil(TRACK_Y) + 1 && clear; y++) clear = !get(x, y, z);
+      if (clear) for (let y = 0; y < Math.floor(TRACK_Y); y++) set(x, y, z, pillarBlock(y));
+    }
+  }
+  return gone;
 }
 
 // A City Line station: from the city end (from = 1) or the Loop end (-1), the first spot along
