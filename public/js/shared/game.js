@@ -27,6 +27,7 @@ import { buildSkatePark, TRICK_COINS } from './skatepark.js';
 import { buildHospital, HEAL_COINS, RESCUE_COINS } from './hospital.js';
 import { Fares } from './fares.js';
 import { MEADOW_BUILDERS, MAZE_COINS, buildMeadowPaths, pavePath } from './meadows.js';
+import { buildLibrary, BOOK_IDS, MAX_BOOKS } from './library.js';
 import { buildMountain } from './mountain.js';
 import { findSecrets, SECRET_COINS, ALL_SECRETS_COINS, SECRET_REACH } from './secrets.js';
 import { buildSchool, QUIZ, QUIZ_COINS, QUIZ_DAILY, DESKS_IN_DOORWAYS, schoolFrame } from './school.js';
@@ -53,7 +54,7 @@ import { CLUBS, clubById, PIZZA_TIP, MAGNET, STREAK_MAX } from './clubs.js';
 import { normalizeRect, claimSizeOk, rectsOverlap, canBuild, claimAt, nameKey, CLAIM_EXPIRE_DAYS, CLAIM_MAX, possessive } from './claims.js';
 
 const PLANE_HOME_AFTER = 300; // seconds a town airplane sits idle away from the airport before it's taken back
-export const SAVE_VERSION = 57;
+export const SAVE_VERSION = 58;
 const MAX_FAMILY = 5; // people in a family (from the Luxe Store)
 const MAX_HOLES = 3000; // holes in the ground at once
 const JOB_TIP = 2; // extra coins for a quick pizza delivery
@@ -385,6 +386,7 @@ export class GameRoom {
       this.upgradeTo55();
       this.upgradeTo56();
       this.upgradeTo57();
+      this.upgradeTo58();
       this.setOriginal(generateWorld());
       this.populate();
       return true;
@@ -440,6 +442,7 @@ export class GameRoom {
         zooFed: Array.isArray(w.zooFed) ? w.zooFed.filter(k => ANIMALS[k]) : [], // and fed
         tacos: Number.isInteger(w.tacos) && w.tacos > 0 ? w.tacos : 0,
         secrets: Array.isArray(w.secrets) ? w.secrets.filter(k => typeof k === 'string').slice(0, 40).map(k => k.slice(0, 20)) : [], // (the secret spots they've found: secrets.js)
+        books: Array.isArray(w.books) ? [...new Set(w.books.filter(id => BOOK_IDS.includes(id)))].slice(0, MAX_BOOKS) : [], // (the library books they've checked out)
         maze: typeof w.maze === 'string' ? w.maze.slice(0, 10) : '', // (the last day they found the middle of the hedge maze)
         noAsk: Array.isArray(w.noAsk) ? w.noAsk.filter(k => typeof k === 'string').slice(0, 50) : [], // (people who can't ask your bodyguards to let them in)
         challenges: Array.isArray(w.challenges) ? w.challenges.filter(id => CHALLENGES.some(c => c.id === id)) : [], // Builder Bea's cards done
@@ -526,6 +529,7 @@ export class GameRoom {
     if (data.version < 55) this.upgradeTo55();
     if (data.version < 56) this.upgradeTo56();
     if (data.version < 57) this.upgradeTo57();
+    if (data.version < 58) this.upgradeTo58();
     this.setOriginal(generateWorld(), data.damaged);
     this.populate();
     return true;
@@ -1429,6 +1433,22 @@ export class GameRoom {
   // parked wherever there's room near their spots: no blocks change). Not on anybody's land.
   // Worlds saved before version 57: Misty Mountain (its waterfall, the cave behind it, and a path
   // to it), on empty land nobody owns.
+  // Worlds saved before version 58: the Bookworm Library, out on the Outer Loop (library.js).
+  upgradeTo58() {
+    const get = (x, y, z) => this.get(x, y, z);
+    const set = (x, y, z, v) => {
+      if (inBounds(x, y, z) && v && !this.get(x, y, z)) this.world.set(blockKey(x, y, z), v);
+    };
+    const lib = buildLibrary({ get, set, canUse: this.siteLand() });
+    if (lib) {
+      this.claims.push(lib.claim);
+      for (const [x, y, z, text] of lib.signs) this.signs.set(blockKey(x, y, z), cleanSignText(text));
+      this.places = { ...(this.places || { plaza: { x: 0, z: 0 } }), ...lib.places };
+    }
+    this.log(`Added the library (${lib ? `${lib.places.library.x}, ${lib.places.library.z}` : 'no room'})`);
+    this.onDirty();
+  }
+
   upgradeTo57() {
     const get = (x, y, z) => this.get(x, y, z);
     const set = (x, y, z, v) => {
@@ -2280,6 +2300,12 @@ export class GameRoom {
 
   // ---------- Coins and the store ----------
 
+  // In the library (or just outside its doors)?
+  atLibrary(client) {
+    const r = this.places?.library?.rect, p = client.pos;
+    return !!(r && p && p[0] >= r[0] - 2 && p[0] <= r[2] + 3 && p[2] >= r[1] - 2 && p[2] <= r[3] + 3);
+  }
+
   wallet(client) {
     const w = (this.wallets[nameKey(client.name)] ??= { coins: 0, owned: [], day: '' });
     w.found ??= [];
@@ -2649,6 +2675,7 @@ export class GameRoom {
       npcs: this.npcs.info(),
       fares: this.fares.info(),
       secrets: this.secretsInfo(client),
+      books: this.wallet(client).books || [],
       news: this.npcs.newsInfo(),
       // Where you were when you last left (your game puts you back there if there's room).
       resume: this.spots[nameKey(client.name)]?.slice(0, 4) || null,
@@ -3244,6 +3271,25 @@ export class GameRoom {
     },
 
     // Right-clicking one of the town's people.
+    // The library: check a book out (up to MAX_BOOKS), or bring one back. Only in the library.
+    book_out(client, { id }) {
+      if (!BOOK_IDS.includes(id) || !this.allow(client, 'book', 2, 4) || !this.atLibrary(client)) return;
+      const w = this.wallet(client);
+      w.books ??= [];
+      if (w.books.includes(id) || w.books.length >= MAX_BOOKS) return;
+      w.books.push(id);
+      client.send({ t: 'books', books: w.books, got: id });
+      this.onDirty();
+    },
+    book_back(client, { id }) {
+      if (!BOOK_IDS.includes(id) || !this.allow(client, 'book', 2, 4) || !this.atLibrary(client)) return;
+      const w = this.wallet(client);
+      if (!w.books?.includes(id)) return;
+      w.books = w.books.filter(b => b !== id);
+      client.send({ t: 'books', books: w.books });
+      this.onDirty();
+    },
+
     npc_talk(client, { id }) {
       if (this.allow(client, 'talk', 1, 3)) this.npcs.onTalk(client, num(id));
     },

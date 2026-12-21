@@ -9,7 +9,7 @@ export const MAP_PLACES = {
   church: ['⛪', 'Church'], park: ['🌳', 'Park'], funland: ['🎡', 'Funland'], zoo: ['🦁', 'Zoo'],
   firestation: ['🚒', 'Fire Station'], dealer: ['🚗', 'Cars'], raceway: ['🏎️', 'Raceway'], space: ['🚀', 'Space Center'],
   stadium: ['🏟️', 'Stadium'], golf: ['⛳', 'Golf'], skatepark: ['🛹', 'Skatepark'], hospital: ['🏥', 'Hospital'],
-  school: ['🏫', 'School'], mall: ['🛍️', 'Mall'], cinema: ['🎬', 'Cinema'], castle: ['🏰', 'Castle'],
+  library: ['📚', 'Library'], school: ['🏫', 'School'], mall: ['🛍️', 'Mall'], cinema: ['🎬', 'Cinema'], castle: ['🏰', 'Castle'],
   airport: ['✈️', 'Airport'], skytowers: ['🏙️', 'Sky Towers'], weather: ['🌦️', 'Weather'], buildpark: ['🧱', 'Build Park'],
   maze: ['🌿', 'Hedge Maze'], igloos: ['⛄', 'Igloo Village'], snowfort: ['❄️', 'Snowball Fort'], orchard: ['🍎', 'Orchard'], pool: ['🏊', 'Splash Pool'], mountain: ['⛰️', 'Misty Mountain'],
 };

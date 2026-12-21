@@ -325,6 +325,12 @@ customize your character, drive cars, build anything and play with friends.
   (walls hide it: you have to go looking). Each player finds each one once (`shared/secrets.js`,
   `secretsui.js`). Since v1.1 there are two more on Misty Mountain: its snowy peak, and the cave
   behind the waterfall.
+- **The Bookworm Library** 📚 (since v1.2): out on the Outer Loop. Shelves of books, reading
+  tables, and Ms. Page at the front desk: right-click her to see the books. Tap one to read it
+  (◀ ▶ turn the pages), and 📖➕ to check it out: then you can read it anywhere (🎒, the 🎉 Fun
+  tab). You can have 3 at a time; bring one back (↩️) to borrow another. There's a kids' corner
+  under the loft, and up the ladder on the loft a secret reading nook (another ✨ secret spot).
+  One of the books might tell you something magic… (`shared/library.js`, `libraryui.js`).
 - **Misty Mountain** ⛰️ (since v1.1): a big snowy mountain in the north woods with a path from the
   meadows. A **waterfall** pours down its front into a pool, with a boardwalk across. Walk right
   through the falling water (it doesn't stop you) and there's a cave behind it: a tunnel into a
@@ -1471,6 +1477,7 @@ public/
     lightpools.js      Every lamp's light on the area round it (a light map the shaders read)
     minimap.js         The map in the corner, and the big map (M)
     secretsui.js       The ✨ over secret spots you haven't found
+    libraryui.js       The library's books: the shelf, checking out, and reading them
     passengers.js      Passenger jobs on screen: 🤒/🙋 markers, the 📍 where to go, the map marks
     garage.js          🔑 My vehicles (pause menu): where yours are, and selling them
     models.js          3D models for the lamps and furniture
@@ -1503,6 +1510,7 @@ public/
       fuel.js          Gas, mud, the gas stations and their car washes
       clubs.js         The clubs: their leaders, tasks and prizes
       underground.js   Under the ground: holes, and the Tunnel Diggers' secret tunnels
+      library.js       The Bookworm Library: the building, and the books in it
       mountain.js      Misty Mountain: the waterfall, the pool and the cave behind it
       secrets.js       The ✨ secret spots: where they are (worked out from the world), coins
       shops.js         The Garden Center, the Toy Box, the Pet Shop, and out on the Outer Loop FreshMart Grocery, Casa Fiesta and Snip & Style (what they sell is in blocks.js)

@@ -61,6 +61,7 @@ import { MAX_MANY, sellPrice } from './shared/game.js';
 import { Garage } from './garage.js';
 import { Passengers } from './passengers.js';
 import { SecretSpots } from './secretsui.js';
+import { LibraryPanel } from './libraryui.js';
 import { CHUTE } from './shared/farcountry.js';
 import { NPC_ACT, NPC_POSE } from './shared/npcs.js';
 import { ShowerRain, WeatherMast } from './tacos.js';
@@ -312,6 +313,7 @@ let liveTimer = 0;
 const lightPools = new LightPools(); // (every lamp lights the area round it)
 let minimap = null; // the map in the corner (M: the big map)
 let secretSpots = null; // the ✨ secret spots (secretsui.js)
+let library = null; // the library's books, and reading them (libraryui.js)
 let passengers = null; // passenger jobs: 🤒 and 🙋 waiting for a ride (passengers.js)
 const mapLook = new THREE.Vector3();
 const landView = new LandView(scene);
@@ -470,6 +472,23 @@ async function load() {
   });
   passengers = new Passengers({ scene, minimap, hud, sounds, effects }); // (after the hud: it shows the jobs' toasts)
   secretSpots = new SecretSpots({ scene, hud, sounds, effects });
+  library = new LibraryPanel({
+    sounds,
+    onOut: id => net.send({ t: 'book_out', id }),
+    onBack: id => net.send({ t: 'book_back', id }),
+    onClose: () => {
+      lock();
+      updateOverlays();
+    },
+  });
+  // Your checked-out books, in the 🎒 Fun tab: tap one to read it.
+  hud.onBook = id => {
+    toggleInventory(false);
+    keys.clear();
+    unlock();
+    library.read(id);
+    updateOverlays();
+  };
   book = new BadgeBook({
     sounds,
     onOpen: () => {
@@ -957,6 +976,7 @@ function startGame(welcome, resume = false) {
   minimap.setPlaces(landmarks);
   passengers?.setFares(welcome.fares);
   secretSpots?.set(welcome.secrets);
+  hud.books = welcome.books || [];
   worldDay = welcome.day || 0;
   churchPlace = welcome.church || null;
   loopExpress.setStations(welcome.train);
@@ -1138,6 +1158,17 @@ net.on('guards', ({ lands }) => {
 });
 net.on('fares', ({ list }) => passengers?.setFares(list));
 net.on('secret_found', msg => secretSpots?.found(msg));
+net.on('library_open', ({ books }) => {
+  keys.clear();
+  unlock();
+  library.show(books);
+  updateOverlays();
+});
+net.on('books', ({ books, got }) => {
+  hud.books = books || [];
+  library.setBooks(hud.books, got);
+  if (got) hud.toast(`📖 ${hud.books.length}/3 · 🎒`);
+});
 net.on('fare_on', msg => passengers?.start(msg, myCar?.id));
 net.on('fare_need', ({ kind }) => hud.toast(kind === 'sick' ? '🤒 ➡️ 🚁 🚑' : '🙋 ➡️ 🚗'));
 net.on('fare_done', msg => {
@@ -1938,7 +1969,7 @@ function goFullscreen() {
 }
 
 function updateOverlays() {
-  $('pause').classList.toggle('hidden', !inGame || locked || inventoryOpen || hud?.chatOpen || editorOpen || galleryOpen || shopOpen || book?.open || !!familyEdit || !!signOpen || !!askOpen || !!elevators?.panel || !!guestPanel || !!petMenu?.open || !!cards?.open || !!gameUI?.pickerOpen || !!weatherPicker?.open || !!lunchbox?.open || !!hopper?.open || !!palAsk?.open || !!guardAsk?.open || !!garage?.isOpen || !!conn || idle.kicked);
+  $('pause').classList.toggle('hidden', !inGame || locked || inventoryOpen || hud?.chatOpen || editorOpen || galleryOpen || shopOpen || book?.open || !!familyEdit || !!signOpen || !!askOpen || !!elevators?.panel || !!guestPanel || !!petMenu?.open || !!cards?.open || !!gameUI?.pickerOpen || !!weatherPicker?.open || !!library?.open || !!lunchbox?.open || !!hopper?.open || !!palAsk?.open || !!guardAsk?.open || !!garage?.isOpen || !!conn || idle.kicked);
   $('inventory').classList.toggle('hidden', !inventoryOpen);
 }
 
@@ -1974,7 +2005,7 @@ $('exit-menu').addEventListener('click', () => {
     location.reload();
   }, 150); // a moment for "I got out of the car" to reach the server
 });
-canvas.addEventListener('click', () => inGame && !conn && !locked && !inventoryOpen && !editorOpen && !galleryOpen && !shopOpen && !signOpen && !askOpen && !elevators?.panel && !guestPanel && !petMenu?.open && !cards?.open && !gameUI?.pickerOpen && !weatherPicker?.open && !lunchbox?.open && !hopper?.open && !palAsk?.open && !guardAsk?.open && !familyEdit && lock());
+canvas.addEventListener('click', () => inGame && !conn && !locked && !inventoryOpen && !editorOpen && !galleryOpen && !shopOpen && !signOpen && !askOpen && !elevators?.panel && !guestPanel && !petMenu?.open && !cards?.open && !gameUI?.pickerOpen && !weatherPicker?.open && !library?.open && !lunchbox?.open && !hopper?.open && !palAsk?.open && !guardAsk?.open && !familyEdit && lock());
 $('sensitivity').addEventListener('input', e => {
   settings.sensitivity = Number(e.target.value);
   saveSettings();
@@ -2306,6 +2337,10 @@ window.addEventListener('keydown', e => {
   }
   if (gameUI?.pickerOpen) {
     if (e.code === 'Escape') gameUI.closePicker();
+    return;
+  }
+  if (library?.open) {
+    library.key(e);
     return;
   }
   if (weatherPicker?.open) {
@@ -6705,7 +6740,7 @@ let menuSpin = 0, lastFrame = 0, frameCount = 0, crouchK = 0;
 // menu (nothing much is moving then).
 function frameRateNow() {
   if (!inGame) return 30;
-  if (!locked || inventoryOpen || editorOpen || galleryOpen || shopOpen || signOpen || askOpen || elevators?.panel || guestPanel || petMenu?.open || cards?.open || gameUI?.pickerOpen || weatherPicker?.open || lunchbox?.open || hopper?.open || palAsk?.open || guardAsk?.open) return 12;
+  if (!locked || inventoryOpen || editorOpen || galleryOpen || shopOpen || signOpen || askOpen || elevators?.panel || guestPanel || petMenu?.open || cards?.open || gameUI?.pickerOpen || weatherPicker?.open || library?.open || lunchbox?.open || hopper?.open || palAsk?.open || guardAsk?.open) return 12;
   return settings.fps || 1000;
 }
 

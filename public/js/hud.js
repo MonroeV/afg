@@ -1,4 +1,5 @@
 // The on-screen parts of the game: hotbar, item menu, chat and info panels.
+import { bookById } from './shared/library.js';
 import { ALL_ITEMS, HAMMER, BRUSH, SCRAPER, GOLDPAINT, TABS, SEARCH_WORDS, GEAR, itemName, fromStore, familyOf } from './items.js';
 import { BLOCKS, PAINT_COLORS, PAINT_NAMES, SHOP_TOOLS, FOUND_GEAR, GOLD_PAINT } from './shared/blocks.js';
 import { RECIPES } from './structures.js';
@@ -370,6 +371,30 @@ export class Hud {
     grid.append(row);
   }
 
+  // Your library books (since v1.2): tap one to read it (see libraryui.js).
+  buildBooks(grid) {
+    const mine = (this.books || []).map(bookById).filter(Boolean);
+    if (!mine.length) return;
+    this.section(grid, '📚');
+    const row = document.createElement('div');
+    row.className = 'gear-row';
+    for (const b of mine) {
+      const card = document.createElement('button');
+      card.className = 'gear library-book';
+      card.style.setProperty('--cover', b.color);
+      card.title = b.title;
+      const icon = document.createElement('span');
+      icon.className = 'big';
+      icon.textContent = b.icon;
+      const name = document.createElement('b');
+      name.textContent = b.title;
+      card.append(icon, name);
+      card.addEventListener('click', () => this.onBook?.(b.id));
+      row.append(card);
+    }
+    grid.append(row);
+  }
+
   // The gear you have on, by the hotbar.
   renderGearHud() {
     const el = $('gear-hud');
@@ -409,6 +434,7 @@ export class Hud {
     if (tab.id === 'fun') {
       // Your gear, then your things from the Luxe Store.
       this.buildGear(grid);
+      this.buildBooks(grid);
       const mine = tab.items.filter(i => fromStore(i) && this.owned.has(i));
       this.section(grid, mine.length ? '⭐ From the Luxe Store' : '⭐ Collect gold coins around town and buy amazing things at the Luxe Store!');
       this.items(grid, mine, 'store');

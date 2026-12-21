@@ -256,6 +256,13 @@ const NPCS = [
     tips: ['🎬🍿', 'Find a seat in the theater and right-click it to sit! 🪑', 'A new movie starts every couple of minutes! 🎬'],
   },
   {
+    // The Bookworm Library (since v1.2): Ms. Page at the front desk lends you books.
+    id: -90, place: 'library_desk', name: 'Ms. Page', title: 'Ms. Page 📚', roam: 1.5, library: true,
+    look: { face: 'smile', hair: 'topbun', hat: 'none', shirt: 'dress', pants: 'skirt', extra: 'none', skin: '#c68642', hairColor: '#5d4037', hatColor: '#000000', shirtColor: '#7e57c2', shirtColor2: '#ffffff', pantsColor: '#4527a0', shoesColor: '#3e2723', extraColor: '#212121' },
+    hello: n => [`Welcome to the library, ${n}! 📚`, `Hello ${n}! Looking for a good book? 📖`],
+    tips: ['📚📖🤫', 'Right-click me to borrow a book! 📖', 'You can borrow 3 books at a time. 📚', 'Have you been up to the loft? 🪜', 'The book about the tiny ant is my favorite! 🐜'],
+  },
+  {
     // Castle Brightstone: Queen Elara and King Roland by the throne (the queen runs the Royal
     // Treasure Hunters), and Sir Pip guarding the gate.
     id: -86, place: 'castle_throne', name: 'Queen Elara', title: 'Queen Elara 👑', roam: 2, club: 'castle',
@@ -1451,6 +1458,9 @@ export class NpcCrew {
         this.say(n, pickOne([`Hi! 🏡`, `What's up? 😊`, `Love you! 💖`]), true);
         c.send({ t: 'family_open', members: this.room.wallet(c).family || [] });
       } else this.say(n, pickOne([`Hi ${c.name}! This is ${n.def.owner}'s house! 🏡`, `Hello! Are you a friend of ${n.def.owner}'s? 👋`]), true);
+    } else if (n.def.library) {
+      this.say(n, pickOne([`Pick a book, ${c.name}! 📚`, 'Happy reading! 📖', 'Shh… 🤫📚']), true);
+      c.send({ t: 'library_open', books: this.room.wallet(c).books || [] });
     } else if (n.def.weather) {
       const raining = this.room.showerLeft() > 0 ? this.room.shower.kind : null;
       this.say(n, raining ? `Look up! ${SHOWERS[raining].icon.repeat(3)}` : pickOne([`What shall it rain, ${c.name}? ⛅`, 'Tacos? Ice cream? Cats and dogs? ⛅🌮🍦🐶']), true);

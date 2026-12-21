@@ -25,6 +25,7 @@ import { buildMall } from './mall.js';
 import { buildCinema } from './cinema.js';
 import { MEADOW_BUILDERS, buildMeadowPaths, pavePath } from './meadows.js';
 import { buildMountain } from './mountain.js';
+import { buildLibrary } from './library.js';
 import { buildCastle } from './castle.js';
 import { buildFireStation } from './firestation.js';
 import { buildDealership, townCarsToKeep } from './dealership.js';
@@ -642,12 +643,15 @@ export function generateWorld(seed = 2024) {
     markUsed(...mountain.area);
     meadows.push(mountain);
   }
+  // The Bookworm Library, out on the Outer Loop (library.js; since v1.2).
+  const library = buildLibrary({ get: getB, set: put, canUse: landFree });
+  if (library) markUsed(...library.area);
   // Sidewalk paths to them, from the nearest road (since v0.96). (Their way in is on the strip
   // kept clear round each: that's allowed.)
   const rim = (x, z) => meadows.some(({ area: [ax0, az0, ax1, az1], claim: c }) => (x === ax0 || x === ax1 || z === az0 || z === az1) && x >= ax0 && x <= ax1 && z >= az0 && z <= az1 && !(x >= c.x0 && x <= c.x1 && z >= c.z0 && z <= c.z1));
   buildMeadowPaths({ get: getB, set: (x, y, z, v) => (put(x, y, z, v), markUsed(x, z, x, z)), canUse: (x, z) => free(x, z) || rim(x, z), places: Object.fromEntries(meadows.map(m => [m.key, m.place])) });
   if (mountain) pavePath(mountain.place.gate, getB, (x, y, z, v) => (put(x, y, z, v), markUsed(x, z, x, z)), (x, z) => free(x, z) || rim(x, z));
-  const places = { plaza: { x: 0, z: 0 }, store: store?.place || null, tower: towers[0]?.lobby || null, pizza: pizza?.place || null, lodge: frontier.places.lodge, ...far.places, ...(base?.places || {}), ...gas.places, ...shops.places, ...outerShops.places, church: church?.place || null, park: friendPark?.place || null, ...(funLand?.places || {}), ...(zoo?.places || {}), ...(fireStation?.places || {}), ...(dealer?.places || {}), ...(farm?.places || {}), ...(raceway?.places || {}), ...(space?.places || {}), ...(stadium?.places || {}), ...(golf?.places || {}), ...(skatepark?.places || {}), ...(hospital?.places || {}), ...(school?.places || {}), ...(mall?.places || {}), ...(cinema?.places || {}), ...(castle?.places || {}), airport: airport?.place || null, skytowers: outerTowers.towers.length ? { x: outerTowers.towers[0].x, z: outerTowers.towers[0].z, towers: outerTowers.towers } : null, weather: weather?.place || null, buildpark: buildPark?.place || null, ...Object.fromEntries(meadows.map(m => [m.key, m.place])), ...Object.fromEntries(homes.map((h, i) => [`home${i + 1}`, h])), agent: AGENT_SPOT };
+  const places = { plaza: { x: 0, z: 0 }, store: store?.place || null, tower: towers[0]?.lobby || null, pizza: pizza?.place || null, lodge: frontier.places.lodge, ...far.places, ...(base?.places || {}), ...gas.places, ...shops.places, ...outerShops.places, church: church?.place || null, park: friendPark?.place || null, ...(funLand?.places || {}), ...(zoo?.places || {}), ...(fireStation?.places || {}), ...(dealer?.places || {}), ...(farm?.places || {}), ...(raceway?.places || {}), ...(space?.places || {}), ...(stadium?.places || {}), ...(golf?.places || {}), ...(skatepark?.places || {}), ...(hospital?.places || {}), ...(school?.places || {}), ...(mall?.places || {}), ...(cinema?.places || {}), ...(castle?.places || {}), airport: airport?.place || null, skytowers: outerTowers.towers.length ? { x: outerTowers.towers[0].x, z: outerTowers.towers[0].z, towers: outerTowers.towers } : null, weather: weather?.place || null, buildpark: buildPark?.place || null, ...Object.fromEntries(meadows.map(m => [m.key, m.place])), ...(library?.places || {}), ...Object.fromEntries(homes.map((h, i) => [`home${i + 1}`, h])), agent: AGENT_SPOT };
   // The Loop Express: pillars for its track, and ticket machines at the stops (by the places).
   const trainLine = buildTrainLine({ get: getB, set: put, canUse: free, places });
   places.train = { stations: trainLine.stations };
@@ -710,7 +714,7 @@ export function generateWorld(seed = 2024) {
     const [x, y, z] = k.split(',').map(Number);
     blocks.push([x, y, z, v]);
   }
-  return { blocks, cars: placed, places, claims: [store?.claim, pizza?.claim, ...gas.claims, ...shops.claims, ...outerShops.claims, church?.claim, friendPark?.claim, funLand?.claim, zoo?.claim, fireStation?.claim, dealer?.claim, farm?.claim, raceway?.claim, space?.claim, stadium?.claim, golf?.claim, skatepark?.claim, hospital?.claim, school?.claim, mall?.claim, cinema?.claim, castle?.claim, airport?.claim, ...frontier.claims, ...far.claims, base?.claim, weather?.claim, ...meadows.map(m => m.claim)].filter(Boolean), signs: [...meadows.flatMap(m => m.signs), ...posts.signs, ...fishing.signs, ...far.signs, ...(base?.signs || []), ...gas.signs, ...shops.signs, ...(weather?.signs || []), ...(buildPark?.signs || []), ...outer.signs, ...outerShops.signs, ...(church?.signs || []), ...(airport?.signs || []), ...(friendPark?.signs || []), ...(funLand?.signs || []), ...(zoo?.signs || []), ...(fireStation?.signs || []), ...(dealer?.signs || []), ...(farm?.signs || []), ...(raceway?.signs || []), ...(space?.signs || []), ...(stadium?.signs || []), ...(golf?.signs || []), ...(skatepark?.signs || []), ...(hospital?.signs || []), ...(school?.signs || []), ...(mall?.signs || []), ...(cinema?.signs || []), ...(castle?.signs || []), ...trainLine.signs] };
+  return { blocks, cars: placed, places, claims: [store?.claim, pizza?.claim, ...gas.claims, ...shops.claims, ...outerShops.claims, church?.claim, friendPark?.claim, funLand?.claim, zoo?.claim, fireStation?.claim, dealer?.claim, farm?.claim, raceway?.claim, space?.claim, stadium?.claim, golf?.claim, skatepark?.claim, hospital?.claim, school?.claim, mall?.claim, cinema?.claim, castle?.claim, airport?.claim, ...frontier.claims, ...far.claims, base?.claim, weather?.claim, ...meadows.map(m => m.claim), library?.claim].filter(Boolean), signs: [...meadows.flatMap(m => m.signs), ...posts.signs, ...fishing.signs, ...far.signs, ...(base?.signs || []), ...gas.signs, ...shops.signs, ...(weather?.signs || []), ...(buildPark?.signs || []), ...outer.signs, ...outerShops.signs, ...(church?.signs || []), ...(airport?.signs || []), ...(friendPark?.signs || []), ...(funLand?.signs || []), ...(zoo?.signs || []), ...(fireStation?.signs || []), ...(dealer?.signs || []), ...(farm?.signs || []), ...(raceway?.signs || []), ...(space?.signs || []), ...(stadium?.signs || []), ...(golf?.signs || []), ...(skatepark?.signs || []), ...(hospital?.signs || []), ...(school?.signs || []), ...(mall?.signs || []), ...(cinema?.signs || []), ...(castle?.signs || []), ...trainLine.signs, ...(library?.signs || [])] };
 }
 
 // Saved worlds from before the new lamps: put proper lamp heads on the town's street lamps
