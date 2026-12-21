@@ -528,7 +528,7 @@ export class Avatar {
     this.lieK = (this.lieK ?? 0) + ((this.lying ? 1 : 0) - (this.lieK ?? 0)) * Math.min(1, dt * 3.2);
     this.sitK = (this.sitK ?? 0) + ((this.sitting || this.sledding ? 1 : 0) - (this.sitK ?? 0)) * Math.min(1, dt * 7);
     this.root.rotation.x = this.lieK * Math.PI / 2; // asleep in bed, on our back
-    this.root.scale.setScalar(this.seat && !this.seat.stand ? SEAT_SCALE : 1); // (standing on a skateboard or a bike: full size)
+    this.root.scale.setScalar((this.seat && !this.seat.stand ? SEAT_SCALE : 1) * (this.size ?? 1)); // (size: the teeny-weeny cheat, for yourself; standing on a skateboard or a bike: full size)
     if (this.tag) {
       this.tag.visible = this.lieK < 0.5;
       this.tag.position.y = this.crouching ? 2.05 : 2.35;

@@ -138,7 +138,7 @@ export class Player {
     } else if (this.skiOn(wish, keys, dt)) {
       // (Skiing: see skiOn.)
     } else {
-      const speed = (this.crouching ? CROUCH_SPEED : this.sprinting ? SPRINT_SPEED : WALK_SPEED) * (this.sneakers ? SNEAKER_SPEED : 1) * (this.hungerMul ?? 1) * (this.hurtMul ?? 1) * (this.explorerBoots ? 1.1 : 1); // (hungry: a bit slower; explorer's boots: a bit faster)
+      const speed = (this.crouching ? CROUCH_SPEED : this.sprinting ? SPRINT_SPEED : WALK_SPEED) * (this.sneakers ? SNEAKER_SPEED : 1) * (this.hungerMul ?? 1) * (this.hurtMul ?? 1) * (this.explorerBoots ? 1.1 : 1) * (this.size < 1 ? 0.6 : 1); // (tiny: little steps; hungry: a bit slower; explorer's boots: a bit faster)
       // Less control in the air, and almost none while flying out of a cannon (a jetpack
       // steers better).
       // (Ice is slippery: you slide about on it.)
@@ -318,7 +318,8 @@ export class Player {
 
   box() {
     const p = this.pos;
-    return [p.x - HALF_WIDTH, p.y, p.z - HALF_WIDTH, p.x + HALF_WIDTH, p.y + HEIGHT, p.z + HALF_WIDTH];
+    const k = this.size ?? 1, w = HALF_WIDTH * k;
+    return [p.x - w, p.y, p.z - w, p.x + w, p.y + HEIGHT * k, p.z + w];
   }
 
   // All solid boxes that could touch the region [min, max].
@@ -420,12 +421,13 @@ export class Player {
 
   // Would a block at (x,y,z) overlap the player?
   overlapsBlock(x, y, z) {
-    return x + 1 > this.pos.x - HALF_WIDTH && x < this.pos.x + HALF_WIDTH &&
-      y + 1 > this.pos.y && y < this.pos.y + HEIGHT &&
-      z + 1 > this.pos.z - HALF_WIDTH && z < this.pos.z + HALF_WIDTH;
+    const k = this.size ?? 1, w = HALF_WIDTH * k;
+    return x + 1 > this.pos.x - w && x < this.pos.x + w &&
+      y + 1 > this.pos.y && y < this.pos.y + HEIGHT * k &&
+      z + 1 > this.pos.z - w && z < this.pos.z + w;
   }
 
   eye(target) {
-    return target.set(this.pos.x, this.pos.y + EYE_HEIGHT, this.pos.z);
+    return target.set(this.pos.x, this.pos.y + EYE_HEIGHT * (this.size ?? 1), this.pos.z);
   }
 }

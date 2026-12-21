@@ -60,6 +60,7 @@ import {
 import { MAX_MANY, sellPrice } from './shared/game.js';
 import { Garage } from './garage.js';
 import { Passengers } from './passengers.js';
+import { SecretSpots } from './secretsui.js';
 import { CHUTE } from './shared/farcountry.js';
 import { NPC_ACT, NPC_POSE } from './shared/npcs.js';
 import { ShowerRain, WeatherMast } from './tacos.js';
@@ -310,6 +311,7 @@ const news = { on: false, place: '', guest: 0, caption: '', captionT: 0, cut: tr
 let liveTimer = 0;
 const lightPools = new LightPools(); // (every lamp lights the area round it)
 let minimap = null; // the map in the corner (M: the big map)
+let secretSpots = null; // the ✨ secret spots (secretsui.js)
 let passengers = null; // passenger jobs: 🤒 and 🙋 waiting for a ride (passengers.js)
 const mapLook = new THREE.Vector3();
 const landView = new LandView(scene);
@@ -467,6 +469,7 @@ async function load() {
     },
   });
   passengers = new Passengers({ scene, minimap, hud, sounds, effects }); // (after the hud: it shows the jobs' toasts)
+  secretSpots = new SecretSpots({ scene, hud, sounds, effects });
   book = new BadgeBook({
     sounds,
     onOpen: () => {
@@ -953,6 +956,7 @@ function startGame(welcome, resume = false) {
   landmarks = welcome.landmarks || [];
   minimap.setPlaces(landmarks);
   passengers?.setFares(welcome.fares);
+  secretSpots?.set(welcome.secrets);
   worldDay = welcome.day || 0;
   churchPlace = welcome.church || null;
   loopExpress.setStations(welcome.train);
@@ -1133,6 +1137,7 @@ net.on('guards', ({ lands }) => {
   myBody.petNav?.cache.clear();
 });
 net.on('fares', ({ list }) => passengers?.setFares(list));
+net.on('secret_found', msg => secretSpots?.found(msg));
 net.on('fare_on', msg => passengers?.start(msg, myCar?.id));
 net.on('fare_need', ({ kind }) => hud.toast(kind === 'sick' ? '🤒 ➡️ 🚁 🚑' : '🙋 ➡️ 🚗'));
 net.on('fare_done', msg => {
@@ -2233,9 +2238,25 @@ $('chat-input').addEventListener('keydown', e => {
 
 const FLY_CODE = 'upupandaway';
 let canFly = false;
+// Teeny-weeny (since v1.0): you shrink to a third of your size, small enough to walk under a
+// table, through a one-block gap or into a mouse hole, and the world looks enormous. Just for
+// you (everyone else sees you as usual, and nothing changes for them). Again: back to your size
+// (once there's room). Its words are harder to find: a riddle in the cave behind the waterfall
+// sends you to a book in the library, and the book has them (secrets.js).
+const TINY_CODE = 'teenyweenyme';
+const TINY = 0.34;
 
 function cheat(text) {
   const said = text.toLowerCase().replace(/[^a-z]/g, '');
+  if (said === TINY_CODE) {
+    if (player.size < 1) {
+      player.size = 1;
+      if (player.overlapsSomething()) player.size = TINY; // (no room to grow here)
+    } else player.size = TINY;
+    sounds.magic();
+    hud.addChat({ name: settings.name, color: settings.look?.shirtColor, text });
+    return true;
+  }
   if (said !== FLY_CODE) return false;
   canFly = !canFly;
   if (!canFly) stopFlying();
@@ -6628,7 +6649,7 @@ function updateCamera(dt) {
     return;
   }
   player.eye(eye);
-  eye.y -= CROUCH_DROP * crouchK + (sledding ? 0.5 : 0);
+  eye.y -= CROUCH_DROP * crouchK * (player.size ?? 1) + (sledding ? 0.5 : 0);
   lookDir.set(-Math.sin(player.yaw) * Math.cos(player.pitch), Math.sin(player.pitch), -Math.cos(player.yaw) * Math.cos(player.pitch));
   if (rv.bed >= 0) {
     // Asleep in the RV: a view of it from outside, under the night sky.
@@ -7082,6 +7103,7 @@ function frame(timestamp) {
     // (Getting into bed, you see yourself once the camera has pulled back out of your head.)
     myBody.root.visible = riding() ? carView !== 0 : agency.active === 'drone' || agency.active === 'cams' || (viewMode !== 0 && !elevators.riding) || camSleepK > 0.3;
     myBody.seat = riding() ? cars.seat(riding(), mySeat()) : null;
+    myBody.size = player.size ?? 1;
     myBody.petAboard = (rv.inside && !!rv.car.driver) || elevators.riding; // (your pet comes along in the RV while it's driven, and in elevators)
     myBody.target.copy(player.pos);
     myBody.targetYaw = inBed() ? sleeping.yaw : player.yaw;
@@ -7222,6 +7244,7 @@ function frame(timestamp) {
     lightPools.update(world, structures.version, sky.lampK || 0, camera.position);
     camera.getWorldDirection(mapLook);
     passengers.update(dt, myCar, time);
+    secretSpots?.update(dt, camera.position);
     minimap.update(dt, myCar ? myCar.pos : player.pos, Math.atan2(mapLook.x, -mapLook.z), avatars.list);
     tvs.sync(structures);
     const phase = sky.phase;

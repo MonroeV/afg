@@ -317,6 +317,13 @@ customize your character, drive cars, build anything and play with friends.
   and everything in them, so to anyone else the bottom of a hole is solid as ever. The hole on top
   grows back over like any hole, hiding the way in; dig back up from below to get out. Fill a
   tunnel spot back in with Grass or Dirt
+- **Secret spots** 🤫✨ (since v1.0): little sparkly ✨ secrets around the world, not too hard to
+  find if you go exploring: on the very top of the castle, the stadium, the school, the cinema, the
+  fire station and the mall (climb, jetpack or fly up and land), and out at the far north-east
+  corner of the world. Walk up to one (on foot) for 8 🪙, and you see how many you've found; all of
+  them is 40 🪙 more. A ✨ bobs over each one you haven't found yet, sparkling when you're near
+  (walls hide it: you have to go looking). Each player finds each one once (`shared/secrets.js`,
+  `secretsui.js`).
 - **The City Line** 🚉 (since v0.96): a train from the middle of town out to the Outer Loop. A
   🏙️ **City** station high up beside the road east out of town (stairs up from the street), and a
   🔁 **Outer Loop** station at the other end, a short walk from the Loop Express's East Road
@@ -1021,6 +1028,11 @@ customize your character, drive cars, build anything and play with friends.
   lives in town, lets the words slip in a riddle once you've done three of his jobs (before that
   he just asks you to come back for another one). (For grown-ups: they're `FLY_CODE` in
   `public/js/main.js`. Typing them again switches flying off.)
+- **Another secret code: teeny-weeny** 🐜 (since v1.0): more magic words, harder to find. Type
+  them in the chat and you shrink to a third of your size: small enough to walk under a table or
+  through a one-block gap, and the whole world looks enormous. Only for you (nobody else sees any
+  difference). The words again: back to your size, once there's room. (For grown-ups: they're
+  `TINY_CODE` in `public/js/main.js`.)
 - **Plays on phones and tablets** (held sideways): a joystick under your left thumb, drag to look,
   tap to build
 
@@ -1450,6 +1462,7 @@ public/
     lighting.js        Live reflections and the glow effect
     lightpools.js      Every lamp's light on the area round it (a light map the shaders read)
     minimap.js         The map in the corner, and the big map (M)
+    secretsui.js       The ✨ over secret spots you haven't found
     passengers.js      Passenger jobs on screen: 🤒/🙋 markers, the 📍 where to go, the map marks
     garage.js          🔑 My vehicles (pause menu): where yours are, and selling them
     models.js          3D models for the lamps and furniture
@@ -1482,6 +1495,7 @@ public/
       fuel.js          Gas, mud, the gas stations and their car washes
       clubs.js         The clubs: their leaders, tasks and prizes
       underground.js   Under the ground: holes, and the Tunnel Diggers' secret tunnels
+      secrets.js       The ✨ secret spots: where they are (worked out from the world), coins
       shops.js         The Garden Center, the Toy Box, the Pet Shop, and out on the Outer Loop FreshMart Grocery, Casa Fiesta and Snip & Style (what they sell is in blocks.js)
       residents.js     The residents and the houses they live in
       quests.js        The residents' quests

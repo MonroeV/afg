@@ -27,6 +27,7 @@ import { buildSkatePark, TRICK_COINS } from './skatepark.js';
 import { buildHospital, HEAL_COINS, RESCUE_COINS } from './hospital.js';
 import { Fares } from './fares.js';
 import { MEADOW_BUILDERS, MAZE_COINS, buildMeadowPaths } from './meadows.js';
+import { findSecrets, SECRET_COINS, ALL_SECRETS_COINS, SECRET_REACH } from './secrets.js';
 import { buildSchool, QUIZ, QUIZ_COINS, QUIZ_DAILY, DESKS_IN_DOORWAYS, schoolFrame } from './school.js';
 import { buildMall } from './mall.js';
 import { buildCinema, STAGE_IN_DOORWAYS, cinemaFrame } from './cinema.js';
@@ -248,6 +249,7 @@ export class GameRoom {
 
   // People at work, and coins lying about.
   populate() {
+    this.findSecrets();
     this.registerFarmCrops();
     this.npcs.setup(this.places);
     this.coins.clear();
@@ -435,6 +437,7 @@ export class GameRoom {
         zooSeen: Array.isArray(w.zooSeen) ? w.zooSeen.filter(k => ANIMALS[k]) : [], // the animals they've been to see
         zooFed: Array.isArray(w.zooFed) ? w.zooFed.filter(k => ANIMALS[k]) : [], // and fed
         tacos: Number.isInteger(w.tacos) && w.tacos > 0 ? w.tacos : 0,
+        secrets: Array.isArray(w.secrets) ? w.secrets.filter(k => typeof k === 'string').slice(0, 40).map(k => k.slice(0, 20)) : [], // (the secret spots they've found: secrets.js)
         maze: typeof w.maze === 'string' ? w.maze.slice(0, 10) : '', // (the last day they found the middle of the hedge maze)
         noAsk: Array.isArray(w.noAsk) ? w.noAsk.filter(k => typeof k === 'string').slice(0, 50) : [], // (people who can't ask your bodyguards to let them in)
         challenges: Array.isArray(w.challenges) ? w.challenges.filter(id => CHALLENGES.some(c => c.id === id)) : [], // Builder Bea's cards done
@@ -1658,6 +1661,40 @@ export class GameRoom {
     }
   }
 
+  // The secret spots (secrets.js): worked out from the world once it's loaded.
+  findSecrets() {
+    this.secrets = findSecrets((x, y, z) => this.get(x, y, z), this.places);
+  }
+
+  // The secret spots, for one player: where they are, and which they've found.
+  secretsInfo(client) {
+    const w = this.wallet(client);
+    return { list: (this.secrets || []).map(s => [s.id, s.x, s.y, s.z, s.icon]), found: (w.secrets || []).filter(id => this.secrets?.some(s => s.id === id)) };
+  }
+
+  // Every second: anyone standing by a secret spot they haven't found yet? Coins (and more for
+  // finding them all).
+  updateSecrets() {
+    if (!this.secrets?.length) return;
+    for (const c of this.clients.values()) {
+      if (!c.joined || c.car || !c.pos) continue;
+      const s = this.secrets.find(s => Math.hypot(c.pos[0] - s.x, c.pos[2] - s.z) < SECRET_REACH && Math.abs(c.pos[1] - s.y) < SECRET_REACH);
+      if (!s) continue;
+      const w = this.wallet(c);
+      w.secrets ??= [];
+      if (w.secrets.includes(s.id)) continue;
+      w.secrets.push(s.id);
+      const found = w.secrets.filter(id => this.secrets.some(o => o.id === id)).length, all = found >= this.secrets.length;
+      const coins = SECRET_COINS + (all ? ALL_SECRETS_COINS : 0);
+      w.coins += coins;
+      this.sendWallet(c);
+      c.send({ t: 'secret_found', id: s.id, icon: s.icon, found, total: this.secrets.length, coins });
+      c.send({ t: 'fx', kind: 'sparkle', x: s.x, y: s.y + 1, z: s.z });
+      this.log(`${c.name} found a secret (${s.id}, ${found}/${this.secrets.length})`);
+      this.onDirty();
+    }
+  }
+
   // Every second: anyone standing by the trophy in the middle of the hedge maze? Coins (once a day).
   updateMaze() {
     const goal = this.places?.maze?.goal;
@@ -2590,6 +2627,7 @@ export class GameRoom {
       players: [...this.clients.values()].filter(o => o.joined && o !== client).map(publicPlayer),
       npcs: this.npcs.info(),
       fares: this.fares.info(),
+      secrets: this.secretsInfo(client),
       news: this.npcs.newsInfo(),
       // Where you were when you last left (your game puts you back there if there's room).
       resume: this.spots[nameKey(client.name)]?.slice(0, 4) || null,
@@ -4657,6 +4695,7 @@ export class GameRoom {
       this.updateAmbulances();
       this.fares.update();
       this.updateMaze();
+      this.updateSecrets();
     }
     if (!(t.rocket > 0)) {
       t.rocket = 0.5;
