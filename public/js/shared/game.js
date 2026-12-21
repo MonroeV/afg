@@ -49,6 +49,7 @@ import { TRICKS, TRICK_TRIES, TREATS, trickIndex, hatItem } from './tricks.js';
 import { CHALLENGES, partCount } from './challenges.js';
 import { Playground } from './playground.js';
 import { FOODS, FOOD_KINDS, MAX_PANTRY, HUNGER_FULL, HUNGER_MINUTES, CROP_FOOD, FREE_TACOS } from './food.js';
+const SNACK_FILL = 8; // (hunger, out of HUNGER_FULL, for each taco or ice cream caught from a food shower)
 import { doorAt } from './homenav.js';
 import { Structures } from '../structures.js';
 import { CLUBS, clubById, PIZZA_TIP, MAGNET, STREAK_MAX } from './clubs.js';
@@ -4045,8 +4046,10 @@ export class GameRoom {
     },
 
     // Caught something good to eat when it rained food (a little bite each).
+    // Caught one of the food falling from the sky (raining tacos, ice cream…): yum! Each one fills
+    // you up a good bit (since v1.7: a couple of catches and you can see the bar go up).
     snack(client) {
-      if (this.allow(client, 'snack', 1, 3) && this.showerLeft() > 0 && this.shower.kind !== 'pets') this.feed(client, 2);
+      if (this.allow(client, 'snack', 2, 4) && this.showerLeft() > 0 && this.shower.kind !== 'pets') this.feed(client, SNACK_FILL);
     },
 
     // Got there with the pizza.

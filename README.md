@@ -326,6 +326,8 @@ customize your character, drive cars, build anything and play with friends.
   (walls hide it: you have to go looking). Each player finds each one once (`shared/secrets.js`,
   `secretsui.js`). Since v1.1 there are two more on Misty Mountain: its snowy peak, and the cave
   behind the waterfall.
+- **Yummy food showers** 🌮🍦 (since v1.7): when it rains tacos, ice cream, pizza or donuts, every
+  one you catch fills your hunger bar up 8 (it was a tiny 2 before), so a good catch fills you up.
 - **Subway rides fixed** 🚇 (since v1.6): riding a subway train no longer throws you out to the
   town square. Down in the tunnels, the game was checking for water and for being stuck in the
   ground while you rode. Now you ride from station to station and walk off on the platform.
@@ -781,7 +783,8 @@ customize your character, drive cars, build anything and play with friends.
   snack stand.) Starving with food in your lunchbox? A note pops up now and then: press L (or
   tap the 🍱 bar) to open it and eat. And
   the crops you pick in your garden go in your lunchbox too. Catching food when it rains tacos,
-  ice cream, pizza or donuts gives you a little bite, and delivering a pizza fills you up a bit.
+  ice cream, pizza or donuts fills you up (since v1.7: +8 on the bar for each one you catch), and
+  delivering a pizza fills you up a bit.
   Your hunger and lunchbox are saved
 - **Stairs** (since v0.55, in the 🏠 Home tab, next to the Ladder): four little steps up a
   block. Put them in a line, each one a block higher, and just walk up (no jumping)
