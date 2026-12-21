@@ -325,6 +325,10 @@ customize your character, drive cars, build anything and play with friends.
   (walls hide it: you have to go looking). Each player finds each one once (`shared/secrets.js`,
   `secretsui.js`). Since v1.1 there are two more on Misty Mountain: its snowy peak, and the cave
   behind the waterfall.
+- **Town folk out and about** 🛍️ (since v1.3): Ruby, Mr. Bloom, Daisy and Big Tony walk all over
+  town, from store to store, to the library (reading at the shelves), the cinema, the mall and the
+  park: say hi! They find their way round things; when nobody's near they hurry along. Families
+  go out too, and go shopping for you (see **A Family**) (`shared/outings.js`).
 - **The Bookworm Library** 📚 (since v1.2): out on the Outer Loop. Shelves of books, reading
   tables, and Ms. Page at the front desk: right-click her to see the books. Tap one to read it
   (◀ ▶ turn the pages), and 📖➕ to check it out: then you can read it anywhere (🎒, the 🎉 Fun
@@ -871,7 +875,10 @@ customize your character, drive cars, build anything and play with friends.
   them behind them), and if your home is a skyscraper, they ride its elevators to every floor. They
   keep away from garage doors. Right-click one of them to name them and choose how each one looks (with the
   same character maker as yours, pets and all), and to add more of them (up to five) or say
-  goodbye to one. A **Mystery Box** (12, buy as many as you like) holds a surprise: something
+  goodbye to one. Since v1.3 they go out too: now and then (in the daytime) one of them heads off to
+  a store, the library or the park, and comes back. And tap 🛒 by one of them, then 🪙 10, 25 or
+  50: off they go to a store, buy you a surprise (something you haven't got, or a treat for your
+  lunchbox), and bring it home with the change 🎁. A **Mystery Box** (12, buy as many as you like) holds a surprise: something
   from one of the stores that you don't have yet. Things you put down show up at the top of the
   🎉 Fun tab. The Jetpack, the Rainbow Trail, Super Sneakers and Skis are **gear**: you wear them
   instead of holding them, so they work with anything in your hand. Put them on and take them off
@@ -1510,6 +1517,7 @@ public/
       fuel.js          Gas, mud, the gas stations and their car washes
       clubs.js         The clubs: their leaders, tasks and prizes
       underground.js   Under the ground: holes, and the Tunnel Diggers' secret tunnels
+      outings.js       Town folk and families out and about: going to the stores, shopping for you
       library.js       The Bookworm Library: the building, and the books in it
       mountain.js      Misty Mountain: the waterfall, the pool and the cave behind it
       secrets.js       The ✨ secret spots: where they are (worked out from the world), coins

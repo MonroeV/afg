@@ -968,9 +968,11 @@ body.touch #quest-card { top: 96px; left: 8px; font-size: 13px; }
 .family-panel { width: min(640px, 100%); }
 .family-panel h2 { font-size: 40px; margin: 0 0 8px; }
 .family-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
-.family-row { display: grid; grid-template-columns: 64px 1fr auto auto; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); }
+.family-row { display: grid; grid-template-columns: 64px 1fr auto auto auto; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); }
+.family-row.errand { grid-template-columns: 64px 1fr auto auto auto auto; }
 .family-row img { width: 64px; height: 64px; border-radius: 10px; background: rgba(255, 255, 255, 0.08); }
 .family-row input { font-size: 18px; padding: 6px 10px; }
+.family-row > b { font-size: 18px; }
 .family-row button { font-size: 20px; padding: 6px 12px; }
 .family-buttons { display: flex; gap: 10px; justify-content: center; }
 .family-buttons button { font-size: 22px; min-width: 70px; }

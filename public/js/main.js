@@ -62,6 +62,7 @@ import { Garage } from './garage.js';
 import { Passengers } from './passengers.js';
 import { SecretSpots } from './secretsui.js';
 import { LibraryPanel } from './libraryui.js';
+import { ERRAND_COINS } from './shared/outings.js';
 import { CHUTE } from './shared/farcountry.js';
 import { NPC_ACT, NPC_POSE } from './shared/npcs.js';
 import { ShowerRain, WeatherMast } from './tacos.js';
@@ -1576,10 +1577,14 @@ net.on('quest_visited', () => {
 // ---------- Your family (from the Luxe Store) ----------
 let familyEdit = null; // the members, while you're changing them
 const familyThumbs = new Thumbnails();
-net.on('family_open', ({ members }) => openFamily(members));
-function openFamily(members) {
+net.on('family_open', msg => openFamily(msg.members, msg));
+// (since v1.3, `out`: who's out, whether someone's already shopping for you, and your coins:
+// for the 🛒 buttons. See outings.js.)
+let familyOut = { away: [], errand: false, coins: 0 };
+function openFamily(members, out = {}) {
   if (familyEdit || !inGame) return;
-  familyEdit = members.map(m => ({ name: m.name, look: sanitizeLook(m.look) }));
+  familyOut = { away: out.away || [], errand: !!out.errand, coins: out.coins || 0 };
+  familyEdit = members.map((m, i) => ({ name: m.name, look: sanitizeLook(m.look), orig: i }));
   keys.clear();
   unlock();
   renderFamily();
@@ -1619,7 +1624,35 @@ function renderFamily() {
       familyEdit.splice(i, 1);
       renderFamily();
     });
-    row.append(img, name, paint, out);
+    // 🛒: give them some coins and they go shopping for you.
+    const shop = document.createElement('button');
+    shop.textContent = '🛒';
+    shop.title = 'Send them shopping';
+    shop.disabled = m.orig === undefined || familyOut.errand || familyOut.away.includes(m.orig);
+    shop.addEventListener('click', () => {
+      row.textContent = '';
+      row.classList.add('errand');
+      const label = document.createElement('b');
+      label.textContent = `🛒 ${m.name}`;
+      row.append(img, label);
+      for (const coins of ERRAND_COINS) {
+        const b = document.createElement('button');
+        b.textContent = `🪙 ${coins}`;
+        b.disabled = familyOut.coins < coins;
+        b.addEventListener('click', () => {
+          net.send({ t: 'family_errand', i: m.orig, coins });
+          sounds.coin();
+          closeFamily(false);
+        });
+        row.append(b);
+      }
+      const back = document.createElement('button');
+      back.className = 'secondary';
+      back.textContent = '✕';
+      back.addEventListener('click', renderFamily);
+      row.append(back);
+    });
+    row.append(img, name, paint, shop, out);
     list.append(row);
   });
   $('family-add').disabled = familyEdit.length >= 5;
@@ -1642,6 +1675,13 @@ $('family-add').addEventListener('click', () => {
 });
 $('family-save').addEventListener('click', () => closeFamily(true));
 $('family-cancel').addEventListener('click', () => closeFamily(false));
+
+// Someone in your family back from shopping for you: what did they get? (outings.js)
+net.on('family_gift', ({ who, item, change }) => {
+  sounds.party?.();
+  effects.sparkle(player.pos.x, player.pos.y + 1.5, player.pos.z, 40);
+  hud.toast(`🏡🎁 ${who}: ${itemName(item)}!${change > 0 ? ` +${change} 🪙` : ''}`);
+});
 
 // A Mystery Box from the Luxe Store: what's inside?
 net.on('mystery', ({ item }) => {

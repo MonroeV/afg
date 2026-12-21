@@ -17,6 +17,7 @@ import { VEHICLES } from './vehicles.js';
 import { buildMap, route, nearestNode, cellKey, cellFlags, doorAt, nearGarage, STAND, DOOR, CLIMB, RIDE } from './homenav.js';
 import { inZone } from './secretbase.js';
 import { RESIDENTS } from './residents.js';
+import { Outings, SHOPPERS } from './outings.js';
 
 export const NPC_ACT = { idle: 0, walk: 1, wave: 2, dance: 3, pet: 4, cheer: 5 };
 // How they're settled (as well as what they're doing): sitting, lying in bed, reading a book.
@@ -417,6 +418,9 @@ const NPCS = [
 ];
 
 // Things players hold that the town's people just have to comment on.
+// (Since v1.3, town folk out shopping: outings.js.)
+NPCS.push(...SHOPPERS);
+
 const COOL = {
   fireworks: 'Ooh, fireworks! Light one up! 🎆', balloon: 'What a pretty balloon! 🎈', waterballoon: "Don't you dare splash me with that! 😆",
   bubbles: 'Bubbles! I love bubbles! 🫧', jetpack: "A JETPACK?! That's the coolest thing ever! 🚀", trail: 'Ooh, sparkly! ✨',
@@ -622,6 +626,8 @@ export class NpcCrew {
     this.room = room;
     this.list = [];
     this.clock = 0;
+    this.outings = new Outings(this, Object.fromEntries(NPCS.filter(d => d.store && d.place).map(d => [d.store, d.place])));
+    this.tripClock = 0;
   }
 
   // Puts everyone where they work (if that place is in this world).
@@ -650,6 +656,7 @@ export class NpcCrew {
         task: null, // what we're busy with: walking over to pet a pet
       });
     }
+    this.outings.setup(places);
   }
 
   info() {
@@ -755,6 +762,10 @@ export class NpcCrew {
         this.room.fares?.npcTick(n, players);
         continue;
       }
+      if (n.trip || n.def.shopper) {
+        this.outings.move(n, dt, players, now); // (out and about: outings.js)
+        continue;
+      }
       if (n.def.reporter) this.report(n, dt, players);
       this.notice(n, players, now);
       if (n.nav) this.homeMove(n, dt, players);
@@ -762,6 +773,10 @@ export class NpcCrew {
     }
     this.clock += dt;
     this.shutDoors(this.clock * 1000);
+    if ((this.tripClock += dt) > 5) {
+      this.tripClock = 0;
+      this.outings.familyTrips(now, isNightTime(this.room.time ?? 0));
+    }
   }
 
   // Say hello, admire things, go and pet pets.
@@ -1456,7 +1471,10 @@ export class NpcCrew {
       // Someone's family (from the Luxe Store): the owner can change them; anyone else gets a hello.
       if (nameKey(c.name) === n.def.home) {
         this.say(n, pickOne([`Hi! 🏡`, `What's up? 😊`, `Love you! 💖`]), true);
-        c.send({ t: 'family_open', members: this.room.wallet(c).family || [] });
+        const w = this.room.wallet(c), id0 = this.familyIds?.get(n.def.home) ?? 0;
+        // (Who's out, and whether someone's already off shopping for you: see outings.js.)
+        const away = this.list.filter(m => m.def.home === n.def.home && m.trip).map(m => id0 - m.id);
+        c.send({ t: 'family_open', members: w.family || [], away, errand: !!w.errand, coins: w.coins });
       } else this.say(n, pickOne([`Hi ${c.name}! This is ${n.def.owner}'s house! 🏡`, `Hello! Are you a friend of ${n.def.owner}'s? 👋`]), true);
     } else if (n.def.library) {
       this.say(n, pickOne([`Pick a book, ${c.name}! 📚`, 'Happy reading! 📖', 'Shh… 🤫📚']), true);
@@ -1703,6 +1721,12 @@ export class NpcCrew {
       });
     }
     return true;
+  }
+
+  // Someone's family member number i (on their land), or null.
+  familyMember(key, i) {
+    const id0 = this.familyIds?.get(key);
+    return id0 === undefined ? null : this.list.find(n => n.def.home === key && n.id === id0 - i) || null;
   }
 
   // Where a land's bodyguards stand: either side of its front door (outside it), or, with no

@@ -1,7 +1,7 @@
 // The game "room": the world, players, vehicles, land claims, growing trees and the clock.
 // The Node server runs one of these for everybody. When there is no server,
 // the browser runs its own copy so single player works exactly the same way.
-import { blockKey, inBounds, isValidBlock, isSolidBlock, blocksVehicles, blockId, shapeOf, itemOf, floorOf, validFaces, carryPaint, isWaterBlock, isExclusive, DOOR_OPEN, DOOR_TOP, DAY_LENGTH, WORLD, isNightTime, SHOP_ITEMS, BLOCKS, SHOP_TOOLS, FOUND_GEAR, HOLE_HEAL, SIGN, cleanSignText, cleanWords, isCrop, cropStage, cropWet, CROP_RIPE, CROP_WET, makeBlock, blockMeta, toggleDoorValue, isFlower, flowerFits, FLOWER_POT, stack } from './blocks.js';
+import { blockKey, inBounds, isValidBlock, isSolidBlock, blocksVehicles, blockId, shapeOf, itemOf, floorOf, validFaces, carryPaint, isWaterBlock, isExclusive, DOOR_OPEN, DOOR_TOP, DAY_LENGTH, WORLD, isNightTime, SHOP_ITEMS, BLOCKS, SHOP_TOOLS, FOUND_GEAR, HOLE_HEAL, SIGN, cleanSignText, cleanWords, isCrop, cropStage, cropWet, CROP_RIPE, CROP_WET, makeBlock, blockMeta, toggleDoorValue, isFlower, flowerFits, FLOWER_POT, stack, storeOf } from './blocks.js';
 import { sanitizeLook, cleanName, randomLook, PREMIUM_HAIR, PREMIUM_HATS, hairItem, costumeItem } from './avatar.js';
 import { generateWorld, helipadBlocks, upgradeLamps, buildLandmarks, buildLake, orientRoadLines, buildStore, furnishHouses, furnishTowers, elevatorTowers, buildOuterTowers } from './worldgen.js';
 import { buildSecretBase, hideSecretFiles, AGENCY, AGENT_SPOT, FILES_NEEDED, FILE_HINTS, inZone } from './secretbase.js';
@@ -28,6 +28,7 @@ import { buildHospital, HEAL_COINS, RESCUE_COINS } from './hospital.js';
 import { Fares } from './fares.js';
 import { MEADOW_BUILDERS, MAZE_COINS, buildMeadowPaths, pavePath } from './meadows.js';
 import { buildLibrary, BOOK_IDS, MAX_BOOKS } from './library.js';
+import { pickGift, ERRAND_COINS, ERRAND_LATE } from './outings.js';
 import { buildMountain } from './mountain.js';
 import { findSecrets, SECRET_COINS, ALL_SECRETS_COINS, SECRET_REACH } from './secrets.js';
 import { buildSchool, QUIZ, QUIZ_COINS, QUIZ_DAILY, DESKS_IN_DOORWAYS, schoolFrame } from './school.js';
@@ -443,6 +444,8 @@ export class GameRoom {
         tacos: Number.isInteger(w.tacos) && w.tacos > 0 ? w.tacos : 0,
         secrets: Array.isArray(w.secrets) ? w.secrets.filter(k => typeof k === 'string').slice(0, 40).map(k => k.slice(0, 20)) : [], // (the secret spots they've found: secrets.js)
         books: Array.isArray(w.books) ? [...new Set(w.books.filter(id => BOOK_IDS.includes(id)))].slice(0, MAX_BOOKS) : [], // (the library books they've checked out)
+        // (Someone in their family out shopping for them: outings.js.)
+        errand: w.errand && typeof w.errand === 'object' && SHOP_ITEMS.some(([i]) => i === w.errand.item) ? { who: String(w.errand.who || '').slice(0, 16), item: w.errand.item, change: Math.max(0, Math.min(50, Math.floor(Number(w.errand.change) || 0))), at: Number(w.errand.at) || 0 } : undefined,
         maze: typeof w.maze === 'string' ? w.maze.slice(0, 10) : '', // (the last day they found the middle of the hedge maze)
         noAsk: Array.isArray(w.noAsk) ? w.noAsk.filter(k => typeof k === 'string').slice(0, 50) : [], // (people who can't ask your bodyguards to let them in)
         challenges: Array.isArray(w.challenges) ? w.challenges.filter(id => CHALLENGES.some(c => c.id === id)) : [], // Builder Bea's cards done
@@ -2306,6 +2309,33 @@ export class GameRoom {
     return !!(r && p && p[0] >= r[0] - 2 && p[0] <= r[2] + 3 && p[2] >= r[1] - 2 && p[2] <= r[3] + 3);
   }
 
+  // Someone back from shopping for `key` (or out too long: see updateErrands). n: who brought it.
+  deliverErrand(key, n = null) {
+    const w = this.wallets[key], e = w?.errand;
+    if (!e) return;
+    delete w.errand;
+    let change = e.change;
+    const food = SHOP_TOOLS[e.item]?.food;
+    if (food && (w.pantry?.[food] || 0) < MAX_PANTRY) {
+      w.pantry ??= {};
+      w.pantry[food] = (w.pantry[food] || 0) + 1;
+    } else if (!food && !w.owned.includes(e.item)) w.owned.push(e.item);
+    else change += SHOP_ITEMS.find(([i]) => i === e.item)?.[1] || 0; // (got one already: the coins back)
+    w.coins += change;
+    this.onDirty();
+    if (n) this.npcs.say(n, `🎁 ${pickOne(['Surprise!', 'For you!', 'I\'m home!'])} 🏡`, true);
+    const client = this.clientNamed(key);
+    if (!client) return;
+    this.sendWallet(client);
+    client.send({ t: 'family_gift', who: e.who, item: e.item, change });
+  }
+
+  // Anybody out shopping too long (stuck, or the game restarted while they were out): they're back.
+  updateErrands() {
+    const late = Date.now() - ERRAND_LATE;
+    for (const [key, w] of Object.entries(this.wallets)) if (w.errand && w.errand.at < late) this.deliverErrand(key);
+  }
+
   wallet(client) {
     const w = (this.wallets[nameKey(client.name)] ??= { coins: 0, owned: [], day: '' });
     w.found ??= [];
@@ -3259,6 +3289,27 @@ export class GameRoom {
     },
 
     // Changing your family (names, looks, how many of them).
+    // Sending one of your family shopping (since v1.3): some coins, and they bring you
+    // something home (outings.js).
+    family_errand(client, { i, coins }) {
+      const w = this.wallet(client);
+      if (!w.owned.includes('family') || !Number.isInteger(i) || !w.family?.[i] || !ERRAND_COINS.includes(coins) || !this.allow(client, 'errand', 0.5, 2)) return;
+      const reply = text => client.send({ t: 'chat', system: true, text });
+      if (w.errand) return reply('🛒⏳');
+      if (w.coins < coins) return reply(`🪙 ${coins}`);
+      const key = nameKey(client.name), n = this.npcs.familyMember(key, i);
+      const outings = this.npcs.outings;
+      const gift = pickGift(w, coins, store => !!outings.spotForStore(store));
+      if (!gift) return reply('🛒🤷');
+      const [item, price] = gift;
+      w.coins -= coins;
+      w.errand = { who: w.family[i].name, item, change: coins - price, at: Date.now() };
+      this.sendWallet(client);
+      this.onDirty();
+      if (n && !n.trip && outings.start(n, outings.spotForStore(storeOf(item)), key)) this.npcs.say(n, `🛒 ${pickOne(['Back soon! 👋', 'On my way! 🚶', 'Okay! 😊'])}`, true);
+      else w.errand.at -= ERRAND_LATE - 20 * 1000; // (can't get out from here: back in a moment anyway)
+    },
+
     family(client, { members }) {
       const w = this.wallet(client);
       if (!w.owned.includes('family') || !this.allow(client, 'family', 1, 3)) return;
@@ -3270,7 +3321,6 @@ export class GameRoom {
       client.send({ t: 'chat', system: true, text: '🏡 ✓' });
     },
 
-    // Right-clicking one of the town's people.
     // The library: check a book out (up to MAX_BOOKS), or bring one back. Only in the library.
     book_out(client, { id }) {
       if (!BOOK_IDS.includes(id) || !this.allow(client, 'book', 2, 4) || !this.atLibrary(client)) return;
@@ -3290,6 +3340,7 @@ export class GameRoom {
       this.onDirty();
     },
 
+    // Right-clicking one of the town's people.
     npc_talk(client, { id }) {
       if (this.allow(client, 'talk', 1, 3)) this.npcs.onTalk(client, num(id));
     },
@@ -4763,6 +4814,10 @@ export class GameRoom {
       this.fares.update();
       this.updateMaze();
       this.updateSecrets();
+    }
+    if (!(t.errands > 0)) {
+      t.errands = 10;
+      this.updateErrands();
     }
     if (!(t.rocket > 0)) {
       t.rocket = 0.5;
