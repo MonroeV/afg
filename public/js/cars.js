@@ -1329,7 +1329,7 @@ export class Cars {
     car.targetH = h;
     if (!driver) {
       car.speed = car.steer = 0;
-      car.siren = car.kind === 'police' && siren ? 1 : 0; // (police lights stay on, parked)
+      car.siren = (car.kind === 'police' || car.kind === 'firetruck') && siren ? 1 : 0; // (police and fire lights stay on, parked)
     }
   }
 

@@ -2816,9 +2816,9 @@ export class GameRoom {
     v.driver = 0;
     v.idleAt = Date.now();
     v.speed = v.steer = v.pitch = v.roll = v.rotor = 0;
-    // (A police car's flashing lights stay on when you get out, if they were on: only the siren
-    // stops. The camper's roof and such go back down.)
-    if (v.kind !== 'police') v.siren = 0;
+    // (A police car's or fire truck's flashing lights stay on when you get out, if they were on:
+    // only the siren (and the hose) stops. The camper's roof and such go back down.)
+    v.siren = v.siren && (v.kind === 'police' || v.kind === 'firetruck') ? 1 : 0;
     // An airplane in the air with nobody flying it: down it goes (see updateFalling)!
     if (VEHICLES[v.kind].plane && this.airborne(v)) {
       const vel = numbers(bail?.vel, 3) || v.vel || [0, 0, 0];

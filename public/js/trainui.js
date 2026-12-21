@@ -11,13 +11,14 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   TRACKS, lineRange, TRACK_Y, FLOOR_Y, trainsOn, CARS, CAR_LENGTH, CAR_WIDTH, CAR_HEIGHT, DOOR_AT, DOOR_WIDTH, PLATFORM_Y,
-  carBack, trackPoint, timetables, trainAt, nextTrain, TUBE, stationSpans,
+  carBack, trackPoint, timetables, trainAt, nextTrain, TUBE, stationSpans, layout,
 } from './shared/train.js';
 
 const SEG = 2; // (track pieces, blocks long)
 const TUBE_SEG = 3; // (tunnel pieces)
 const L = CAR_LENGTH, W = CAR_WIDTH, T = 0.1; // (a car's length, width, and its walls' thickness)
 const ROOF = FLOOR_Y + CAR_HEIGHT; // (the underside of the roof, above TRACK_Y)
+const RECTS = new WeakMap(); // (each subway station's land)
 const SEE = 260; // (trains farther away than this aren't drawn)
 const NO_WORLD = { cellBoxes() {}, get: () => 0, isSolid: () => false }; // (inside a moving car: just the car)
 
@@ -86,6 +87,7 @@ export class LoopExpress {
     this.t = null;
     this.buildTracks();
     this.buildTubes();
+    this.buildScreenDoors();
     for (let ti = 0; ti < TRACKS.length; ti++) for (let k = 0; k < trainsOn(TRACKS[ti]); k++) for (let c = 0; c < CARS; c++) this.cars.push({ track: ti, k, c });
     this.draw = carMeshes(scene, this.cars.length);
   }
@@ -102,7 +104,113 @@ export class LoopExpress {
       this.trackShown[ti] = !!range;
     });
     this.layTubes();
+    this.layScreenDoors();
     this.below = undefined; // (update redoes which bits show)
+  }
+
+  // Screen doors (since v1.5, like the subways in Korea): a glass wall all along each side of a
+  // platform, so nobody can walk (or fall) onto the tracks, with sliding glass doors right where
+  // the train's doors stop. They open with the train's. Two instanced meshes for every station
+  // (glass, and the frames), drawn only when you're underground.
+  buildScreenDoors() {
+    const n = 1600, box = new THREE.BoxGeometry(1, 1, 1);
+    this.sdGlass = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ color: 0xbfe6f5, transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.3, depthWrite: false }), n);
+    this.sdFrame = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0.4 }), n);
+    for (const mesh of [this.sdGlass, this.sdFrame]) {
+      mesh.count = 0;
+      mesh.frustumCulled = false;
+      mesh.visible = false;
+      this.scene.add(mesh);
+    }
+    this.sides = []; // a platform side: { st, ti, x, z, gaps: [{ lo, hi, glass, frame, open }], walls, shut }
+  }
+
+  layScreenDoors() {
+    const m = new THREE.Matrix4(), c = new THREE.Color(), [silver, dark, yellow] = [0x9aa3ad, 0x2b2f35, 0xffc928];
+    const FLOOR = PLATFORM_Y + 1, TOP = TUBE.y1, DOOR = FLOOR + 2.3, HEAD = DOOR + 0.4, TH = 0.08;
+    let g = 0, f = 0;
+    this.sides = [];
+    const put = (mesh, i, color, a0, a1, y0, y1, cm, ax) => {
+      const [la, lc] = [a1 - a0, TH], [ma, mc] = [(a0 + a1) / 2, cm];
+      m.makeScale(ax ? la : lc, y1 - y0, ax ? lc : la).setPosition(ax ? ma : mc, (y0 + y1) / 2, ax ? mc : ma);
+      if (i >= mesh.instanceMatrix.count) return i;
+      mesh.setMatrixAt(i, m);
+      if (color !== null) mesh.setColorAt(i, c.set(color));
+      return i + 1;
+    };
+    for (const st of this.stations) {
+      if (!st.under) continue;
+      const { room, cell } = layout(st), ax = !!st.ax, lo = room[0], hi = room[1] + 1;
+      TRACKS.forEach((track, ti) => {
+        const leg = this.tables[ti].legs.find(l => l.station === st.id);
+        if (!leg) return;
+        // (Which side of the island this track's on: the wall goes just inside the platform's edge.)
+        const p = trackPoint(leg.s0, track), across = ax ? p.z : p.x;
+        const cm = across < st.across ? st.across + 0.1 : st.across + 2.9;
+        const doors = [];
+        for (let k = 0; k < CARS; k++)
+          for (const dz of DOOR_AT) {
+            const q = trackPoint(leg.s0 - carBack(k) + dz, track), a = ax ? q.x : q.z;
+            if (a - DOOR_WIDTH / 2 > lo && a + DOOR_WIDTH / 2 < hi) doors.push(a);
+          }
+        doors.sort((a, b) => a - b);
+        const side = { st, ti, gaps: [], walls: [], shut: true, open: -1 };
+        // The fixed glass between the doors, a frame round each door, a band over them all, and
+        // glass on up to the ceiling.
+        let from = lo;
+        const wallBox = (a0, a1, y1) => {
+          const [x0, z0] = ax ? [a0, cm - 0.1] : [cm - 0.1, a0], [x1, z1] = ax ? [a1, cm + 0.1] : [cm + 0.1, a1];
+          return [x0, FLOOR, z0, x1, y1, z1];
+        };
+        for (const a of [...doors, Infinity]) {
+          const g0 = Math.min(a - DOOR_WIDTH / 2, hi), g1 = a + DOOR_WIDTH / 2;
+          if (g0 > from) {
+            g = put(this.sdGlass, g, null, from, g0, FLOOR, DOOR, cm, ax);
+            side.walls.push(wallBox(from, g0, TOP));
+          }
+          if (a === Infinity) break;
+          for (const e of [g0, g1]) f = put(this.sdFrame, f, silver, e - 0.06, e + 0.06, FLOOR, DOOR, cm, ax);
+          side.walls.push(wallBox(g0, g1, TOP).map((v, i) => (i === 1 ? DOOR : v))); // (over the door)
+          side.gaps.push({ a, glass: g, frame: f, box: wallBox(g0, g1, DOOR) });
+          g += 2; // (the two doors: placed by moveScreenDoors)
+          f += 2;
+          from = g1;
+        }
+        f = put(this.sdFrame, f, dark, lo, hi, DOOR, HEAD, cm, ax);
+        f = put(this.sdFrame, f, yellow, lo, hi, FLOOR, FLOOR + 0.06, cm, ax); // (a yellow line along the bottom)
+        g = put(this.sdGlass, g, null, lo, hi, HEAD, TOP, cm, ax);
+        Object.assign(side, { cm, ax, x: cell(st.a0 + 13, st.across)[0], z: cell(st.a0 + 13, st.across)[1] });
+        this.sides.push(side);
+      });
+    }
+    this.sdGlass.count = Math.min(g, this.sdGlass.instanceMatrix.count);
+    this.sdFrame.count = Math.min(f, this.sdFrame.instanceMatrix.count);
+    for (const side of this.sides) this.moveScreenDoors(side, 0);
+    this.sdFrame.instanceColor && (this.sdFrame.instanceColor.needsUpdate = true);
+  }
+
+  // A side's doors, open (0 shut to 1 open): each slides away from the middle of its doorway.
+  moveScreenDoors(side, open) {
+    if (side.open === open) return;
+    side.open = open;
+    side.shut = open < 0.75;
+    const m = this.m2 ??= new THREE.Matrix4(), c = this.c2 ??= new THREE.Color(0xd8463c);
+    const FLOOR = PLATFORM_Y + 1, H = 2.3, half = DOOR_WIDTH / 2, { cm, ax } = side;
+    for (const gap of side.gaps) {
+      if (gap.glass + 1 >= this.sdGlass.instanceMatrix.count || gap.frame + 1 >= this.sdFrame.instanceMatrix.count) continue;
+      [-1, 1].forEach((s, j) => {
+        const mid = gap.a + s * (half / 2 + open * half * 0.95);
+        m.makeScale(ax ? half : 0.06, H, ax ? 0.06 : half).setPosition(ax ? mid : cm, FLOOR + H / 2, ax ? cm : mid);
+        this.sdGlass.setMatrixAt(gap.glass + j, m);
+        // (A red edge where the two doors meet, so you can see where they are.)
+        const edge = gap.a + s * (0.05 + open * half * 0.95);
+        m.makeScale(ax ? 0.1 : 0.1, H, ax ? 0.1 : 0.1).setPosition(ax ? edge : cm, FLOOR + H / 2, ax ? cm : edge);
+        this.sdFrame.setMatrixAt(gap.frame + j, m);
+        this.sdFrame.setColorAt(gap.frame + j, c);
+      });
+    }
+    this.sdGlass.instanceMatrix.needsUpdate = this.sdFrame.instanceMatrix.needsUpdate = true;
+    if (this.sdFrame.instanceColor) this.sdFrame.instanceColor.needsUpdate = true;
   }
 
   // The tunnels (since v1.4): a long tube round each track (open at the ends of each piece, so
@@ -231,9 +339,17 @@ export class LoopExpress {
     const below = viewer.y < 0.5 || !!this.aboard;
     if (below !== this.below) {
       this.below = below;
-      this.tube.visible = below;
+      this.tube.visible = this.sdGlass.visible = this.sdFrame.visible = below;
       this.trackMeshes.forEach((meshes, ti) => meshes.forEach(mesh => (mesh.visible = below && this.trackShown[ti])));
     }
+    // (The screen doors of the platforms near you open and shut with their trains.)
+    if (below)
+      for (const side of this.sides) {
+        if (Math.abs(side.x - viewer.x) > 40 || Math.abs(side.z - viewer.z) > 40) continue;
+        let open = 0;
+        for (const tr of this.trains[side.ti]) if (tr.station === side.st.id) open = tr.doors;
+        this.moveScreenDoors(side, open);
+      }
     // (All the cars are drawn together: one batch of bodies, one of windows, of doors, of noses.)
     const { body, glass, lamp, doors, noses } = this.draw, m = this.m ??= new THREE.Matrix4(), d = this.d ??= new THREE.Matrix4();
     const q = this.q ??= new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), none = new THREE.Vector3(0, 0, 0);
@@ -427,6 +543,12 @@ export class LoopExpress {
       if (car.v > 0 || car.x === undefined || Math.abs(car.x - p.x) > 10 || Math.abs(car.z - p.z) > 10) continue;
       for (const b of BOXES[car.open]) out.push(worldBox(b, car.x, car.z, car.yaw));
     }
+    // (The platforms' screen doors: the glass walls, and the doorways while they're shut.)
+    for (const side of this.sides) {
+      if (Math.abs(side.x - p.x) > 24 || Math.abs(side.z - p.z) > 24 || p.y > 0) continue;
+      out.push(...side.walls);
+      for (const gap of side.gaps) if (side.shut) out.push(gap.box);
+    }
     return out;
   }
 
@@ -465,6 +587,14 @@ export class LoopExpress {
       return car.v === 0 && car.doors > 0 ? `🚆 ${next?.icon || ''} ${next?.name || ''} · 🚪 Walk out to get off` : `🚆 ⏭️ ${next?.icon || ''} ${next?.name || ''}`;
     }
     const p = player.pos;
+    // (A subway station: anywhere in it, down the stairs, or at its entrance up in the street.)
+    if (p.y > PLATFORM_Y + 0.5 && p.y < 3)
+      for (const st of this.stations) {
+        if (!st.under) continue;
+        let r = RECTS.get(st);
+        if (!r) RECTS.set(st, (r = layout(st).rect)); // (kept aside: the station's own record is the server's in single player)
+        if (p.x > r[0] - 4 && p.x < r[2] + 5 && p.z > r[1] - 4 && p.z < r[3] + 5) return `🚇 ${st.icon} · ${this.times(st, t)}`;
+      }
     if (p.y < PLATFORM_Y + 0.5 || p.y > PLATFORM_Y + 3) return '';
     const st = this.stationNear(p.x, p.z, 16);
     return st ? `🚉 ${st.icon} · ${this.times(st, t)}` : '';

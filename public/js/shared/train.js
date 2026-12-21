@@ -301,7 +301,7 @@ export function lineRange(stations, ti) {
 // two more each end, and the stairs up from one end (UP of them, in the platform's columns: the
 // last one in the ground layer itself, so its top is the street).
 
-function layout(st) {
+export function layout(st) {
   const { ax, a0, across, end } = st;
   const cell = (a, c) => (ax ? [a, c] : [c, a]);
   const room = [a0 - 2, a0 + PLATFORM + 1]; // (along: the room's ends)

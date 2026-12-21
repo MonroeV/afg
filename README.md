@@ -326,6 +326,13 @@ customize your character, drive cars, build anything and play with friends.
   (walls hide it: you have to go looking). Each player finds each one once (`shared/secrets.js`,
   `secretsui.js`). Since v1.1 there are two more on Misty Mountain: its snowy peak, and the cave
   behind the waterfall.
+- **Subway screen doors** 🚪 (since v1.5): like the subways in Korea, a glass wall runs along both
+  sides of every platform, so nobody can walk or fall onto the tracks. Its sliding glass doors
+  (red edges) line up with the train's doors and open and shut with them. The hint with when the
+  next trains come (🚇 ⛳ · 🚆 21s · 🚆 🚪) now shows anywhere in a station: at the entrance in
+  the street, on the stairs and on the platform.
+- **Fire truck lights stay on** 🚒 (since v1.5): like the police cars, if you get out of a fire
+  truck with its lights on, they keep flashing (the siren and hose stop).
 - **The Subway** 🚇 (since v1.4): the Loop Express and the City Line now run **underground**, in
   tunnels. Each station is a white entrance at the street with lanterns and a 🚇 sign, and **stairs
   down** to a tiled hall with an island platform, lamps, benches and the station's name. Trains

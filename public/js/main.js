@@ -3232,7 +3232,7 @@ function leaveCar(tell = false) {
   kartUI?.reset();
   car.driver = 0;
   car.speed = car.steer = 0;
-  if (car.kind !== 'police') car.siren = 0; // (the police lights stay on: just the siren stops)
+  car.siren = car.siren && (car.kind === 'police' || car.kind === 'firetruck') ? 1 : 0; // (police and fire lights stay on: just the siren and hose stop)
   car.braking = car.reversing = false;
   if (car.kind === 'rv' && tell) enterRV(car, 'cab'); // (out of the RV's driver's seat: still inside it)
   else if (bail && !heli) bailOut(car);
