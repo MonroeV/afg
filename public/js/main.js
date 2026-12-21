@@ -6905,8 +6905,8 @@ function frame(timestamp) {
           break;
         }
       // (Never inside the ground, even if a hole grew back over us a moment ago. Deep water's fine:
-      // that's swimming.)
-      if (player.pos.y < 0 && !(player.pos.y >= -WATER_DEPTH - 0.01 && world.deepWater(Math.floor(player.pos.x), Math.floor(player.pos.z))) && world.isSolid(Math.floor(player.pos.x), Math.floor(player.pos.y + 0.05), Math.floor(player.pos.z))) {
+      // that's swimming. So is a subway train, in its tunnel.)
+      if (player.pos.y < 0 && !loopExpress.riding && !(player.pos.y >= -WATER_DEPTH - 0.01 && world.deepWater(Math.floor(player.pos.x), Math.floor(player.pos.z))) && world.isSolid(Math.floor(player.pos.x), Math.floor(player.pos.y + 0.05), Math.floor(player.pos.z))) {
         let y = Math.floor(player.pos.y + 0.05);
         while (y < 0 && world.isSolid(Math.floor(player.pos.x), y, Math.floor(player.pos.z))) y++;
         player.pos.y = y;

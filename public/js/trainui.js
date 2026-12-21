@@ -20,7 +20,7 @@ const L = CAR_LENGTH, W = CAR_WIDTH, T = 0.1; // (a car's length, width, and its
 const ROOF = FLOOR_Y + CAR_HEIGHT; // (the underside of the roof, above TRACK_Y)
 const RECTS = new WeakMap(); // (each subway station's land)
 const SEE = 260; // (trains farther away than this aren't drawn)
-const NO_WORLD = { cellBoxes() {}, get: () => 0, isSolid: () => false }; // (inside a moving car: just the car)
+const NO_WORLD = { cellBoxes() {}, get: () => 0, isSolid: () => false, deepWater: () => false }; // (no water in a car: down in the subway you're below the water line) // (inside a moving car: just the car)
 
 // The benches along each side of a car (x0, x1 across; z0, z1 along), in its own space.
 const BENCHES = [-1, 1].flatMap(sx => [[-1, 1], [L / 2 - 0.85, L / 2 - T], [-L / 2 + T, -L / 2 + 0.85]].map(([z0, z1]) => ({ sx, x0: sx > 0 ? W / 2 - 0.75 : -W / 2 + T, x1: sx > 0 ? W / 2 - T : -W / 2 + 0.75, z0, z1 })));
@@ -502,13 +502,15 @@ export class LoopExpress {
         try {
           player.update(dt, keys);
         } finally {
+          // (Back into the world, whatever happened: never left at the car's own spot, which is
+          // out by the town square.)
           player.world = world;
           player.extraBoxes = extra;
           player.yaw += car.yaw;
+          const [wx, wz] = toWorld(player.pos.x, player.pos.z, car.x, car.z, car.yaw), [wvx, wvz] = toWorld(player.vel.x, player.vel.z, 0, 0, car.yaw);
+          player.pos.set(wx, player.pos.y, wz);
+          player.vel.set(wvx, player.vel.y, wvz);
         }
-        const [wx, wz] = toWorld(player.pos.x, player.pos.z, car.x, car.z, car.yaw), [wvx, wvz] = toWorld(player.vel.x, player.vel.z, 0, 0, car.yaw);
-        player.pos.set(wx, player.pos.y, wz);
-        player.vel.set(wvx, player.vel.y, wvz);
         this.aboard.prev = [car.x, car.z, car.yaw];
         return true;
       } else this.aboard.prev = [car.x, car.z, car.yaw];

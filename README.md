@@ -326,6 +326,9 @@ customize your character, drive cars, build anything and play with friends.
   (walls hide it: you have to go looking). Each player finds each one once (`shared/secrets.js`,
   `secretsui.js`). Since v1.1 there are two more on Misty Mountain: its snowy peak, and the cave
   behind the waterfall.
+- **Subway rides fixed** 🚇 (since v1.6): riding a subway train no longer throws you out to the
+  town square. Down in the tunnels, the game was checking for water and for being stuck in the
+  ground while you rode. Now you ride from station to station and walk off on the platform.
 - **Subway screen doors** 🚪 (since v1.5): like the subways in Korea, a glass wall runs along both
   sides of every platform, so nobody can walk or fall onto the tracks. Its sliding glass doors
   (red edges) line up with the train's doors and open and shut with them. The hint with when the
