@@ -293,6 +293,16 @@ function tiles(u, v) {
   return { c, h: grout ? 0 : 0.7 };
 }
 
+// The subway's walls (since v1.4): cream tiles, laid like bricks.
+function subwayTile(u, v) {
+  const row = Math.floor(v * 4), fy = v * 4 - row;
+  const shift = row % 2 ? 0.25 : 0, fx = (u * 2 + shift) % 1;
+  const grout = Math.min(fy, 1 - fy) < 0.03 || Math.min(fx, 1 - fx) < 0.015;
+  const m = fbm(u, v, 8, 4, 141);
+  let c = mixc([0.86, 0.84, 0.76], [0.93, 0.91, 0.84], m);
+  if (grout) c = [0.7, 0.69, 0.65];
+  return { c, h: grout ? 0 : 0.7 };
+}
 
 function doorPanel(u, v, top) {
   // Vertical boards with a frame; the top half has a 4-pane window (transparent).
@@ -637,6 +647,7 @@ const GENERATORS = {
   lamp,
   bounce,
   tiles,
+  subway_tile: subwayTile,
   door_bottom: (u, v) => doorPanel(u, v, false),
   door_top: (u, v) => doorPanel(u, v, true),
   asphalt,
@@ -682,7 +693,7 @@ const GENERATORS = {
 
 const NORMAL_STRENGTH = {
   grass_top: 2, dirt: 3, stone: 3, cobble: 5, brick: 4, planks: 3, drawbridge: 3, log_side: 4, log_top: 2,
-  sand: 2, metal: 4, tiles: 3, lamp: 2, bounce: 2, leaves: 2,
+  sand: 2, metal: 4, tiles: 3, subway_tile: 2, lamp: 2, bounce: 2, leaves: 2,
   door_bottom: 3, door_top: 3, garage: 3, asphalt: 2, sidewalk: 3, roof: 4, rainbow: 2, water: 1,
 };
 

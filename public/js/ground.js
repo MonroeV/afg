@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { lampLit } from './lightpools.js';
 import { WORLD, SNOW_LINE, WATER_DEPTH } from './shared/blocks.js';
-import { TUNNEL_TOP, TUNNEL_BOTTOM, tunnelKey, earthAt } from './shared/underground.js';
+import { TUNNEL_TOP, TUNNEL_BOTTOM, tunnelKey, earthAt, SUBWAY, SUBWAY_PORTALS } from './shared/underground.js';
 
 // The six sides of an underground cell: the direction to the neighbor, and the face's corners
 // (seen from inside the cell, so the tunnel's walls face into it).
@@ -64,6 +64,11 @@ export class Ground {
       bedrock: new THREE.MeshStandardMaterial({ map: textures.bedrock.map, normalMap: textures.bedrock.normalMap, roughness: 0.9, side: THREE.DoubleSide }),
     };
     this.tunnelMaterials.lamp = new THREE.MeshBasicMaterial({ color: 0xfff2c4, side: THREE.DoubleSide });
+    // The subway's stations (since v1.4: open for everyone, see SUBWAY in underground.js): tiled
+    // walls and ceiling, a concrete floor.
+    this.tunnelMaterials.tile = new THREE.MeshStandardMaterial({ map: textures.subway_tile.map, normalMap: textures.subway_tile.normalMap, roughness: 0.5, color: 0xffffff, side: THREE.DoubleSide });
+    this.tunnelMaterials.floor = new THREE.MeshStandardMaterial({ map: textures.concrete.map, normalMap: textures.concrete.normalMap, roughness: 0.9, color: 0x9a9ea4, side: THREE.DoubleSide });
+    this.subwayHoles = new Set(); // "x,z": the tops of the subway's stairs (the grass isn't drawn there)
     this.tunnelChunks = new Map(); // chunk -> its meshes
     this.tunnelIndex = new Map(); // chunk -> the tunnels in it ("x,y,z")
     this.dirtyChunks = new Set(); // chunks to draw again
@@ -81,6 +86,24 @@ export class Ground {
     this.rebuildTunnels();
   }
 
+  // The subway's stations (from SUBWAY, once it's set): drawn like tunnels, for everyone.
+  setSubway() {
+    this.subwayHoles = new Set();
+    for (const k of SUBWAY) {
+      const [x, y, z] = k.split(',').map(Number);
+      if (y === -1) this.subwayHoles.add(`${x},${z}`);
+    }
+    this.remark();
+    this.rebuild();
+    this.rebuildTunnels();
+  }
+  isHole(k) {
+    return this.holes.has(k) || this.subwayHoles.has(k);
+  }
+  isTunnel(k) {
+    return this.tunnels.has(k) || SUBWAY.has(k);
+  }
+
   // ---------- Tunnels ----------
   // Drawn in chunks (32 x 32 blocks: since v0.90, when the tunnel borer came, digging along fast),
   // so digging or filling a spot only draws its own chunk again. The chunks to draw again are
@@ -90,8 +113,9 @@ export class Ground {
   rebuildTunnels() {
     for (const k of [...this.tunnelChunks.keys()]) this.dropTunnelChunk(k);
     this.tunnelIndex = new Map();
-    for (const k of this.tunnels) {
-      const [x, , z] = k.split(',').map(Number);
+    for (const k of [...this.tunnels, ...SUBWAY]) {
+      const [x, y, z] = k.split(',').map(Number);
+      if (y > TUNNEL_TOP) continue; // (the tops of the stairs: holes)
       const c = tunnelChunk(x, z);
       if (!this.tunnelIndex.has(c)) this.tunnelIndex.set(c, new Set());
       this.tunnelIndex.get(c).add(k);
@@ -105,7 +129,7 @@ export class Ground {
     if (y < -1) {
       const k = tunnelKey(x, y, z), c = tunnelChunk(x, z);
       if (!this.tunnelIndex.has(c)) this.tunnelIndex.set(c, new Set());
-      if (this.tunnels.has(k)) this.tunnelIndex.get(c).add(k);
+      if (this.isTunnel(k)) this.tunnelIndex.get(c).add(k);
       else this.tunnelIndex.get(c).delete(k);
       if (y === TUNNEL_TOP && this.holes.has(`${x},${z}`)) this.holesDirty = true; // (a hole's floor, over the tunnel)
     }
@@ -140,8 +164,9 @@ export class Ground {
       this.tunnelIndex.delete(c);
       return;
     }
-    const parts = { dirt: { pos: [], uv: [], idx: [] }, stone: { pos: [], uv: [], idx: [] }, bedrock: { pos: [], uv: [], idx: [] }, lamp: { pos: [], uv: [], idx: [] } };
-    const solid = (x, y, z) => (y === -1 ? !this.holes.has(`${x},${z}`) : y < TUNNEL_BOTTOM || (y <= TUNNEL_TOP && !this.tunnels.has(tunnelKey(x, y, z))));
+    const parts = { dirt: { pos: [], uv: [], idx: [] }, stone: { pos: [], uv: [], idx: [] }, bedrock: { pos: [], uv: [], idx: [] }, lamp: { pos: [], uv: [], idx: [] }, tile: { pos: [], uv: [], idx: [] }, floor: { pos: [], uv: [], idx: [] } };
+    // (Where the trains' tunnels go on out of a station: no wall there.)
+    const solid = (x, y, z) => (y === -1 ? !this.isHole(`${x},${z}`) : y < TUNNEL_BOTTOM || (y <= TUNNEL_TOP && !this.isTunnel(tunnelKey(x, y, z)) && !SUBWAY_PORTALS.has(tunnelKey(x, y, z))));
     const quad = (p, corners) => {
       const base = p.pos.length / 3;
       for (const c of corners) p.pos.push(c[0], c[1], c[2]);
@@ -150,13 +175,15 @@ export class Ground {
     };
     for (const k of cells) {
       const [x, y, z] = k.split(',').map(Number);
+      const station = SUBWAY.has(k) && !this.tunnels.has(k);
       for (const [[dx, dy, dz], corners] of SIDES) {
         const ny = y + dy;
         if (!solid(x + dx, ny, z + dz)) continue;
-        quad(parts[ny < TUNNEL_BOTTOM ? 'bedrock' : earthAt(ny)], corners.map(([cx, cy, cz]) => [x + cx, y + cy, z + cz]));
+        quad(parts[station ? (dy < 0 ? 'floor' : 'tile') : ny < TUNNEL_BOTTOM ? 'bedrock' : earthAt(ny)], corners.map(([cx, cy, cz]) => [x + cx, y + cy, z + cz]));
+        if (station) continue; // (lit by its own lights)
         // A lamp on the wall: one block up off the floor, every 5 blocks along.
         const along = dx ? z : x;
-        if (dy || ((along % 5) + 5) % 5 || !this.tunnels.has(tunnelKey(x, y - 1, z))) continue;
+        if (dy || ((along % 5) + 5) % 5 || !this.isTunnel(tunnelKey(x, y - 1, z))) continue;
         const cx = x + 0.5 + dx * 0.47, cz = z + 0.5 + dz * 0.47, tx = dz ? 0.12 : 0, tz = dx ? 0.12 : 0;
         quad(parts.lamp, [[cx - tx, y + 0.3, cz - tz], [cx + tx, y + 0.3, cz + tz], [cx + tx, y + 0.62, cz + tz], [cx - tx, y + 0.62, cz - tz]]);
       }
@@ -315,7 +342,7 @@ export class Ground {
       const [x, z] = k.split(',').map(Number);
       BANKS.forEach(([dx, dz], i) => {
         const nk = `${x + dx},${z + dz}`;
-        if (!this.water.has(nk) && !this.holes.has(nk)) cells.push([i, x, z]);
+        if (!this.water.has(nk) && !this.isHole(nk)) cells.push([i, x, z]);
       });
     }
     if (cells.length > this.bankCapacity) {
@@ -353,6 +380,7 @@ export class Ground {
     this.holeData.fill(0);
     for (const k of this.water) this.mark(k);
     for (const k of this.holes) this.mark(k);
+    for (const k of this.subwayHoles) this.mark(k);
   }
 
   setHole(x, z, on) {
@@ -362,11 +390,11 @@ export class Ground {
     else this.holes.delete(k);
     this.mark(k);
     this.holesDirty = true; // (drawn on the next flush)
-    if (this.tunnels.size) this.tunnelChanged(x, -1, z); // (a tunnel's roof opened, or closed)
+    if (this.tunnels.size || SUBWAY.size) this.tunnelChanged(x, -1, z); // (a tunnel's roof opened, or closed)
   }
 
   mark(k) {
-    const v = this.holes.has(k) ? HOLE : this.water.has(k) ? WATER : 0;
+    const v = this.isHole(k) ? HOLE : this.water.has(k) ? WATER : 0;
     const [x, z] = k.split(',').map(Number);
     if (x < WORLD.min || x > WORLD.max || z < WORLD.min || z > WORLD.max) return;
     this.holeData[(z - WORLD.min) * SIZE + (x - WORLD.min)] = v;
@@ -375,7 +403,8 @@ export class Ground {
 
   // Draws every hole again (there are never very many, and they don't change often).
   rebuild() {
-    const n = this.holes.size;
+    const all = this.subwayHoles.size ? [...this.holes, ...this.subwayHoles] : this.holes;
+    const n = this.holes.size + this.subwayHoles.size;
     if (n > this.capacity) {
       for (const m of this.meshes) {
         this.scene.remove(m);
@@ -393,12 +422,12 @@ export class Ground {
     if (!this.meshes.length) return;
     const m = new THREE.Matrix4();
     const counts = [0, 0, 0, 0, 0];
-    for (const k of this.holes) {
+    for (const k of all) {
       const [x, z] = k.split(',').map(Number);
       m.makeTranslation(x, 0, z);
-      if (!this.tunnels.has(tunnelKey(x, TUNNEL_TOP, z))) this.meshes[0].setMatrixAt(counts[0]++, m); // (no floor over a tunnel)
+      if (!this.isTunnel(tunnelKey(x, TUNNEL_TOP, z))) this.meshes[0].setMatrixAt(counts[0]++, m); // (no floor over a tunnel)
       WALLS.forEach(([dx, dz], i) => {
-        if (!this.holes.has(`${x + dx},${z + dz}`)) this.meshes[i + 1].setMatrixAt(counts[i + 1]++, m);
+        if (!this.isHole(`${x + dx},${z + dz}`)) this.meshes[i + 1].setMatrixAt(counts[i + 1]++, m);
       });
     }
     this.meshes.forEach((mesh, i) => {

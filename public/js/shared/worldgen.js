@@ -11,6 +11,8 @@ import { buildChurch } from './church.js';
 import { buildAirport, inApproach } from './airport.js';
 import { buildPark as buildFriendPark } from './park.js';
 import { buildTrainLine } from './train.js';
+import { claimAt } from './claims.js';
+import { TUNNEL_BOTTOM } from './underground.js';
 import { buildFunLand } from './funland.js';
 import { buildZoo } from './zoo.js';
 import { buildFarm } from './farm.js';
@@ -106,10 +108,10 @@ export function generateWorld(seed = 2024) {
 
   const inWorld = (x, z) => x >= WORLD.min && x <= WORLD.max && z >= WORLD.min && z <= WORLD.max;
   const put = (x, y, z, v) => {
-    if (!inWorld(x, z) || y < 0 || y > WORLD.maxY) return;
+    if (!inWorld(x, z) || y < TUNNEL_BOTTOM || y > WORLD.maxY) return; // (underground too: the subway's stations)
     if (v) map.set(`${x},${y},${z}`, v);
     else map.delete(`${x},${y},${z}`);
-    if (y < 6) markLow(x, y, z, !!v);
+    if (y >= 0 && y < 6) markLow(x, y, z, !!v);
   };
   const del = (x, y, z) => {
     if (y >= 0 && y < 6) markLow(x, y, z, false);
@@ -653,7 +655,11 @@ export function generateWorld(seed = 2024) {
   if (mountain) pavePath(mountain.place.gate, getB, (x, y, z, v) => (put(x, y, z, v), markUsed(x, z, x, z)), (x, z) => free(x, z) || rim(x, z));
   const places = { plaza: { x: 0, z: 0 }, store: store?.place || null, tower: towers[0]?.lobby || null, pizza: pizza?.place || null, lodge: frontier.places.lodge, ...far.places, ...(base?.places || {}), ...gas.places, ...shops.places, ...outerShops.places, church: church?.place || null, park: friendPark?.place || null, ...(funLand?.places || {}), ...(zoo?.places || {}), ...(fireStation?.places || {}), ...(dealer?.places || {}), ...(farm?.places || {}), ...(raceway?.places || {}), ...(space?.places || {}), ...(stadium?.places || {}), ...(golf?.places || {}), ...(skatepark?.places || {}), ...(hospital?.places || {}), ...(school?.places || {}), ...(mall?.places || {}), ...(cinema?.places || {}), ...(castle?.places || {}), airport: airport?.place || null, skytowers: outerTowers.towers.length ? { x: outerTowers.towers[0].x, z: outerTowers.towers[0].z, towers: outerTowers.towers } : null, weather: weather?.place || null, buildpark: buildPark?.place || null, ...Object.fromEntries(meadows.map(m => [m.key, m.place])), ...(library?.places || {}), ...Object.fromEntries(homes.map((h, i) => [`home${i + 1}`, h])), agent: AGENT_SPOT };
   // The Loop Express: pillars for its track, and ticket machines at the stops (by the places).
-  const trainLine = buildTrainLine({ get: getB, set: put, canUse: free, places });
+  // (The subway's stations: dug under land none of the places own, roads and all; their stairs
+  // come up on free land.)
+  const placeClaims = [store?.claim, pizza?.claim, ...gas.claims, ...shops.claims, ...outerShops.claims, church?.claim, friendPark?.claim, funLand?.claim, zoo?.claim, fireStation?.claim, dealer?.claim, farm?.claim, raceway?.claim, space?.claim, stadium?.claim, golf?.claim, skatepark?.claim, hospital?.claim, school?.claim, mall?.claim, cinema?.claim, castle?.claim, airport?.claim, ...frontier.claims, ...far.claims, base?.claim, weather?.claim, ...meadows.map(m => m.claim), library?.claim].filter(Boolean);
+  const trainLine = buildTrainLine({ get: getB, set: put, canUse: free, under: (x, z) => !claimAt(placeClaims, x, z), places });
+  for (const c of trainLine.claims) markUsed(c.x0, c.z0, c.x1, c.z1);
   places.train = { stations: trainLine.stations };
   // The three TOP SECRET files (find them all for Top Secret clearance).
   places.files = hideSecretFiles({ get: getB, set: put, canUse: () => true, places });
@@ -714,7 +720,7 @@ export function generateWorld(seed = 2024) {
     const [x, y, z] = k.split(',').map(Number);
     blocks.push([x, y, z, v]);
   }
-  return { blocks, cars: placed, places, claims: [store?.claim, pizza?.claim, ...gas.claims, ...shops.claims, ...outerShops.claims, church?.claim, friendPark?.claim, funLand?.claim, zoo?.claim, fireStation?.claim, dealer?.claim, farm?.claim, raceway?.claim, space?.claim, stadium?.claim, golf?.claim, skatepark?.claim, hospital?.claim, school?.claim, mall?.claim, cinema?.claim, castle?.claim, airport?.claim, ...frontier.claims, ...far.claims, base?.claim, weather?.claim, ...meadows.map(m => m.claim), library?.claim].filter(Boolean), signs: [...meadows.flatMap(m => m.signs), ...posts.signs, ...fishing.signs, ...far.signs, ...(base?.signs || []), ...gas.signs, ...shops.signs, ...(weather?.signs || []), ...(buildPark?.signs || []), ...outer.signs, ...outerShops.signs, ...(church?.signs || []), ...(airport?.signs || []), ...(friendPark?.signs || []), ...(funLand?.signs || []), ...(zoo?.signs || []), ...(fireStation?.signs || []), ...(dealer?.signs || []), ...(farm?.signs || []), ...(raceway?.signs || []), ...(space?.signs || []), ...(stadium?.signs || []), ...(golf?.signs || []), ...(skatepark?.signs || []), ...(hospital?.signs || []), ...(school?.signs || []), ...(mall?.signs || []), ...(cinema?.signs || []), ...(castle?.signs || []), ...trainLine.signs, ...(library?.signs || [])] };
+  return { blocks, cars: placed, places, claims: [...placeClaims, ...trainLine.claims].filter(Boolean), signs: [...meadows.flatMap(m => m.signs), ...posts.signs, ...fishing.signs, ...far.signs, ...(base?.signs || []), ...gas.signs, ...shops.signs, ...(weather?.signs || []), ...(buildPark?.signs || []), ...outer.signs, ...outerShops.signs, ...(church?.signs || []), ...(airport?.signs || []), ...(friendPark?.signs || []), ...(funLand?.signs || []), ...(zoo?.signs || []), ...(fireStation?.signs || []), ...(dealer?.signs || []), ...(farm?.signs || []), ...(raceway?.signs || []), ...(space?.signs || []), ...(stadium?.signs || []), ...(golf?.signs || []), ...(skatepark?.signs || []), ...(hospital?.signs || []), ...(school?.signs || []), ...(mall?.signs || []), ...(cinema?.signs || []), ...(castle?.signs || []), ...trainLine.signs, ...(library?.signs || [])] };
 }
 
 // Saved worlds from before the new lamps: put proper lamp heads on the town's street lamps

@@ -12,9 +12,22 @@ export const MAX_TUNNELS = 80000; // dug-out underground cells in the whole worl
 export const isTunnelY = y => Number.isInteger(y) && y <= TUNNEL_TOP && y >= TUNNEL_BOTTOM;
 export const tunnelKey = (x, y, z) => `${x},${y},${z}`;
 
+// The subway's stations (since v1.4): open underground for everyone, worked out from where the
+// stations are (subwayCells in train.js; set by the server and by everyone's game). "x,y,z",
+// the ground layer (y -1: the tops of the stairs) too. PORTALS: where the trains' tunnels carry
+// on out of a station (solid, but not drawn as earth: the tunnel's there).
+export const SUBWAY = new Set(), SUBWAY_PORTALS = new Set();
+export function setSubway({ cells, portals }) {
+  SUBWAY.clear();
+  SUBWAY_PORTALS.clear();
+  for (const k of cells) SUBWAY.add(k);
+  for (const k of portals) SUBWAY_PORTALS.add(k);
+}
+
 // Is the underground cell (x, y, z) open (dug out)? holes: "x,z" of dug-out ground; tunnels:
-// "x,y,z" of dug-out cells underground.
+// "x,y,z" of dug-out cells underground. (The subway's stations always are.)
 export function openBelow(holes, tunnels, x, y, z) {
+  if (SUBWAY.size && SUBWAY.has(tunnelKey(x, y, z))) return true;
   if (y === -1) return holes.has(`${x},${z}`);
   return isTunnelY(y) && tunnels.has(tunnelKey(x, y, z));
 }

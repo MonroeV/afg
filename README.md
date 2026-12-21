@@ -234,7 +234,8 @@ customize your character, drive cars, build anything and play with friends.
       for whoever's in a fire truck), and whoever puts it out gets 3 🪙. The next call comes a
       minute later. With nobody in a fire truck, a fire still burning soon goes out by itself. The hose also saves burning vehicles, and puts out crashed airplanes. Fire
       Chief Flint is out front
-    - **The Loop Express** 🚆 (since v0.51; two tracks and real stations since v0.55): an
+    - **The Loop Express** 🚆 (since v0.51; two tracks and real stations since v0.55; a subway
+      since v1.4: see **The Subway**): an
       elevated railway all the way round the Outer Loop, high over the outside of the road on
       concrete pillars. There are **two tracks**: on the inner one the trains go round clockwise,
       on the outer one the other way, with **four trains on each track** running to a timetable.
@@ -325,6 +326,13 @@ customize your character, drive cars, build anything and play with friends.
   (walls hide it: you have to go looking). Each player finds each one once (`shared/secrets.js`,
   `secretsui.js`). Since v1.1 there are two more on Misty Mountain: its snowy peak, and the cave
   behind the waterfall.
+- **The Subway** 🚇 (since v1.4): the Loop Express and the City Line now run **underground**, in
+  tunnels. Each station is a white entrance at the street with lanterns and a 🚇 sign, and **stairs
+  down** to a tiled hall with an island platform, lamps, benches and the station's name. Trains
+  come in, open their doors and go on as before (same timetable). The tracks and tunnels are drawn
+  only when you're down there. In saved worlds the old high-up line and its pillars were taken
+  down (only the bits nobody had changed or built on), and a subway station was dug under each old
+  stop where the ground was free (`shared/train.js`, `trainui.js`, `ground.js`).
 - **Town folk out and about** 🛍️ (since v1.3): Ruby, Mr. Bloom, Daisy and Big Tony walk all over
   town, from store to store, to the library (reading at the shelves), the cinema, the mall and the
   park: say hi! They find their way round things; when nobody's near they hurry along. Families
@@ -342,7 +350,7 @@ customize your character, drive cars, build anything and play with friends.
   for the view. The mountain belongs to nobody, so you can visit but not build there
   (`shared/mountain.js`). The new **Waterfall** block (Town tab) is see-through water that moves
   and that you can walk through, for your own falls.
-- **The City Line** 🚉 (since v0.96): a train from the middle of town out to the Outer Loop. A
+- **The City Line** 🚉 (since v0.96; underground since v1.4): a train from the middle of town out to the Outer Loop. A
   🏙️ **City** station high up beside the road east out of town (stairs up from the street), and a
   🔁 **Outer Loop** station at the other end, a short walk from the Loop Express's East Road
   station, to change trains. Two trains, one on each track, go back and forth (a cab at each end),
@@ -1465,7 +1473,7 @@ public/
     churchui.js        The church's meetings: the members, the talks, the gift hunt, the organ and the hymns
     tvgame.js          Block Hopper, the video game on the TV's Game channel
     palui.js           A kid at Friendship Park asking to be your best friend
-    trainui.js         The Loop Express: the tracks and trains you see, their doors, walking on and off, riding
+    trainui.js         The Loop Express: the tracks, tunnels and trains you see, their doors, walking on and off, riding
     funrides.js        Fun Land's roller coaster and Ferris wheel: drawing and riding them
     zooanimals.js      The zoo's animals: their block models, wandering about their pens, feeding them
     farmanimals.js     The farm's animals (cows, horses, sheep, pigs, hens) and the windmill's sails
@@ -1535,7 +1543,7 @@ public/
       church.js        The church: building it, and its meetings (when, who, what's said, the gifts)
       airport.js       The airport: finding room for it, the runway, terminal, tower and hangars
       park.js          Friendship Park: the paths, flowers, trees, swings and slides
-      train.js         The Loop Express (two tracks) and the City Line (two straight ones): the timetable, where the trains are, the stations and pillars
+      train.js         The Loop Express (two tracks) and the City Line (two straight ones): the timetable, where the trains are, the subway stations and their cells (and taking down the old elevated line)
       funland.js       Fun Land: its layout, the bumper car arena, and the coaster's and wheel's shapes
       zoo.js           The zoo: its paths, the seven pens (and what's in them), Zara's hut, the animals' favorite foods
       farm.js          Sunny Acres Farm: fields, barn, silo, windmill, farmhouse, pastures, farm stand, tractors

@@ -1,23 +1,32 @@
-// The Loop Express (since v0.51; two tracks and real stations since v0.55): an elevated railway
-// all the way round the Outer Loop, high over the outside edge of the road on concrete pillars.
+// The Loop Express (since v0.51; two tracks and real stations since v0.55; a subway since v1.4):
+// a railway all the way round the Outer Loop, under the outside edge of the road.
 // There are two tracks side by side: on the inner one the trains go round clockwise (seen from
 // above), on the outer one the other way. Four trains run on each track, to a timetable: each
 // one slows into every station, stops, opens its doors, waits, shuts them and pulls away again.
 // Every player's game works the trains out from the game's clock, so everyone sees the same
 // trains in the same places.
 //
-// The stations are blocks: an island platform between the two tracks (level with the trains'
-// floors), with a roof, lamps, benches and the station's name, and stairs down to the ground.
-// No tickets: walk in through the open doors, ride, and walk out at any station you like (see
-// trainui.js). The track and the trains are drawn by the game (nothing to knock down); the
-// pillars and the stations only ever go on empty land nobody owns.
-import { DAY_LENGTH, makeBlock, SIGN } from './blocks.js';
+// The stations are underground rooms (open for everyone: see SUBWAY in underground.js) with
+// blocks in: an island platform between the two tracks (level with the trains' floors), posts,
+// lights, benches and the station's name, and stairs up to the street. No tickets: walk in
+// through the open doors, ride, and walk out at any station you like (see trainui.js). The
+// track, its tunnels and the trains are drawn by the game (nothing to knock down); the stations
+// only ever go under empty land nobody owns (and then it's theirs).
+import { DAY_LENGTH, makeBlock, SIGN, isDeepWaterValue } from './blocks.js';
+import { tunnelKey } from './underground.js';
 import { RING } from './outerlands.js';
 import { FAR_ROADS } from './frontier.js';
 
-export const TRACK_Y = 12.6; // the top of the track (the trains' wheels run on it)
-export const FLOOR_Y = 0.4; // a car's floor, above TRACK_Y: level with the platforms (y 13)
-export const PLATFORM_Y = 12; // (the platforms' blocks: their tops at y 13)
+// Since v1.4 it's a subway: the trains run in tunnels under the ground (the same way round),
+// and the stations are down there too, with stairs down from the street.
+export const TRACK_Y = -7.4; // the top of the track (the trains' wheels run on it)
+export const FLOOR_Y = 0.4; // a car's floor, above TRACK_Y: level with the platforms (y -7)
+export const PLATFORM_Y = -8; // (the platforms' blocks: their tops at y -7)
+// (Up on pillars, before v1.4: only for taking the old line down.)
+const OLD_TRACK_Y = 12.6, OLD_PLATFORM_Y = 12;
+// The tunnels: three blocks wide round each track, from the track bed up to just under the ground.
+export const TUBE = { half: 1.5, y0: -8, y1: -1 };
+const UP = 7; // (the stairs up from a platform to the street, one block up each)
 export const TRAIN_SPEED = 28; // top speed, blocks a second
 export const ACCEL = 3; // speeding up and slowing down, blocks a second per second
 export const DWELL = 12; // seconds stopped at a station (the doors open for most of it)
@@ -223,29 +232,24 @@ export function trainStops(places) {
   return stops.sort((a, b) => a.s - b.s);
 }
 
-// The blocks: a pillar under each track every so often, and a station by each stop (on empty
-// land nobody owns, along a straight bit of the track as near the stop as there's room). Safe to
-// run again: stations already built stay (`old`), and new places get stations too. Returns the
-// stations, and the signs on them.
-export function buildTrainLine({ get, set, canUse, places, old = [] }) {
-  const empty = (x, z, y0, y1) => {
-    if (!canUse(x, z)) return false;
-    for (let y = y0; y <= y1; y++) if (get(x, y, z)) return false;
-    return true;
-  };
-  // Pillars, along the straight parts.
-  for (const track of LOOP_TRACKS)
-    for (let s = 0; s < track.length; s += 24) {
-      const p = trackPoint(s, track), x = Math.floor(p.x), z = Math.floor(p.z);
-      if (Math.abs(Math.abs(p.x) - Math.abs(p.z)) < R * 2 + 20) continue; // (not round the corners)
-      if (!empty(x, z, 0, Math.ceil(TRACK_Y) + 1)) continue;
-      for (let y = 0; y < Math.floor(TRACK_Y); y++) set(x, y, z, y % 4 === 3 ? 12 : 13);
-    }
+// The stations: one by each stop (under empty land nobody owns, along a straight bit of the
+// track as near the stop as there's room). Safe to run again: stations already built stay
+// (`old`), and new places get stations too. Returns the stations, their signs, and their land.
+// canUse(x, z): free land up top (for the stairs); under(x, z): land nobody owns, to dig under
+// (a road's fine); dug(x, y, z): is that underground cell dug out already (a secret tunnel)?
+export function buildTrainLine({ get, set, canUse, under = canUse, places, old = [], dug = () => false }) {
+  const fits = stationFits(get, canUse, under, dug);
   const all = (Array.isArray(old) ? old : []).filter(st => Number.isFinite(st?.x)).map(st => ({ ...st }));
   const city = all.filter(st => st.line === 'city'), stations = all.filter(st => st.line !== 'city'); // (the City Line's own: kept as they are)
-  const signs = [];
+  const signs = [], claims = [];
   let nextId = all.reduce((m, st) => Math.max(m, st.id + 1), 0);
   const renamed = new Set();
+  const make = (st, icon, name, line) => {
+    const made = { ...st, id: nextId++, icon, name, under: true, ...(line ? { line } : {}) };
+    buildStation(made, set, signs, `🚇 ${icon} ${name}`);
+    claims.push(stationClaim(made));
+    return made;
+  };
   for (const stop of trainStops(places)) {
     // (Already a station by this stop? Then that's it, with its name brought up to date.)
     const have = stations.find(st => Math.abs(mod(st.sc - stop.s + TRACK.length / 2, TRACK.length) - TRACK.length / 2) < MERGE + 30);
@@ -256,47 +260,325 @@ export function buildTrainLine({ get, set, canUse, places, old = [] }) {
       renamed.add(have);
       if (have.name !== name) {
         Object.assign(have, { icon, name });
-        for (const [x, y, z] of have.signs || []) signs.push([x, y, z, `🚉 ${have.icon} ${name}`]);
+        for (const [x, y, z] of have.signs || []) signs.push([x, y, z, `${have.under ? '🚇' : '🚉'} ${have.icon} ${name}`]);
       }
       continue;
     }
-    const st = findStation(stop, stations, empty);
+    const st = findStation(stop, stations, fits);
     if (!st) continue;
-    buildStation(st, set, signs, `🚉 ${stop.icon} ${stop.name}`);
-    const made = { ...st, id: nextId++, icon: stop.icon, name: stop.name };
+    const made = make(st, stop.icon, stop.name);
     stations.push(made);
     renamed.add(made); // (named this time round: another stop sharing it adds its name)
   }
   // The City Line: its two stations (one in the city, one out by the Loop), once there's room
-  // for both; and pillars under it.
+  // for both.
   if (!city.length) {
-    const a = findLineStation(1, empty), b = a && findLineStation(-1, empty, a);
-    if (a && b) {
-      for (const [st, icon, name] of [[a, '🏙️', 'City'], [b, '🔁', 'Outer Loop']]) {
-        buildStation(st, set, signs, `🚉 ${icon} ${name}`);
-        city.push({ ...st, id: nextId++, icon, name, line: 'city' });
-      }
-      for (let ti = LOOP_TRACKS.length; ti < TRACKS.length; ti++)
-        for (const [x, z] of linePillars(ti, city)) {
-          if (!empty(x, z, 0, Math.ceil(TRACK_Y) + 1)) continue;
-          for (let y = 0; y < Math.floor(TRACK_Y); y++) set(x, y, z, pillarBlock(y));
-        }
-    }
+    const a = findLineStation(1, fits), b = a && findLineStation(-1, fits, a);
+    if (a && b) for (const [st, icon, name] of [[a, '🏙️', 'City'], [b, '🔁', 'Outer Loop']]) city.push(make(st, icon, name, 'city'));
   }
-  return { stations: [...stations.sort((a, b) => a.sc - b.sc), ...city], signs };
+  return { stations: [...stations.sort((a, b) => a.sc - b.sc), ...city], signs, claims };
 }
 const pillarBlock = y => (y % 4 === 3 ? 12 : 13);
 
+// A station's land: its room underground and its stairs (nobody builds or digs there).
+export function stationClaim(st) {
+  const { rect } = layout(st);
+  return { owner: 'Subway', key: `subway${st.id}`, x0: rect[0], z0: rect[1], x1: rect[2], z1: rect[3], createdAt: 0, permanent: true };
+}
+
 // The part of a City Line track its trains use (since v0.98): from the back of a train at the
 // first station to the front of one at the last, [from, to] along it. The rest isn't built (no
-// track, no pillars), so it doesn't stick out past the stations. null: no stations.
+// track), so it doesn't stick out past the stations. null: no stations.
 export function lineRange(stations, ti) {
   const ss = (stations || []).map(st => st.s?.[ti]).filter(Number.isFinite);
   if (!ss.length) return null;
   return [Math.max(0, Math.min(...ss) - TRAIN_LENGTH - 1), Math.min(TRACKS[ti].length, Math.max(...ss) + 1)];
 }
-// Where a City Line track's pillars go: every 24 blocks, and one near each end. (all: every 24
-// blocks the whole way, as v0.96 built them.)
+
+// ---------- The stations underground ----------
+// Across the track (c, from `across`): the inner track's three columns, the platform's three
+// (between the tracks), the outer track's three. Along it (a): the platform (PLATFORM long),
+// two more each end, and the stairs up from one end (UP of them, in the platform's columns: the
+// last one in the ground layer itself, so its top is the street).
+
+function layout(st) {
+  const { ax, a0, across, end } = st;
+  const cell = (a, c) => (ax ? [a, c] : [c, a]);
+  const room = [a0 - 2, a0 + PLATFORM + 1]; // (along: the room's ends)
+  const stairA = d => (end > 0 ? a0 + PLATFORM + d : a0 - 1 - d); // (d: 0 at the bottom, UP at the street)
+  const tracks = [across - 3, across - 2, across - 1, across + 3, across + 4, across + 5], island = [across, across + 1, across + 2];
+  // (The land: the room, the stairs and the wall round them up top.)
+  const as = [room[0], room[1], stairA(UP), stairA(-1)], cs = [across - 3, across + 5];
+  const xs = [], zs = [];
+  for (const a of as) for (const c of cs) {
+    const [x, z] = cell(a, c);
+    xs.push(x);
+    zs.push(z);
+  }
+  return { cell, room, stairA, tracks, island, rect: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)] };
+}
+
+// Every open cell of a station underground (add(x, y, z)), and the cells where its tunnels
+// carry on out of it (portal(x, y, z): solid, but not drawn as a wall: the tunnels are there).
+export function stationCells(st, add, portal = () => {}) {
+  const { cell, room, stairA, tracks, island } = layout(st);
+  const stairs = new Set();
+  for (let d = 0; d < UP; d++) stairs.add(stairA(d));
+  for (let a = room[0]; a <= room[1]; a++) {
+    for (const c of tracks) {
+      const [x, z] = cell(a, c);
+      for (let y = PLATFORM_Y; y <= -2; y++) add(x, y, z);
+    }
+    if (stairs.has(a)) continue;
+    const platform = a >= st.a0 && a < st.a0 + PLATFORM;
+    for (const c of island) {
+      const [x, z] = cell(a, c);
+      for (let y = platform ? PLATFORM_Y : PLATFORM_Y + 1; y <= -2; y++) add(x, y, z);
+    }
+  }
+  for (let d = 0; d < UP; d++)
+    for (const c of island) {
+      const [x, z] = cell(stairA(d), c);
+      for (let y = PLATFORM_Y + 1 + d; y <= -1; y++) add(x, y, z);
+    }
+  for (const a of [room[0] - 1, room[1] + 1])
+    for (const c of tracks) {
+      const [x, z] = cell(a, c);
+      for (let y = PLATFORM_Y; y <= -2; y++) portal(x, y, z);
+    }
+}
+
+// All the stations' open cells and portals ("x,y,z"), for SUBWAY (underground.js).
+export function subwayCells(stations) {
+  const cells = new Set(), portals = new Set();
+  for (const st of stations || []) {
+    if (!st?.under || !Number.isFinite(st.a0)) continue;
+    stationCells(st, (x, y, z) => cells.add(tunnelKey(x, y, z)), (x, y, z) => portals.add(tunnelKey(x, y, z)));
+  }
+  return { cells, portals };
+}
+
+// Along each track, the bits inside the stations' rooms: no tunnel drawn there ([from, to]
+// along the track, for trainui.js).
+export function stationSpans(stations, ti) {
+  const track = TRACKS[ti], out = [];
+  for (const st of stations || []) {
+    if (!st?.under || !Number.isFinite(st.s?.[ti])) continue;
+    const { room } = layout(st), mid = st.across + 1.5;
+    const ends = [room[0], room[1] + 1].map(a => (st.ax ? nearestOnTrack(a, mid, track) : nearestOnTrack(mid, a, track)));
+    const [lo, hi] = ends[0] < ends[1] ? ends : [ends[1], ends[0]];
+    if (!track.shuttle && hi - lo > track.length / 2) out.push([hi, track.length], [0, lo]); // (right over the start of the loop)
+    else out.push([lo, hi]);
+  }
+  return out.sort((a, b) => a[0] - b[0]);
+}
+
+// Can a station go here? Its room and stairs under empty land nobody owns (nothing built
+// underground, no secret tunnels, no deep water over it), and up top, room round the top of the
+// stairs.
+function stationFits(get, canUse, under, dug) {
+  return st => {
+    const { cell, room, stairA, island } = layout(st);
+    for (let a = Math.min(room[0], stairA(UP)) - 1; a <= Math.max(room[1], stairA(UP)) + 1; a++)
+      for (let c = st.across - 4; c <= st.across + 6; c++) {
+        const [x, z] = cell(a, c);
+        if (!under(x, z) || isDeepWaterValue(get(x, 0, z))) return false;
+        for (let y = PLATFORM_Y - 1; y <= -1; y++) if (get(x, y, z) || dug(x, y, z)) return false;
+      }
+    // (The stairs come up through the street: nothing in the way there, or round them.)
+    for (let d = -1; d <= UP + 1; d++)
+      for (const c of [island[0] - 1, ...island, island[2] + 1]) {
+        const [x, z] = cell(stairA(d), c);
+        if (!canUse(x, z)) return false;
+        for (let y = 0; y <= 2; y++) if (get(x, y, z)) return false;
+      }
+    return true;
+  };
+}
+
+// A City Line station: from the city end (from = 1) or the Loop end (-1), the first spot along
+// it with room.
+function findLineStation(from, fits, other) {
+  const [t2, t3] = TRACKS.slice(LOOP_TRACKS.length), half = Math.ceil(TRAIN_LENGTH / 2) + 1;
+  const cz = CITY.z, across = Math.floor(cz - 1.5);
+  for (let i = 0; i < 160; i++) {
+    const cx = from > 0 ? CITY.x0 + half + i : CITY.x1 - half - i, a0 = cx - PLATFORM / 2;
+    if (other && Math.abs(other.x - cx) < 120) return null; // (the two ends: well apart)
+    for (const end of [-from, from]) {
+      const st = { x: cx, z: cz, sc: -1, ax: 1, az: 0, ox: 0, oz: 1, a0, across, end };
+      if (!fits(st)) continue;
+      const s = [];
+      for (const [k, track] of [[2, t2], [3, t3]]) s[k] = Math.min(track.length, nearestOnTrack(cx, cz, track) + TRAIN_LENGTH / 2);
+      return { ...st, s };
+    }
+  }
+  return null;
+}
+
+// Somewhere for a station near a stop: a straight bit of track where it fits, not too near
+// another station.
+function findStation(stop, stations, fits) {
+  for (let i = 0; i <= 40; i++) {
+    const shift = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 4, sc = mod(stop.s + shift, TRACK.length);
+    const p = trackPoint(sc), yaw = p.yaw;
+    // (A straight bit: the same way all along, platform, stairs and all.)
+    const reach = PLATFORM / 2 + UP + 6;
+    if ([-reach, -reach / 2, reach / 2, reach].some(d => Math.abs(Math.sin(trackPoint(sc + d).yaw - yaw)) > 1e-3 || Math.abs(Math.cos(trackPoint(sc + d).yaw - yaw) - 1) > 1e-3)) continue;
+    if (stations.some(o => Math.abs(mod(o.sc - sc + TRACK.length / 2, TRACK.length) - TRACK.length / 2) < PLATFORM + 2 * UP + 12)) continue;
+    // The axes: along the track (ax, az), and out across it (ox, oz: away from the middle of the
+    // world, toward the outer track).
+    const ax = Math.round(-Math.sin(yaw)), az = Math.round(-Math.cos(yaw));
+    const ox = Math.abs(p.x) > Math.abs(p.z) ? Math.sign(p.x) : 0, oz = ox ? 0 : Math.sign(p.z);
+    // The platform's middle (between the tracks): 3 across, PLATFORM along.
+    const mx = p.x + ox * (APART / 2), mz = p.z + oz * (APART / 2);
+    const along = ax ? Math.round(mx) : Math.round(mz), across = Math.floor((ox ? mx : mz) - 1.5);
+    const a0 = along - PLATFORM / 2;
+    const [cx, cz] = ax ? [along, across + 1.5] : [across + 1.5, along];
+    for (const end of [1, -1]) {
+      const st = { x: cx, z: cz, ax, az, ox, oz, a0, across, end };
+      if (!fits(st)) continue;
+      // Where each track's trains stop: their middles beside the middle of the platform.
+      const s = LOOP_TRACKS.map(track => mod(nearestOnTrack(cx, cz, track) + TRAIN_LENGTH / 2, track.length));
+      return { ...st, sc: nearestOnTrack(cx, cz), s };
+    }
+  }
+  return null;
+}
+
+// The blocks of a station underground: the platform (stone, yellow edges: mind the gap!), posts,
+// lights, benches, its name, the stairs; and up top, a low wall round the top of the stairs,
+// lanterns, and its name again.
+function buildStation(st, set, signs, text) {
+  const { cell, stairA, island } = layout(st);
+  const { a0 } = st, mid = island[1];
+  const faceDir = (dx, dz) => (dz > 0 ? 0 : dx > 0 ? 1 : dz < 0 ? 2 : 3);
+  const B = { stone: 3, white: 12, yellow: 16, lamp: 41, chair: 60, lantern: 45, tiles: 20 };
+  const P = PLATFORM_Y;
+  const put = (a, y, c, v) => {
+    const [x, z] = cell(a, c);
+    set(x, y, z, v);
+  };
+  const first = signs.length;
+  for (let a = a0; a < a0 + PLATFORM; a++) for (const c of island) put(a, P, c, c === mid ? B.stone : B.yellow);
+  // Posts down the middle (up to the ceiling), lights hanging between, benches facing each track.
+  for (const a of [a0 + 1, a0 + 9, a0 + 16, a0 + PLATFORM - 2]) for (let y = P + 1; y <= -2; y++) put(a, y, mid, B.white);
+  for (const a of [a0 + 5, a0 + 13, a0 + 20]) put(a, -2, mid, B.lamp);
+  for (const a of [a0 + 3, a0 + 12, a0 + 22]) for (const c of [island[0], island[2]]) put(a, -2, c, B.lamp);
+  const [ix, iz] = [-st.ox, -st.oz];
+  for (const [a, out] of [[a0 + 4, 1], [a0 + 6, -1], [a0 + 19, 1], [a0 + 21, -1]]) put(a, P + 1, mid, makeBlock(B.chair, out > 0 ? faceDir(st.ox, st.oz) : faceDir(ix, iz)));
+  // The station's name on the middle post (one each way).
+  for (const [a, out] of [[a0 + 8, -1], [a0 + 10, 1]]) {
+    const [x, z] = cell(a, mid);
+    set(x, P + 3, z, makeBlock(SIGN, out > 0 ? faceDir(st.ox, st.oz) : faceDir(ix, iz)));
+    signs.push([x, P + 3, z, text]);
+  }
+  // The stairs up (three wide; down toward the platform).
+  const dir = st.ax ? [1, 0] : [0, 1], down = st.end > 0 ? [-dir[0], -dir[1]] : dir;
+  for (let d = 0; d < UP; d++) for (const c of island) put(stairA(d), P + 1 + d, c, makeBlock(STAIRS, faceDir(...down)));
+  // Up top: a low wall round the stairwell, lanterns at the top, and the name over the far end.
+  for (let d = -1; d < UP; d++) for (const c of [island[0] - 1, island[2] + 1]) put(stairA(d), 0, c, B.white);
+  for (const c of island) put(stairA(-1), 0, c, B.white);
+  for (const c of [island[0] - 1, island[2] + 1]) put(stairA(UP), 0, c, B.lantern);
+  const [sx, sz] = cell(stairA(-1), mid);
+  set(sx, 1, sz, makeBlock(SIGN, faceDir(-down[0], -down[1])));
+  signs.push([sx, 1, sz, text]);
+  st.signs = signs.slice(first).map(([x, y, z]) => [x, y, z]);
+}
+
+// ---------- The old line, up on pillars (before v1.4) ----------
+
+// What an old station's blocks were (from where it was), each [x, y, z, block]. (Its platform's
+// middle was concrete before v0.55's fix: `alt`.)
+function elevatedBlocks(st) {
+  const out = [], { ax, a0, across, end } = st;
+  const cell = (a, c) => (ax ? [a, c] : [c, a]);
+  const faceDir = (dx, dz) => (dz > 0 ? 0 : dx > 0 ? 1 : dz < 0 ? 2 : 3);
+  const B = { concrete: 13, stone: 3, white: 12, yellow: 16, lamp: 41, chair: 60, lantern: 45 };
+  const P = OLD_PLATFORM_Y, mid = across + 1;
+  const set = (x, y, z, v, alt) => out.push([x, y, z, v, alt]);
+  for (let a = a0; a < a0 + PLATFORM; a++)
+    for (let c = across; c < across + 3; c++) {
+      const [x, z] = cell(a, c);
+      set(x, P, z, c === mid ? B.stone : B.yellow, c === mid ? B.concrete : undefined);
+      set(x, P + 4, z, B.white);
+    }
+  for (const a of [a0 + 1, a0 + 9, a0 + 16, a0 + PLATFORM - 2]) {
+    const [x, z] = cell(a, mid);
+    for (let y = P + 1; y < P + 4; y++) set(x, y, z, B.concrete);
+  }
+  for (const a of [a0 + 5, a0 + 13, a0 + 20]) {
+    const [x, z] = cell(a, mid);
+    set(x, P + 3, z, B.lamp);
+  }
+  const [ix, iz] = [-st.ox, -st.oz];
+  for (const [a, out2] of [[a0 + 4, 1], [a0 + 6, -1], [a0 + 19, 1], [a0 + 21, -1]]) {
+    const [x, z] = cell(a, mid);
+    set(x, P + 1, z, makeBlock(B.chair, out2 > 0 ? faceDir(st.ox, st.oz) : faceDir(ix, iz)));
+  }
+  for (const [a, out2] of [[a0 + 12, -1], [a0 + 13, 1]]) {
+    const [x, z] = cell(a, mid);
+    set(x, P + 3, z, makeBlock(SIGN, out2 > 0 ? faceDir(st.ox, st.oz) : faceDir(ix, iz)));
+  }
+  const down = end > 0 ? [st.ax, st.az] : [-st.ax, -st.az];
+  for (let d = 0; d < STEPS; d++)
+    for (let c = across; c < across + 3; c++) {
+      const a = end > 0 ? a0 + PLATFORM + d : a0 - 1 - d, [x, z] = cell(a, c), y = P - d;
+      set(x, y, z, makeBlock(STAIRS, faceDir(...down)));
+      for (let yy = 0; yy < y; yy++) set(x, yy, z, B.concrete);
+    }
+  const foot = end > 0 ? a0 + PLATFORM + STEPS : a0 - 1 - STEPS;
+  for (const c of [across - 1, across + 3]) {
+    const [x, z] = cell(foot, c);
+    set(x, 0, z, B.lantern);
+  }
+  return out;
+}
+
+// Where the old pillars stood: under the Loop's tracks every 24 blocks along the straight
+// parts, and under the City Line's (as v0.98 left them).
+function oldPillars(stations) {
+  const out = [];
+  for (const track of LOOP_TRACKS)
+    for (let s = 0; s < track.length; s += 24) {
+      const p = trackPoint(s, track);
+      if (Math.abs(Math.abs(p.x) - Math.abs(p.z)) < R * 2 + 20) continue;
+      out.push([Math.floor(p.x), Math.floor(p.z)]);
+    }
+  const city = (stations || []).filter(st => st.line === 'city' && !st.under);
+  if (city.length >= 2) for (let ti = LOOP_TRACKS.length; ti < TRACKS.length; ti++) out.push(...linePillars(ti, city));
+  return out;
+}
+
+// v1.4: the old line comes down: the old stations (those not underground) and the pillars. Just
+// our own blocks, exactly as we put them, on land nobody owns (anything anyone's changed or put
+// there stays). Returns how many blocks came down, and the old stations' sign spots.
+export function takeDownElevated({ get, remove, canUse, stations }) {
+  let gone = 0;
+  const signs = [];
+  for (const st of stations || []) {
+    if (st.under || !Number.isFinite(st.a0)) continue;
+    for (const [x, y, z, v, alt] of elevatedBlocks(st)) {
+      if (!canUse(x, z)) continue;
+      const have = get(x, y, z);
+      if (have !== v && (alt === undefined || have !== alt)) continue;
+      remove(x, y, z);
+      gone++;
+    }
+    for (const [x, y, z] of st.signs || []) if (!get(x, y, z)) signs.push([x, y, z]);
+  }
+  for (const [x, z] of oldPillars(stations)) {
+    if (!canUse(x, z) || get(x, Math.floor(OLD_TRACK_Y), z)) continue;
+    let ours = true;
+    for (let y = 0; y < Math.floor(OLD_TRACK_Y) && ours; y++) ours = get(x, y, z) === pillarBlock(y);
+    if (!ours) continue;
+    for (let y = 0; y < Math.floor(OLD_TRACK_Y); y++) remove(x, y, z);
+    gone++;
+  }
+  return { gone, signs };
+}
+
+// Where a City Line track's pillars went (before v1.4): every 24 blocks, and one near each end.
+// (all: every 24 blocks the whole way, as v0.96 built them.)
 function linePillars(ti, stations, all = false) {
   const track = TRACKS[ti], r = all ? [0, track.length] : lineRange(stations, ti), out = [];
   if (!r) return out;
@@ -313,9 +595,9 @@ function linePillars(ti, stations, all = false) {
 
 // Worlds from v0.96: their City Line had pillars all along it, out past the stations. Those
 // (just ours: only columns still exactly as built, on land nobody owns) come down, and the ends
-// get theirs. Returns how many came down.
+// get theirs. Returns how many came down. (The old line, up on pillars: see takeDownElevated.)
 export function trimCityLine({ get, set, remove, canUse, stations }) {
-  const city = (stations || []).filter(st => st.line === 'city');
+  const city = (stations || []).filter(st => st.line === 'city' && !st.under);
   if (city.length < 2) return 0;
   let gone = 0;
   for (let ti = LOOP_TRACKS.length; ti < TRACKS.length; ti++) {
@@ -323,133 +605,19 @@ export function trimCityLine({ get, set, remove, canUse, stations }) {
     for (const [x, z] of linePillars(ti, city, true)) {
       if (keep.has(`${x},${z}`) || !canUse(x, z)) continue;
       let ours = true;
-      for (let y = 0; y < Math.floor(TRACK_Y) && ours; y++) ours = get(x, y, z) === pillarBlock(y);
-      if (!ours || get(x, Math.floor(TRACK_Y), z)) continue;
-      for (let y = 0; y < Math.floor(TRACK_Y); y++) remove(x, y, z);
+      for (let y = 0; y < Math.floor(OLD_TRACK_Y) && ours; y++) ours = get(x, y, z) === pillarBlock(y);
+      if (!ours || get(x, Math.floor(OLD_TRACK_Y), z)) continue;
+      for (let y = 0; y < Math.floor(OLD_TRACK_Y); y++) remove(x, y, z);
       gone++;
     }
     for (const [x, z] of linePillars(ti, city)) {
       if (!canUse(x, z)) continue;
       let clear = true;
-      for (let y = 0; y <= Math.ceil(TRACK_Y) + 1 && clear; y++) clear = !get(x, y, z);
-      if (clear) for (let y = 0; y < Math.floor(TRACK_Y); y++) set(x, y, z, pillarBlock(y));
+      for (let y = 0; y <= Math.ceil(OLD_TRACK_Y) + 1 && clear; y++) clear = !get(x, y, z);
+      if (clear) for (let y = 0; y < Math.floor(OLD_TRACK_Y); y++) set(x, y, z, pillarBlock(y));
     }
   }
   return gone;
-}
-
-// A City Line station: from the city end (from = 1) or the Loop end (-1), the first spot along
-// it with room for a platform between its tracks and stairs at one end.
-function findLineStation(from, empty, other) {
-  const [t2, t3] = TRACKS.slice(LOOP_TRACKS.length), half = Math.ceil(TRAIN_LENGTH / 2) + 1;
-  const cz = CITY.z, across = Math.floor(cz - 1.5);
-  for (let i = 0; i < 160; i++) {
-    const cx = from > 0 ? CITY.x0 + half + i : CITY.x1 - half - i, a0 = cx - PLATFORM / 2;
-    if (other && Math.abs(other.x - cx) < 120) return null; // (the two ends: well apart)
-    let ok = true;
-    for (let a = a0; a < a0 + PLATFORM && ok; a++) for (let c = across; c < across + 3 && ok; c++) ok = empty(a, c, PLATFORM_Y - 1, PLATFORM_Y + 5);
-    if (!ok) continue;
-    for (const end of [-from, from]) {
-      const stepA = d => (end > 0 ? a0 + PLATFORM + d : a0 - 1 - d);
-      let room = true;
-      for (let d = 0; d < STEPS && room; d++) for (let c = across; c < across + 3 && room; c++) room = empty(stepA(d), c, 0, PLATFORM_Y + 2);
-      for (let c = across; c < across + 3 && room; c++) room = empty(stepA(STEPS), c, 0, 2);
-      if (!room) continue;
-      const s = [];
-      for (const [k, track] of [[2, t2], [3, t3]]) s[k] = Math.min(track.length, nearestOnTrack(cx, cz, track) + TRAIN_LENGTH / 2);
-      return { x: cx, z: cz, sc: -1, s, ax: 1, az: 0, ox: 0, oz: 1, a0, across, end, steps: [...Array(STEPS)].map((_, d) => [stepA(d), across + 1]) };
-    }
-  }
-  return null;
-}
-
-// Somewhere for a station near a stop: a straight bit of track with empty, unowned land for the
-// platform (up high) and the stairs (down to the ground), not too near another station.
-function findStation(stop, stations, empty) {
-  for (let i = 0; i <= 40; i++) {
-    const shift = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 4, sc = mod(stop.s + shift, TRACK.length);
-    const p = trackPoint(sc), yaw = p.yaw;
-    // (A straight bit: the same way all along, platform, stairs and all.)
-    const reach = PLATFORM / 2 + STEPS + 4;
-    if ([-reach, -reach / 2, reach / 2, reach].some(d => Math.abs(Math.sin(trackPoint(sc + d).yaw - yaw)) > 1e-3 || Math.abs(Math.cos(trackPoint(sc + d).yaw - yaw) - 1) > 1e-3)) continue;
-    if (stations.some(o => Math.abs(mod(o.sc - sc + TRACK.length / 2, TRACK.length) - TRACK.length / 2) < PLATFORM + 2 * STEPS + 10)) continue;
-    // The axes: along the track (ax, az), and out across it (ox, oz: away from the middle of the
-    // world, toward the outer track).
-    const ax = Math.round(-Math.sin(yaw)), az = Math.round(-Math.cos(yaw));
-    const ox = Math.abs(p.x) > Math.abs(p.z) ? Math.sign(p.x) : 0, oz = ox ? 0 : Math.sign(p.z);
-    // The platform's middle (between the tracks), and its cells: 3 across, PLATFORM along.
-    const mx = p.x + ox * (APART / 2), mz = p.z + oz * (APART / 2);
-    const along = ax ? Math.round(mx) : Math.round(mz), across = Math.floor((ox ? mx : mz) - 1.5);
-    const cell = (a, c) => (ax ? [a, c] : [c, a]);
-    const a0 = along - PLATFORM / 2;
-    let ok = true;
-    for (let a = a0; a < a0 + PLATFORM && ok; a++) for (let c = across; c < across + 3 && ok; c++) ok = empty(...cell(a, c), PLATFORM_Y - 1, PLATFORM_Y + 5);
-    if (!ok) continue;
-    // The stairs, at one end or the other (whichever has room).
-    for (const end of [1, -1]) {
-      const stepA = d => (end > 0 ? a0 + PLATFORM + d : a0 - 1 - d);
-      let room = true;
-      for (let d = 0; d < STEPS && room; d++) for (let c = across; c < across + 3 && room; c++) room = empty(...cell(stepA(d), c), 0, PLATFORM_Y + 2);
-      for (let c = across; c < across + 3 && room; c++) room = empty(...cell(stepA(STEPS), c), 0, 2); // (room to walk off the bottom step)
-      if (!room) continue;
-      const [cx, cz] = ax ? [along, across + 1.5] : [across + 1.5, along];
-      // Where each track's trains stop: their middles beside the middle of the platform.
-      const s = LOOP_TRACKS.map(track => mod(nearestOnTrack(cx, cz, track) + TRAIN_LENGTH / 2, track.length));
-      return { x: cx, z: cz, sc: nearestOnTrack(cx, cz), s, ax, az, ox, oz, a0, across, end, steps: [...Array(STEPS)].map((_, d) => cell(stepA(d), across + 1)) };
-    }
-  }
-  return null;
-}
-
-function buildStation(st, set, signs, text) {
-  const { ax, a0, across, end } = st;
-  const cell = (a, c) => (ax ? [a, c] : [c, a]);
-  const faceDir = (dx, dz) => (dz > 0 ? 0 : dx > 0 ? 1 : dz < 0 ? 2 : 3);
-  const B = { concrete: 13, stone: 3, white: 12, yellow: 16, log: 7, lamp: 41, chair: 60, lantern: 45 };
-  const P = PLATFORM_Y, mid = across + 1;
-  // The platform: stone, with yellow lines along both edges (mind the gap!). (Not concrete: a
-  // Concrete block beside a Paint block, with nothing on top, makes a Build Book bed!)
-  for (let a = a0; a < a0 + PLATFORM; a++)
-    for (let c = across; c < across + 3; c++) {
-      const [x, z] = cell(a, c);
-      set(x, P, z, c === mid ? B.stone : B.yellow);
-      set(x, P + 4, z, B.white); // (the roof)
-    }
-  // Posts holding up the roof (down the middle), lamps under it, benches between.
-  for (const a of [a0 + 1, a0 + 9, a0 + 16, a0 + PLATFORM - 2]) {
-    const [x, z] = cell(a, mid);
-    for (let y = P + 1; y < P + 4; y++) set(x, y, z, B.concrete);
-  }
-  for (const a of [a0 + 5, a0 + 13, a0 + 20]) {
-    const [x, z] = cell(a, mid);
-    set(x, P + 3, z, B.lamp);
-  }
-  // (Benches facing each way: toward the inner track and the outer one.)
-  const [ix, iz] = [-st.ox, -st.oz];
-  for (const [a, out] of [[a0 + 4, 1], [a0 + 6, -1], [a0 + 19, 1], [a0 + 21, -1]]) {
-    const [x, z] = cell(a, mid);
-    set(x, P + 1, z, makeBlock(B.chair, out > 0 ? faceDir(st.ox, st.oz) : faceDir(ix, iz)));
-  }
-  // The station's name, under the roof in the middle (one each way).
-  for (const [a, out] of [[a0 + 12, -1], [a0 + 13, 1]]) {
-    const [x, z] = cell(a, mid);
-    set(x, P + 3, z, makeBlock(SIGN, out > 0 ? faceDir(st.ox, st.oz) : faceDir(ix, iz)));
-    signs.push([x, P + 3, z, text]);
-  }
-  st.signs = signs.slice(-2).map(([x, y, z]) => [x, y, z]);
-  // The stairs down (three wide, solid underneath), and lanterns at the bottom.
-  const down = end > 0 ? [st.ax, st.az] : [-st.ax, -st.az];
-  for (let d = 0; d < STEPS; d++)
-    for (let c = across; c < across + 3; c++) {
-      const a = end > 0 ? a0 + PLATFORM + d : a0 - 1 - d, [x, z] = cell(a, c), y = P - d;
-      set(x, y, z, makeBlock(STAIRS, faceDir(...down)));
-      for (let yy = 0; yy < y; yy++) set(x, yy, z, B.concrete);
-    }
-  const foot = end > 0 ? a0 + PLATFORM + STEPS : a0 - 1 - STEPS;
-  for (const c of [across - 1, across + 3]) {
-    const [x, z] = cell(foot, c);
-    set(x, 0, z, B.lantern);
-  }
 }
 
 // (v0.55's stations had concrete down the middle of their platforms, beside the yellow edges:
@@ -458,11 +626,11 @@ function buildStation(st, set, signs, text) {
 export function fixPlatforms({ get, set, stations }) {
   let fixed = 0;
   for (const st of stations || []) {
-    if (!Number.isFinite(st.a0) || !Number.isFinite(st.across)) continue;
+    if (st.under || !Number.isFinite(st.a0) || !Number.isFinite(st.across)) continue;
     for (let a = st.a0; a < st.a0 + PLATFORM; a++) {
       const [x, z] = st.ax ? [a, st.across + 1] : [st.across + 1, a];
-      if (get(x, PLATFORM_Y, z) === 13) {
-        set(x, PLATFORM_Y, z, 3);
+      if (get(x, OLD_PLATFORM_Y, z) === 13) {
+        set(x, OLD_PLATFORM_Y, z, 3);
         fixed++;
       }
     }

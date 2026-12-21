@@ -28,7 +28,7 @@ import { AirportLights } from './airportlights.js';
 import { ANIMALS } from './shared/zoo.js';
 import { FARM_ANIMALS } from './shared/farm.js';
 import { GATE_BLOCK } from './shared/funland.js';
-import { gameTime, STOP_BLOCK } from './shared/train.js';
+import { gameTime, STOP_BLOCK, subwayCells } from './shared/train.js';
 import { DRAWBRIDGE, LEVER } from './shared/drawbridge.js';
 import { meetingAt, meetingOn, isSunday, MEETING_COINS, GIFT_COINS } from './shared/church.js';
 import { generateTextures } from './textures.js';
@@ -89,7 +89,7 @@ import { SecretAgency } from './spy.js';
 import { Weather } from './weather.js';
 import { usesFuel, fillPrice, GAS_CAN_PRICE, PUMP_REACH } from './shared/fuel.js';
 import { TURBO, MAGNET } from './shared/clubs.js';
-import { isTunnelY, earthAt } from './shared/underground.js';
+import { isTunnelY, earthAt, setSubway } from './shared/underground.js';
 import { BadgeBook } from './badges.js';
 import { detectPower, lowerOf, stepDown, LEVELS, LEVEL_NAMES } from './power.js';
 import { HOLIDAYS } from './shared/holidays.js';
@@ -947,6 +947,7 @@ function startGame(welcome, resume = false) {
     clearTreats();
   }
   myId = welcome.id;
+  setSubway(subwayCells(welcome.train)); // (the subway's stations: open underground for everyone)
   if (resume) world.sync(welcome.world);
   else world.load(welcome.world);
   world.loadPaints(welcome.paints);
@@ -954,6 +955,7 @@ function startGame(welcome, resume = false) {
   world.setTunnels(welcome.tunnels || []); // (secret: only Tunnel Diggers get these)
   signs.load(welcome.signs || []);
   ground.set(welcome.holes || []);
+  ground.setSubway();
   ground.setTunnels(world.tunnels);
   avatars.clear();
   for (const p of welcome.players) avatars.add(p);

@@ -1,5 +1,6 @@
-// The Loop Express, as you see it and ride it (see shared/train.js): two tracks high over the
-// Outer Loop, four trains on each, running to the timetable. At each station a train slows in,
+// The Loop Express, as you see it and ride it (see shared/train.js): two tracks under the
+// Outer Loop (a subway since v1.4: in tunnels, drawn here), four trains on each, running to the
+// timetable. At each station a train slows in,
 // stops, slides its doors open (on the platform side), waits, shuts them and pulls away. No
 // tickets: walk in through the open doors, and walk out at whichever station you like.
 //
@@ -10,10 +11,11 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   TRACKS, lineRange, TRACK_Y, FLOOR_Y, trainsOn, CARS, CAR_LENGTH, CAR_WIDTH, CAR_HEIGHT, DOOR_AT, DOOR_WIDTH, PLATFORM_Y,
-  carBack, trackPoint, timetables, trainAt, nextTrain,
+  carBack, trackPoint, timetables, trainAt, nextTrain, TUBE, stationSpans,
 } from './shared/train.js';
 
 const SEG = 2; // (track pieces, blocks long)
+const TUBE_SEG = 3; // (tunnel pieces)
 const L = CAR_LENGTH, W = CAR_WIDTH, T = 0.1; // (a car's length, width, and its walls' thickness)
 const ROOF = FLOOR_Y + CAR_HEIGHT; // (the underside of the roof, above TRACK_Y)
 const SEE = 260; // (trains farther away than this aren't drawn)
@@ -83,6 +85,7 @@ export class LoopExpress {
     this.cars = []; // every car, with where it is now: { track, k, c, x, z, yaw, v, doors, side, open }
     this.t = null;
     this.buildTracks();
+    this.buildTubes();
     for (let ti = 0; ti < TRACKS.length; ti++) for (let k = 0; k < trainsOn(TRACKS[ti]); k++) for (let c = 0; c < CARS; c++) this.cars.push({ track: ti, k, c });
     this.draw = carMeshes(scene, this.cars.length);
   }
@@ -96,8 +99,66 @@ export class LoopExpress {
       if (!track.shuttle) return;
       const range = this.tables[ti].legs.length > 0 && lineRange(this.stations, ti);
       if (range) this.layTrack(ti, ...range);
-      for (const mesh of this.trackMeshes[ti]) mesh.visible = !!range;
+      this.trackShown[ti] = !!range;
     });
+    this.layTubes();
+    this.below = undefined; // (update redoes which bits show)
+  }
+
+  // The tunnels (since v1.4): a long tube round each track (open at the ends of each piece, so
+  // you see along it), grey walls with a light along the top. Not inside the stations (they're
+  // dug out: see ground.js). One instanced mesh for them all.
+  buildTubes() {
+    const { half, y0, y1 } = TUBE, h = y1 - y0;
+    const wall = 0x4a4d52, top = 0x5c6066, floor = 0x2c2e31, lamp = 0xffe9b0;
+    const part = (geo, color) => {
+      const c = new THREE.Color(color), n = geo.attributes.position.count, cols = [];
+      for (let i = 0; i < n; i++) cols.push(c.r, c.g, c.b);
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+      geo.deleteAttribute('uv');
+      return geo;
+    };
+    const geo = mergeGeometries([
+      part(new THREE.PlaneGeometry(half * 2, 1).rotateX(-Math.PI / 2).translate(0, y0 + 0.01, 0), floor),
+      part(new THREE.PlaneGeometry(half * 2, 1).rotateX(Math.PI / 2).translate(0, y1, 0), top),
+      part(new THREE.PlaneGeometry(1, h).rotateY(Math.PI / 2).translate(-half, y0 + h / 2, 0), wall),
+      part(new THREE.PlaneGeometry(1, h).rotateY(-Math.PI / 2).translate(half, y0 + h / 2, 0), wall),
+      part(new THREE.PlaneGeometry(0.35, 0.25).rotateX(Math.PI / 2).translate(0, y1 - 0.02, 0), lamp),
+    ]);
+    const n = TRACKS.reduce((t, track) => t + Math.ceil(track.length / TUBE_SEG) + 64, 0);
+    this.tube = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true }), n);
+    this.tube.count = 0;
+    this.tube.frustumCulled = false;
+    this.tube.visible = false;
+    this.scene.add(this.tube);
+  }
+
+  layTubes() {
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), scale = new THREE.Vector3(1, 1, 1);
+    let i = 0;
+    TRACKS.forEach((track, ti) => {
+      if (!this.trackShown[ti]) return;
+      const range = track.shuttle ? lineRange(this.stations, ti) : [0, track.length];
+      if (!range) return;
+      // (The bits between the stations.)
+      const gaps = [];
+      let from = range[0];
+      for (const [lo, hi] of stationSpans(this.stations, ti)) {
+        if (lo > from) gaps.push([from, Math.min(lo, range[1])]);
+        from = Math.max(from, hi);
+      }
+      if (from < range[1]) gaps.push([from, range[1]]);
+      for (const [a, b] of gaps)
+        for (let s = a; s < b - 0.01 && i < this.tube.instanceMatrix.count; s += TUBE_SEG) {
+          const len = Math.min(TUBE_SEG, b - s), p = trackPoint(s + len / 2, track);
+          q.setFromAxisAngle(up, p.yaw);
+          scale.z = len + 0.04;
+          m.compose(at.set(p.x, 0, p.z), q, scale);
+          this.tube.setMatrixAt(i++, m);
+        }
+    });
+    this.tube.count = i;
+    this.tube.instanceMatrix.needsUpdate = true;
   }
 
   // The tracks: a concrete beam with two rails on top, in short straight pieces (one instanced
@@ -105,6 +166,7 @@ export class LoopExpress {
   buildTracks() {
     const beamMat = new THREE.MeshStandardMaterial({ color: 0xcfd2d6, roughness: 0.8 }), railMat = new THREE.MeshStandardMaterial({ color: 0x5d6168, metalness: 0.6, roughness: 0.4 });
     this.trackMeshes = [];
+    this.trackShown = TRACKS.map(track => !track.shuttle);
     for (const track of TRACKS) {
       const n = Math.ceil(track.length / SEG);
       const beam = new THREE.InstancedMesh(new THREE.BoxGeometry(2.4, 0.6, SEG + 0.05), beamMat, n);
@@ -112,7 +174,7 @@ export class LoopExpress {
       this.trackMeshes.push([beam, rails]);
       this.layTrack(this.trackMeshes.length - 1, 0, track.length);
       for (const mesh of [beam, rails]) {
-        mesh.visible = !track.shuttle;
+        mesh.visible = false; // (update shows them when you're underground)
         mesh.frustumCulled = false;
         mesh.receiveShadow = true;
         this.scene.add(mesh);
@@ -165,6 +227,13 @@ export class LoopExpress {
   // horns of trains near you.
   update(dt, t, viewer) {
     this.place(t);
+    // (The tracks and tunnels are under the ground: only drawn when you're down there too.)
+    const below = viewer.y < 0.5 || !!this.aboard;
+    if (below !== this.below) {
+      this.below = below;
+      this.tube.visible = below;
+      this.trackMeshes.forEach((meshes, ti) => meshes.forEach(mesh => (mesh.visible = below && this.trackShown[ti])));
+    }
     // (All the cars are drawn together: one batch of bodies, one of windows, of doors, of noses.)
     const { body, glass, lamp, doors, noses } = this.draw, m = this.m ??= new THREE.Matrix4(), d = this.d ??= new THREE.Matrix4();
     const q = this.q ??= new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), none = new THREE.Vector3(0, 0, 0);

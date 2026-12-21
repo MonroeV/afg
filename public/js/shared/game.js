@@ -10,12 +10,12 @@ import { buildFrontier, buildPizzeria, buildSignposts, refurnish, addFishingSpot
 import { buildFarCountry, moreVehicles, borers } from './farcountry.js';
 import { VEHICLES, MAX_HP, FIRE_HP, findVehicleSpot, seatCount } from './vehicles.js';
 import { buildGasStations, usesFuel, getsDirty, TANK_RANGE, GAS_PUMP, GAS_CAN, GAS_CAN_PRICE, FULL_TANK_PRICE, PUMP_REACH, DIRT_RANGE, WASH_TIME, fillPrice, paved, isWash } from './fuel.js';
-import { MAX_TUNNELS, TUNNEL_BOTTOM, BORE_REACH, isTunnelY, tunnelKey, openBelow, borable } from './underground.js';
+import { MAX_TUNNELS, TUNNEL_BOTTOM, BORE_REACH, isTunnelY, tunnelKey, openBelow, borable, setSubway, SUBWAY } from './underground.js';
 import { buildShops, buildOuterShops } from './shops.js';
 import { buildChurch, meetingOn, meetingAt, giftSpots, MEETING_COINS, MEETING_STAY, GIFT_COINS } from './church.js';
 import { buildAirport, hangarPlanes, planesOutOfTheWay, airportCurb, addTaxiway, inApproach, airportFrame, airportFuel, FUEL_SIGN_TEXT } from './airport.js';
 import { buildPark } from './park.js';
-import { buildTrainLine, fixPlatforms, trimCityLine } from './train.js';
+import { buildTrainLine, fixPlatforms, trimCityLine, takeDownElevated, subwayCells } from './train.js';
 import { buildFunLand, rideSigns } from './funland.js';
 import { buildZoo, ANIMALS } from './zoo.js';
 import { buildFarm, FARM_ANIMALS, GIVE_EVERY, inFarmField } from './farm.js';
@@ -55,7 +55,7 @@ import { CLUBS, clubById, PIZZA_TIP, MAGNET, STREAK_MAX } from './clubs.js';
 import { normalizeRect, claimSizeOk, rectsOverlap, canBuild, claimAt, nameKey, CLAIM_EXPIRE_DAYS, CLAIM_MAX, possessive } from './claims.js';
 
 const PLANE_HOME_AFTER = 300; // seconds a town airplane sits idle away from the airport before it's taken back
-export const SAVE_VERSION = 58;
+export const SAVE_VERSION = 59;
 const MAX_FAMILY = 5; // people in a family (from the Luxe Store)
 const MAX_HOLES = 3000; // holes in the ground at once
 const JOB_TIP = 2; // extra coins for a quick pizza delivery
@@ -252,6 +252,7 @@ export class GameRoom {
 
   // People at work, and coins lying about.
   populate() {
+    setSubway(subwayCells(this.places?.train?.stations)); // (the subway's stations: open for everyone)
     this.findSecrets();
     this.registerFarmCrops();
     this.npcs.setup(this.places);
@@ -388,6 +389,7 @@ export class GameRoom {
       this.upgradeTo56();
       this.upgradeTo57();
       this.upgradeTo58();
+      this.upgradeTo59();
       this.setOriginal(generateWorld());
       this.populate();
       return true;
@@ -533,6 +535,7 @@ export class GameRoom {
     if (data.version < 56) this.upgradeTo56();
     if (data.version < 57) this.upgradeTo57();
     if (data.version < 58) this.upgradeTo58();
+    if (data.version < 59) this.upgradeTo59();
     this.setOriginal(generateWorld(), data.damaged);
     this.populate();
     return true;
@@ -1436,6 +1439,29 @@ export class GameRoom {
   // parked wherever there's room near their spots: no blocks change). Not on anybody's land.
   // Worlds saved before version 57: Misty Mountain (its waterfall, the cave behind it, and a path
   // to it), on empty land nobody owns.
+  // Worlds saved before version 59: the trains go underground (a subway, since v1.4). The old
+  // line up on pillars comes down (only our own blocks, exactly as we put them, on land nobody
+  // owns), and stations are dug under the ground, with stairs up to the street.
+  upgradeTo59() {
+    const stations = this.places?.train?.stations || [];
+    const { gone, signs } = takeDownElevated({
+      get: (x, y, z) => this.get(x, y, z),
+      remove: (x, y, z) => {
+        const k = blockKey(x, y, z);
+        this.world.delete(k);
+        this.paints.delete(k);
+        this.signs.delete(k);
+      },
+      canUse: this.freeLand(),
+      stations,
+    });
+    for (const [x, y, z] of signs) this.signs.delete(blockKey(x, y, z));
+    this.places = { ...(this.places || { plaza: { x: 0, z: 0 } }), train: { stations: stations.filter(st => st.under) } };
+    this.addTrainStops();
+    this.log(`The trains went underground: the old line came down (${gone} blocks and pillars), and ${this.places.train.stations.length} subway stations`);
+    this.onDirty();
+  }
+
   // Worlds saved before version 58: the Bookworm Library, out on the Outer Loop (library.js).
   upgradeTo58() {
     const get = (x, y, z) => this.get(x, y, z);
@@ -1921,9 +1947,12 @@ export class GameRoom {
       if (inBounds(x, y, z) && v && !this.world.has(blockKey(x, y, z))) this.world.set(blockKey(x, y, z), v);
     };
     const places = this.places || { plaza: { x: 0, z: 0 } };
-    const { stations, signs } = buildTrainLine({ get, set, canUse: this.freeLand(), places, old: places.train?.stations });
+    const dug = (x, y, z) => this.tunnels.has(tunnelKey(x, y, z));
+    const { stations, signs, claims } = buildTrainLine({ get, set, canUse: this.freeLand(), under: (x, z) => !claimAt(this.claims, x, z), places, old: places.train?.stations, dug });
     for (const [x, y, z, text] of signs) this.signs.set(blockKey(x, y, z), cleanSignText(text));
+    this.claims.push(...claims);
     this.places = { ...places, train: { stations } };
+    setSubway(subwayCells(stations));
   }
 
   // Their best friend from Friendship Park (the NPC), if they have one.
@@ -4895,7 +4924,7 @@ const round3 = n => Math.round(num(n) * 1000) / 1000;
 // The world's blocks (as flatBlocks gives them) without the secret tunnels deep underground.
 function aboveGround(flat) {
   const out = [];
-  for (let i = 0; i < flat.length; i += 4) if (flat[i + 1] >= -1) out.push(flat[i], flat[i + 1], flat[i + 2], flat[i + 3]);
+  for (let i = 0; i < flat.length; i += 4) if (flat[i + 1] >= -1 || SUBWAY.has(tunnelKey(flat[i], flat[i + 1], flat[i + 2]))) out.push(flat[i], flat[i + 1], flat[i + 2], flat[i + 3]); // (the subway's stations: for everyone)
   return out;
 }
 // A family's members, checked over: names and looks, a few of them.
