@@ -368,6 +368,8 @@ customize your character, drive cars, build anything and play with friends.
   Secret places aren't on it. Building shows up on the map right away. It's drawn from one
   picture of the world (one pixel a block) made when the world loads, so it costs almost
   nothing while you play (`minimap.js`).
+  The list of who's playing sits just under it (since v0.99 on touch screens too, where it
+  used to be hidden).
 - **Lamps light up the area round them** 💡 (since v0.92): at night every lamp, not just the
   few nearest you, brightens the ground, walls and floors around it, so streets, yards and rooms
   are easy to see. Street lamps light about 14 blocks round; small lamps and candles less. It

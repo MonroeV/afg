@@ -257,7 +257,7 @@ body.touch .inv-style { width: 36px; height: 36px; }
   text-shadow: 0 1px 2px #000;
 }
 #info { left: 12px; }
-#players { right: 12px; top: 176px; text-align: right; }
+#players { right: 12px; top: 176px; text-align: right; max-height: calc(100vh - 330px); overflow: hidden; } /* (under the map) */
 /* The map (since v0.93): tap it, or press M, for the big map. */
 #minimap {
   position: absolute; top: 12px; right: 12px; width: 150px; height: 150px; border-radius: 50%;
@@ -747,7 +747,8 @@ body.touch #hotbar { pointer-events: auto; bottom: 6px; padding: 3px; gap: 3px; 
 body.touch .slot { width: 42px; height: 42px; border-width: 2px; }
 body.touch .slot span { display: none; }
 body.touch #info, body.touch #players { top: 6px; padding: 5px 9px; font-size: 11px; }
-body.touch #players { display: none; }
+/* (The players, under the map: since v0.99, they were hidden behind it before.) */
+body.touch #players { top: 116px; right: 6px; max-height: calc(100vh - 290px); overflow: hidden; }
 body.touch #minimap { top: 6px; right: 6px; width: 104px; height: 104px; }
 body.touch #chat { bottom: 60px; width: min(320px, 40vw); }
 body.touch #chat-log { font-size: 12px; }
