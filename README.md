@@ -326,6 +326,9 @@ customize your character, drive cars, build anything and play with friends.
   (walls hide it: you have to go looking). Each player finds each one once (`shared/secrets.js`,
   `secretsui.js`). Since v1.1 there are two more on Misty Mountain: its snowy peak, and the cave
   behind the waterfall.
+- **Bug check** 🐞 (since v1.8): a family member coming home late from shopping can't hand over
+  the gift from a newer trip someone else is still out on. The subway's next-train times no
+  longer cover your driving hints when you drive over a station entrance.
 - **Yummy food showers** 🌮🍦 (since v1.7): when it rains tacos, ice cream, pizza or donuts, every
   one you catch fills your hunger bar up 8 (it was a tiny 2 before), so a good catch fills you up.
 - **Subway rides fixed** 🚇 (since v1.6): riding a subway train no longer throws you out to the

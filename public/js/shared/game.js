@@ -448,7 +448,7 @@ export class GameRoom {
         secrets: Array.isArray(w.secrets) ? w.secrets.filter(k => typeof k === 'string').slice(0, 40).map(k => k.slice(0, 20)) : [], // (the secret spots they've found: secrets.js)
         books: Array.isArray(w.books) ? [...new Set(w.books.filter(id => BOOK_IDS.includes(id)))].slice(0, MAX_BOOKS) : [], // (the library books they've checked out)
         // (Someone in their family out shopping for them: outings.js.)
-        errand: w.errand && typeof w.errand === 'object' && SHOP_ITEMS.some(([i]) => i === w.errand.item) ? { who: String(w.errand.who || '').slice(0, 16), item: w.errand.item, change: Math.max(0, Math.min(50, Math.floor(Number(w.errand.change) || 0))), at: Number(w.errand.at) || 0 } : undefined,
+        errand: w.errand && typeof w.errand === 'object' && SHOP_ITEMS.some(([i]) => i === w.errand.item) ? { who: String(w.errand.who || '').slice(0, 16), item: w.errand.item, change: Math.max(0, Math.min(50, Math.floor(Number(w.errand.change) || 0))), at: Number(w.errand.at) || 0, id: Number(w.errand.id) || 0 } : undefined,
         maze: typeof w.maze === 'string' ? w.maze.slice(0, 10) : '', // (the last day they found the middle of the hedge maze)
         noAsk: Array.isArray(w.noAsk) ? w.noAsk.filter(k => typeof k === 'string').slice(0, 50) : [], // (people who can't ask your bodyguards to let them in)
         challenges: Array.isArray(w.challenges) ? w.challenges.filter(id => CHALLENGES.some(c => c.id === id)) : [], // Builder Bea's cards done
@@ -2340,9 +2340,9 @@ export class GameRoom {
   }
 
   // Someone back from shopping for `key` (or out too long: see updateErrands). n: who brought it.
-  deliverErrand(key, n = null) {
+  deliverErrand(key, n = null, id = undefined) {
     const w = this.wallets[key], e = w?.errand;
-    if (!e) return;
+    if (!e || (id !== undefined && e.id !== id)) return; // (an older errand's done already: this one's someone else's)
     delete w.errand;
     let change = e.change;
     const food = SHOP_TOOLS[e.item]?.food;
@@ -3333,7 +3333,7 @@ export class GameRoom {
       if (!gift) return reply('🛒🤷');
       const [item, price] = gift;
       w.coins -= coins;
-      w.errand = { who: w.family[i].name, item, change: coins - price, at: Date.now() };
+      w.errand = { who: w.family[i].name, item, change: coins - price, at: Date.now(), id: Math.floor(Math.random() * 1e9) };
       this.sendWallet(client);
       this.onDirty();
       if (n && !n.trip && outings.start(n, outings.spotForStore(storeOf(item)), key)) this.npcs.say(n, `🛒 ${pickOne(['Back soon! 👋', 'On my way! 🚶', 'Okay! 😊'])}`, true);

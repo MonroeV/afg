@@ -6988,7 +6988,7 @@ function frame(timestamp) {
       hint = agency.hint();
     } else if (elevators.riding) {
       hint = elevators.hint();
-    } else if ((trainHint = loopExpress.hint(player, gameTime(worldDay, sky.time), eye, lookDir))) {
+    } else if ((loopExpress.riding || !riding()) && (trainHint = loopExpress.hint(player, gameTime(worldDay, sky.time), eye, lookDir))) { // (not while driving over a station)
       hint = trainHint;
     } else if (rv.inside) {
       hint = rv.bed >= 0 ? '😴 Zzz… (move to get up)' : rv.sit ? '🛋️ Move to get up' : rvSpot?.hint || '🚐 Walk around (WASD) · Right-click things · E: go outside';

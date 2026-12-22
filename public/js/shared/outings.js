@@ -86,7 +86,8 @@ export class Outings {
     const crew = this.crew;
     if (!spot || n.ride || n.follow || n.game) return false;
     if (n.doing) crew.stopDoing(n);
-    const trip = { spot, stage: 'go', stay: 18 + Math.random() * 25, errand, best: Infinity, stuck: 0, ghost: 0, side: 0 };
+    // (errandId: which errand, so a late one coming home can't hand over a newer one.)
+    const trip = { spot, stage: 'go', stay: 18 + Math.random() * 25, errand, errandId: errand && crew.room.wallets?.[errand]?.errand?.id, best: Infinity, stuck: 0, ghost: 0, side: 0 };
     if (n.nav) {
       // Out of the house first: to the edge of their land nearest where they're going.
       const map = crew.homeMap(n);
@@ -159,7 +160,7 @@ export class Outings {
     }
     // Home again (at the edge of their land): give over what they bought, and back to being at home.
     n.pos = trip.exit.slice();
-    if (trip.errand) crew.room.deliverErrand(trip.errand, n);
+    if (trip.errand) crew.room.deliverErrand(trip.errand, n, trip.errandId);
     n.trip = null;
     n.wait = 0.5;
     n.action = NPC_ACT.idle;
@@ -171,7 +172,7 @@ export class Outings {
     n.pose = NPC_POSE.none;
     if (n.nav && trip?.exit) n.pos = trip.exit.slice(); // (back by the house: they find their way in)
     n.wait = 2;
-    if (trip?.errand) this.crew.room.deliverErrand(trip.errand, n);
+    if (trip?.errand) this.crew.room.deliverErrand(trip.errand, n, trip.errandId);
   }
 
   // A step toward `to`: round anything in the way (or straight there when nobody's looking, or
