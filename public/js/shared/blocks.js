@@ -355,6 +355,7 @@ export const STORES = {
   sports: { name: 'Sporty Sam\'s', icon: '🛹', color: '#1e88e5', keeper: 'Sam' },
   hangar: { name: 'Sky High Aircraft', icon: '🛩️', color: '#4fc3f7', keeper: 'Ace' },
   cinema: { name: 'Starlight Snacks', icon: '🍿', color: '#b71c1c', keeper: 'Ollie' },
+  subway: { name: 'Subway Snacks', icon: '🍙', color: '#1e88e5', keeper: 'Min-ji' },
 };
 export const storeOf = item => (typeof item === 'number' ? BLOCKS[item]?.store : SHOP_TOOLS[item]?.store) || 'luxe';
 // What's for sale, cheapest first: [item, price].

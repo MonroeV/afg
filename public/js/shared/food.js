@@ -50,6 +50,12 @@ export const FOODS = {
   bigpopcorn: { icon: '🍿', name: 'Big Popcorn', fill: 18, price: 2, store: 'cinema' },
   nachos: { icon: '🧀', name: 'Nachos', fill: 22, price: 2, store: 'cinema' },
   slushie: { icon: '🧊', name: 'Slushie', fill: 8, price: 1, store: 'cinema' },
+  // At the snack stands down in the subway (since v1.11).
+  kimbap: { icon: '🍙', name: 'Kimbap Roll', fill: 25, price: 2, store: 'subway' },
+  bananamilk: { icon: '🍌', name: 'Banana Milk', fill: 12, price: 1, store: 'subway' },
+  pretzel: { icon: '🥨', name: 'Pretzel', fill: 15, price: 1, store: 'subway' },
+  hotteok: { icon: '🥞', name: 'Hotteok (Sweet Pancake)', fill: 20, price: 2, store: 'subway' },
+  juicebox: { icon: '🧃', name: 'Juice Box', fill: 8, price: 1, store: 'subway' },
   // From the garden (picked crops go in your lunchbox too).
   carrot: { icon: '🥕', name: 'Carrot', fill: 12 },
   strawberry: { icon: '🍓', name: 'Strawberries', fill: 12 },

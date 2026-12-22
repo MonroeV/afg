@@ -326,6 +326,18 @@ customize your character, drive cars, build anything and play with friends.
   (walls hide it: you have to go looking). Each player finds each one once (`shared/secrets.js`,
   `secretsui.js`). Since v1.1 there are two more on Misty Mountain: its snowy peak, and the cave
   behind the waterfall.
+- **A fun subway, like DC's and Seoul's** 🚇 (since v1.11):
+  - The stations have a coffered ceiling (like Washington's Metro), a band in the line's color
+    along the walls, lit-up posters for the town's places, and boards over the platform with the
+    station's name and when the next trains come.
+  - The station nearest the town square, and one more, have a snack stand at the quiet end of
+    the platform: Min-ji 🍙 and Jay 🥨 sell kimbap, banana milk, pretzels, hotteok and juice boxes.
+  - Aboard: a screen at each end of every car (the next stop, ads, a little cartoon), a rider
+    dancing in the aisle (spinning while the train goes), and riders on the benches. New people
+    every time you get on.
+  - **Fix:** worlds that got their subway as a save upgrade (from before v1.4) never got the
+    stations' stairs, benches, posts, lamps or name signs. Save upgrade 60 puts them back, only
+    into the stations' own empty space underground.
 - **Families drive, and find their way better** 🚗 (since v1.10): a family member off somewhere
   far takes a car if there's one free near the house (your own car, or an ordinary town car),
   drives there, parks nearby, walks in, then drives home and parks it right back where it was.
@@ -1502,6 +1514,7 @@ public/
     tvgame.js          Block Hopper, the video game on the TV's Game channel
     palui.js           A kid at Friendship Park asking to be your best friend
     trainui.js         The Loop Express: the tracks, tunnels and trains you see, their doors, walking on and off, riding
+    subwayfun.js       The subway made fun: station posters, boards and ceilings, the snack stands, the cars' screens and riders
     funrides.js        Fun Land's roller coaster and Ferris wheel: drawing and riding them
     zooanimals.js      The zoo's animals: their block models, wandering about their pens, feeding them
     farmanimals.js     The farm's animals (cows, horses, sheep, pigs, hens) and the windmill's sails

@@ -448,7 +448,7 @@ function findStation(stop, stations, fits) {
 // The blocks of a station underground: the platform (stone, yellow edges: mind the gap!), posts,
 // lights, benches, its name, the stairs; and up top, a low wall round the top of the stairs,
 // lanterns, and its name again.
-function buildStation(st, set, signs, text) {
+export function buildStation(st, set, signs, text) {
   const { cell, stairA, island } = layout(st);
   const { a0 } = st, mid = island[1];
   const faceDir = (dx, dz) => (dz > 0 ? 0 : dx > 0 ? 1 : dz < 0 ? 2 : 3);
@@ -483,6 +483,38 @@ function buildStation(st, set, signs, text) {
   set(sx, 1, sz, makeBlock(SIGN, faceDir(-down[0], -down[1])));
   signs.push([sx, 1, sz, text]);
   st.signs = signs.slice(first).map(([x, y, z]) => [x, y, z]);
+}
+
+// ---------- Snack stands (since v1.11) ----------
+
+// Two stations have a little snack stand at the quiet end of the platform (away from the stairs),
+// like the kiosks in Seoul's subway: a counter across the platform, an awning, and someone behind
+// it (npcs.js: Min-ji and Jay). Drawn by subwayfun.js (nothing underground is a block). Which
+// two: the one nearest the town square, and the one halfway down the list from it.
+export const STALLS = ['subway_snacks', 'subway_snacks2'];
+
+export function stallStations(stations) {
+  const list = (Array.isArray(stations) ? stations : []).filter(st => st?.under && Number.isFinite(st.a0)).slice().sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z) || a.id - b.id);
+  return list.length ? [list[0], list[Math.floor(list.length / 2)]].filter((st, i, all) => all.indexOf(st) === i) : [];
+}
+
+// A stand: back (where the seller stands) and front (the counter), along the platform; out: the
+// way it faces, toward the platform.
+export function stallAt(st) {
+  const { cell, island } = layout(st);
+  const s = st.end > 0 ? 1 : -1, back = s > 0 ? st.a0 - 2 : st.a0 + PLATFORM + 1, front = back + s;
+  return { cell, island, back, front, out: st.ax ? [s, 0] : [0, s] };
+}
+
+// Where each seller stands (npcs.js).
+export function stallPlaces(stations) {
+  const places = {};
+  stallStations(stations).forEach((st, i) => {
+    const { cell, island, back, out } = stallAt(st);
+    const [bx, bz] = cell(back, island[1]);
+    places[STALLS[i]] = { x: bx + 0.5, y: PLATFORM_Y + 1, z: bz + 0.5, face: Math.atan2(-out[0], -out[1]), area: [bx, bz, bx, bz] }; // (between the fridge and the shelves)
+  });
+  return places;
 }
 
 // ---------- The old line, up on pillars (before v1.4) ----------

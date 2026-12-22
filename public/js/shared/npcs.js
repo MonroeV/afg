@@ -12,7 +12,7 @@ import { liftColumn, liftStops } from './elevator.js';
 import { SHOWERS } from './weather.js';
 import { HOLIDAYS, nextGameHoliday } from './holidays.js';
 import { showAt } from './cinema.js';
-import { gameTime } from './train.js';
+import { gameTime, stallPlaces } from './train.js';
 import { VEHICLES } from './vehicles.js';
 import { buildMap, route, nearestNode, cellKey, cellFlags, doorAt, nearGarage, STAND, DOOR, CLIMB, RIDE } from './homenav.js';
 import { inZone } from './secretbase.js';
@@ -139,6 +139,19 @@ const NPCS = [
       return [`Hello ${n}! Welcome! 😊`, m ? `Hi ${n}! ${m.icon} ${m.name}: ${when}! Come join us!` : `Hi ${n}! ⛪`];
     },
     tips: ['⛪ Sun 9 AM · 🔥 Sun 7 PM', '🎉 Youth Night: Wed 6 PM! 🎁', 'Everyone is welcome here! 🤝', 'Jesus Christ loves everyone! ❤️'],
+  },
+  {
+    // Down in the subway (since v1.11): the snack stands at two of the stations (train.js).
+    id: -91, place: 'subway_snacks', name: 'Min-ji', title: 'Min-ji 🍙', roam: 0, store: 'subway',
+    look: { face: 'smile', hair: 'long', hat: 'none', shirt: 'hoodie', pants: 'jeans', extra: 'none', skin: '#f1d0b0', hairColor: '#1b1b1b', hatColor: '#1e88e5', shirtColor: '#1e88e5', shirtColor2: '#ffffff', pantsColor: '#263238', shoesColor: '#fafafa' },
+    hello: n => [`Annyeong, ${n}! Kimbap? Banana milk? 🍙🍌`, `Hi ${n}! Snack for the ride? 🚇`],
+    tips: ['🍙🍌🥨🥞🧃', 'Sit down on the train and watch the screens! 📺', 'Some riders dance on the train! 💃', 'Watch the screen doors! 🚪'],
+  },
+  {
+    id: -92, place: 'subway_snacks2', name: 'Jay', title: 'Jay 🥨', roam: 0, store: 'subway',
+    look: { face: 'grin', hair: 'short', hat: 'cap', shirt: 'tshirt', pants: 'shorts', extra: 'none', skin: '#8d5524', hairColor: '#2b1a10', hatColor: '#e53935', shirtColor: '#fdd835', shirtColor2: '#ffffff', pantsColor: '#1565c0', shoesColor: '#111111' },
+    hello: n => [`Hey ${n}! Hot pretzels! 🥨`, `Welcome down, ${n}! Juice box? 🧃`],
+    tips: ['🍙🍌🥨🥞🧃', 'The next train is on the screen! 📺', 'Wait behind the glass doors! 🚪'],
   },
   {
     // Fun Land: Pete at his snack stand (popcorn, cotton candy, ice cream, corn dogs, lemonade).
@@ -641,7 +654,7 @@ export class NpcCrew {
       const place = def.place === 'plaza' ? { x: 4.5, y: 0, z: 6.5, face: 0, area: [-7, -7, 7, 7] }
         : def.place === 'coach' ? { x: -4.5, y: 0, z: 6.5, face: 0, area: [-7, -7, 7, 7] }
           : def.place === 'kids' ? { x: -3.5 + (def.id % 3) * 2, y: 0, z: -3.5, face: Math.PI, area: [-9, -9, 9, 9] }
-            : places?.[def.place];
+            : places?.[def.place] || stallPlaces(places?.train?.stations)[def.place];
       if (!place) continue;
       // (The park's kids spread out round it.)
       const spread = def.pal ? [((-def.id) % 3 - 1) * 5, (Math.floor((-def.id) / 3) % 2 ? 1 : -1) * 4] : [0, 0];

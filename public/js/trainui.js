@@ -13,6 +13,7 @@ import {
   TRACKS, lineRange, TRACK_Y, FLOOR_Y, trainsOn, CARS, CAR_LENGTH, CAR_WIDTH, CAR_HEIGHT, DOOR_AT, DOOR_WIDTH, PLATFORM_Y,
   carBack, trackPoint, timetables, trainAt, nextTrain, TUBE, stationSpans, layout,
 } from './shared/train.js';
+import { SubwayFun } from './subwayfun.js';
 
 const SEG = 2; // (track pieces, blocks long)
 const TUBE_SEG = 3; // (tunnel pieces)
@@ -90,6 +91,10 @@ export class LoopExpress {
     this.buildScreenDoors();
     for (let ti = 0; ti < TRACKS.length; ti++) for (let k = 0; k < trainsOn(TRACKS[ti]); k++) for (let c = 0; c < CARS; c++) this.cars.push({ track: ti, k, c });
     this.draw = carMeshes(scene, this.cars.length);
+    // (The stations' decorations, the snack stands, the cars' screens and riders: subwayfun.js.)
+    this.fun = new SubwayFun(scene);
+    this.fun.makeScreens(this.cars.length);
+    this.clock = 0;
   }
 
   setStations(stations) {
@@ -105,6 +110,7 @@ export class LoopExpress {
     });
     this.layTubes();
     this.layScreenDoors();
+    this.fun.setStations(this.stations);
     this.below = undefined; // (update redoes which bits show)
   }
 
@@ -340,6 +346,7 @@ export class LoopExpress {
     if (below !== this.below) {
       this.below = below;
       this.tube.visible = this.sdGlass.visible = this.sdFrame.visible = below;
+      this.fun.show(below);
       this.trackMeshes.forEach((meshes, ti) => meshes.forEach(mesh => (mesh.visible = below && this.trackShown[ti])));
     }
     // (The screen doors of the platforms near you open and shut with their trains.)
@@ -358,7 +365,7 @@ export class LoopExpress {
       const near = Math.hypot(car.x - viewer.x, car.z - viewer.z), show = near < SEE;
       q.setFromAxisAngle(up, car.yaw);
       m.compose(new THREE.Vector3(car.x, TRACK_Y, car.z), q, show ? one : none);
-      for (const mesh of [body, glass, lamp]) mesh.setMatrixAt(i, m);
+      for (const mesh of [body, glass, lamp, this.fun.screens]) mesh.setMatrixAt(i, m);
       // The doors slide along the outside of the car (toward its nearer end), on the open side.
       let j = 0;
       for (const side of [-1, 1])
@@ -374,7 +381,9 @@ export class LoopExpress {
         noses.setMatrixAt(nose++, d.premultiply(m));
       }
     });
-    for (const mesh of [body, glass, lamp, doors, noses]) mesh.instanceMatrix.needsUpdate = true;
+    for (const mesh of [body, glass, lamp, doors, noses, this.fun.screens]) mesh.instanceMatrix.needsUpdate = true;
+    this.clock += dt;
+    if (below) this.fun.update(dt, this.clock, viewer, this, t);
     for (const car of this.cars) {
       const near = Math.hypot(car.x - viewer.x, car.z - viewer.z);
       // (Sounds: the middle car of a train near you.)
@@ -551,6 +560,7 @@ export class LoopExpress {
       out.push(...side.walls);
       for (const gap of side.gaps) if (side.shut) out.push(gap.box);
     }
+    if (p.y < 0) this.fun.boxes(p, out); // (the snack stands)
     return out;
   }
 

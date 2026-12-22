@@ -15,7 +15,7 @@ import { buildShops, buildOuterShops } from './shops.js';
 import { buildChurch, meetingOn, meetingAt, giftSpots, MEETING_COINS, MEETING_STAY, GIFT_COINS } from './church.js';
 import { buildAirport, hangarPlanes, planesOutOfTheWay, airportCurb, addTaxiway, inApproach, airportFrame, airportFuel, FUEL_SIGN_TEXT } from './airport.js';
 import { buildPark } from './park.js';
-import { buildTrainLine, fixPlatforms, trimCityLine, takeDownElevated, subwayCells } from './train.js';
+import { buildTrainLine, buildStation, fixPlatforms, trimCityLine, takeDownElevated, subwayCells } from './train.js';
 import { buildFunLand, rideSigns } from './funland.js';
 import { buildZoo, ANIMALS } from './zoo.js';
 import { buildFarm, FARM_ANIMALS, GIVE_EVERY, inFarmField } from './farm.js';
@@ -56,7 +56,7 @@ import { CLUBS, clubById, PIZZA_TIP, MAGNET, STREAK_MAX } from './clubs.js';
 import { normalizeRect, claimSizeOk, rectsOverlap, canBuild, claimAt, nameKey, CLAIM_EXPIRE_DAYS, CLAIM_MAX, possessive } from './claims.js';
 
 const PLANE_HOME_AFTER = 300; // seconds a town airplane sits idle away from the airport before it's taken back
-export const SAVE_VERSION = 59;
+export const SAVE_VERSION = 60;
 const MAX_FAMILY = 5; // people in a family (from the Luxe Store)
 const MAX_HOLES = 3000; // holes in the ground at once
 const JOB_TIP = 2; // extra coins for a quick pizza delivery
@@ -391,6 +391,7 @@ export class GameRoom {
       this.upgradeTo57();
       this.upgradeTo58();
       this.upgradeTo59();
+      this.upgradeTo60();
       this.setOriginal(generateWorld());
       this.populate();
       return true;
@@ -537,6 +538,7 @@ export class GameRoom {
     if (data.version < 57) this.upgradeTo57();
     if (data.version < 58) this.upgradeTo58();
     if (data.version < 59) this.upgradeTo59();
+    if (data.version < 60) this.upgradeTo60();
     this.setOriginal(generateWorld(), data.damaged);
     this.populate();
     return true;
@@ -1443,6 +1445,31 @@ export class GameRoom {
   // Worlds saved before version 59: the trains go underground (a subway, since v1.4). The old
   // line up on pillars comes down (only our own blocks, exactly as we put them, on land nobody
   // owns), and stations are dug under the ground, with stairs up to the street.
+  // Worlds saved before version 60: the subway stations' insides. A world that got its subway
+  // from upgradeTo59 (rather than from the world maker) never got the stairs down, the benches,
+  // the posts, the lamps or the name signs: everything below the street was skipped. Put back,
+  // only into the stations' own open space underground (where nobody can build), only where
+  // empty.
+  upgradeTo60() {
+    let put = 0;
+    for (const st of this.places?.train?.stations || []) {
+      if (!st?.under) continue;
+      const signs = [];
+      buildStation({ ...st }, (x, y, z, v) => {
+        const k = blockKey(x, y, z);
+        if (y >= 0 || !v || this.world.has(k) || !SUBWAY.has(tunnelKey(x, y, z))) return;
+        this.world.set(k, v);
+        put++;
+      }, signs, `🚇 ${st.icon} ${st.name}`);
+      for (const [x, y, z, text] of signs) {
+        const k = blockKey(x, y, z);
+        if (y < 0 && blockId(itemOf(this.world.get(k) || 0)) === SIGN && !this.signs.has(k)) this.signs.set(k, cleanSignText(text));
+      }
+    }
+    this.log(`The subway stations got their stairs, benches and signs back (${put} blocks)`);
+    this.onDirty();
+  }
+
   upgradeTo59() {
     const stations = this.places?.train?.stations || [];
     const { gone, signs } = takeDownElevated({
@@ -1944,8 +1971,10 @@ export class GameRoom {
   // built stay, and new places get one too).
   addTrainStops() {
     const get = (x, y, z) => this.get(x, y, z);
+    // (Underground too: a new station's stairs, benches and signs. Before v1.11 those were left
+    // out: see upgradeTo60.)
     const set = (x, y, z, v) => {
-      if (inBounds(x, y, z) && v && !this.world.has(blockKey(x, y, z))) this.world.set(blockKey(x, y, z), v);
+      if ((inBounds(x, y, z) || (y < 0 && y >= TUNNEL_BOTTOM && inBounds(x, 0, z))) && v && !this.world.has(blockKey(x, y, z))) this.world.set(blockKey(x, y, z), v);
     };
     const places = this.places || { plaza: { x: 0, z: 0 } };
     const dug = (x, y, z) => this.tunnels.has(tunnelKey(x, y, z));
