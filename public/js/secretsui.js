@@ -29,7 +29,8 @@ export class SecretSpots {
   set({ list, found } = {}) {
     for (const s of this.spots) this.scene.remove(s.sprite);
     const got = new Set(Array.isArray(found) ? found : []);
-    this.spots = (Array.isArray(list) ? list : []).filter(([id]) => !got.has(id)).map(([id, x, y, z]) => {
+    // (The secret moments have no spot: nothing to show for them. Since v1.12.)
+    this.spots = (Array.isArray(list) ? list : []).filter(([id, x]) => !got.has(id) && Number.isFinite(x)).map(([id, x, y, z]) => {
       const sprite = new THREE.Sprite(this.mat);
       sprite.scale.set(0.9, 0.9, 1);
       sprite.position.set(x, y + 1, z);

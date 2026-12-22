@@ -43,7 +43,7 @@ const NPCS = [
     id: -3, place: 'plaza', name: 'Mayor Maple', title: 'Mayor Maple 🎩', roam: 7, club: 'gold',
     look: { face: 'smile', hair: 'none', hat: 'tophat', shirt: 'jacket', pants: 'jeans', skin: '#e8b088', hatColor: '#111111', shirtColor: '#6d4c41', shirtColor2: '#ffd54f', pantsColor: '#424242', shoesColor: '#111111' },
     hello: n => [`Hello ${n}! Welcome to town! 🎩`, `Lovely day, ${n}! Have you found the gold coins yet?`, `${n}! Have you been to the Luxe Store? It's fabulous!`],
-    tips: ['Gold coins pop up all over town. Walk into them to collect them! 🪙', 'Win a race and you get 3 coins! 🏁', 'You get 10 coins every day just for visiting!', 'Spend your coins at the Luxe Store by the road out of town!', 'Need more coins? The Pizza Palace is looking for delivery helpers! 🍕', 'Have you been up north? There\'s a ski resort in the snow! ⛷️', 'Sit on a fishing stool on the dock and catch some fish! 🎣 Every kind is worth coins (well, not the old boots).', 'Found a car you love? Click it with the Land Flag and it can be yours! 🔑', 'Out past the edge of the old map: a beach, a campground, a quarry and a farm! 🗺️'],
+    tips: ['🌙 They say the town square is magic at midnight... 💃', 'Gold coins pop up all over town. Walk into them to collect them! 🪙', 'Win a race and you get 3 coins! 🏁', 'You get 10 coins every day just for visiting!', 'Spend your coins at the Luxe Store by the road out of town!', 'Need more coins? The Pizza Palace is looking for delivery helpers! 🍕', 'Have you been up north? There\'s a ski resort in the snow! ⛷️', 'Sit on a fishing stool on the dock and catch some fish! 🎣 Every kind is worth coins (well, not the old boots).', 'Found a car you love? Click it with the Land Flag and it can be yours! 🔑', 'Out past the edge of the old map: a beach, a campground, a quarry and a farm! 🗺️'],
   },
   {
     id: -4, place: 'pizza', name: 'Chef Rosa', title: 'Chef Rosa 🍕', roam: 2, club: 'pizza',
@@ -145,13 +145,13 @@ const NPCS = [
     id: -91, place: 'subway_snacks', name: 'Min-ji', title: 'Min-ji 🍙', roam: 0, store: 'subway',
     look: { face: 'smile', hair: 'long', hat: 'none', shirt: 'hoodie', pants: 'jeans', extra: 'none', skin: '#f1d0b0', hairColor: '#1b1b1b', hatColor: '#1e88e5', shirtColor: '#1e88e5', shirtColor2: '#ffffff', pantsColor: '#263238', shoesColor: '#fafafa' },
     hello: n => [`Annyeong, ${n}! Kimbap? Banana milk? 🍙🍌`, `Hi ${n}! Snack for the ride? 🚇`],
-    tips: ['🍙🍌🥨🥞🧃', 'Sit down on the train and watch the screens! 📺', 'Some riders dance on the train! 💃', 'Watch the screen doors! 🚪'],
+    tips: ['🚇 Ride through 5 stations without going up! 🤫', '🍙🍌🥨🥞🧃', 'Sit down on the train and watch the screens! 📺', 'Some riders dance on the train! 💃', 'Watch the screen doors! 🚪'],
   },
   {
     id: -92, place: 'subway_snacks2', name: 'Jay', title: 'Jay 🥨', roam: 0, store: 'subway',
     look: { face: 'grin', hair: 'short', hat: 'cap', shirt: 'tshirt', pants: 'shorts', extra: 'none', skin: '#8d5524', hairColor: '#2b1a10', hatColor: '#e53935', shirtColor: '#fdd835', shirtColor2: '#ffffff', pantsColor: '#1565c0', shoesColor: '#111111' },
     hello: n => [`Hey ${n}! Hot pretzels! 🥨`, `Welcome down, ${n}! Juice box? 🧃`],
-    tips: ['🍙🍌🥨🥞🧃', 'The next train is on the screen! 📺', 'Wait behind the glass doors! 🚪'],
+    tips: ['🚇 Ride through 5 stations without going up! 🤫', '🍙🍌🥨🥞🧃', 'The next train is on the screen! 📺', 'Wait behind the glass doors! 🚪'],
   },
   {
     // Fun Land: Pete at his snack stand (popcorn, cotton candy, ice cream, corn dogs, lemonade).
@@ -274,7 +274,7 @@ const NPCS = [
     id: -90, place: 'library_desk', name: 'Ms. Page', title: 'Ms. Page 📚', roam: 1.5, library: true,
     look: { face: 'smile', hair: 'topbun', hat: 'none', shirt: 'dress', pants: 'skirt', extra: 'none', skin: '#c68642', hairColor: '#5d4037', hatColor: '#000000', shirtColor: '#7e57c2', shirtColor2: '#ffffff', pantsColor: '#4527a0', shoesColor: '#3e2723', extraColor: '#212121' },
     hello: n => [`Welcome to the library, ${n}! 📚`, `Hello ${n}! Looking for a good book? 📖`],
-    tips: ['📚📖🤫', 'Right-click me to borrow a book! 📖', 'You can borrow 3 books at a time. 📚', 'Have you been up to the loft? 🪜', 'The book about the tiny ant is my favorite! 🐜'],
+    tips: ['👻 Shh... someone reads in here at night! 🌙', '📚📖🤫', 'Right-click me to borrow a book! 📖', 'You can borrow 3 books at a time. 📚', 'Have you been up to the loft? 🪜', 'The book about the tiny ant is my favorite! 🐜'],
   },
   {
     // Castle Brightstone: Queen Elara and King Roland by the throne (the queen runs the Royal
@@ -346,7 +346,7 @@ const NPCS = [
     id: -29, place: 'airport', name: 'Captain Sky', title: 'Captain Sky ✈️', roam: 2, club: 'pilot',
     look: { face: 'cool', hair: 'short', hat: 'cap', shirt: 'jacket', pants: 'jeans', extra: 'none', skin: '#d39a6a', hairColor: '#3b2314', hatColor: '#263238', shirtColor: '#263238', shirtColor2: '#ffd54f', pantsColor: '#263238', shoesColor: '#111111' },
     hello: n => [`Welcome aboard, ${n}! Ready to fly? ✈️`, `${n}! The planes are out on the apron. Take one up! 🛫`],
-    tips: ['W: throttle up. Fast down the runway, then Space to lift off! 🛫', 'Too slow up there and you stall: nose down to speed up! ⚠️', 'Land gently on the runway: slow and level! 🛬', 'Landed? Hold S to brake! 🛑', 'Follow the yellow lines: out to the taxiway, then along to the runway! 🛫', 'Coming in to land? Two white and two red lights by the runway: just right! 🔴⚪', 'Follow the green lights to the runway! 💚', 'Jump out up high and your parachute opens! 🪂', 'Low on fuel? Park by a ⛽ pump at the edge of the apron! ✈️', 'Climb the ladder in the tower for the best view! 🗼', 'Want to see the sights? Take the slow Sky Cub, in the first hangar! 🐢✈️', 'Feeling brave? The jet is in the second hangar: zoom! 🚀', 'The jet needs lots of runway, and a long, slow landing! 🛬'],
+    tips: ['🌌 Fly higher than the clouds! ☁️🤫', 'W: throttle up. Fast down the runway, then Space to lift off! 🛫', 'Too slow up there and you stall: nose down to speed up! ⚠️', 'Land gently on the runway: slow and level! 🛬', 'Landed? Hold S to brake! 🛑', 'Follow the yellow lines: out to the taxiway, then along to the runway! 🛫', 'Coming in to land? Two white and two red lights by the runway: just right! 🔴⚪', 'Follow the green lights to the runway! 💚', 'Jump out up high and your parachute opens! 🪂', 'Low on fuel? Park by a ⛽ pump at the edge of the apron! ✈️', 'Climb the ladder in the tower for the best view! 🗼', 'Want to see the sights? Take the slow Sky Cub, in the first hangar! 🐢✈️', 'Feeling brave? The jet is in the second hangar: zoom! 🚀', 'The jet needs lots of runway, and a long, slow landing! 🛬'],
   },
   {
     // Snip & Style, the hair salon (premium hairdos).
@@ -393,7 +393,7 @@ const NPCS = [
     id: -14, place: 'quarry', name: 'Digger Dot', title: 'Digger Dot ⛏️', roam: 3, club: 'tunnel',
     look: { face: 'grin', hair: 'buns', hat: 'cap', shirt: 'jacket', pants: 'jeans', skin: '#d39a6a', hairColor: '#6b3e1f', hatColor: '#fdd835', shirtColor: '#ff7043', shirtColor2: '#fdd835', pantsColor: '#3949ab', shoesColor: '#3b2314' },
     hello: n => [`Hey ${n}! Dig, dig, dig! ⛏️`, `${n}! Want to know a secret? 🤫`, `Howdy, ${n}! Mind the dump trucks! 🚚`],
-    tips: ['⛏️🤫'],
+    tips: ['🗝️ Magic words by the waterfall: open sesame! 🤫', '⛏️🤫'],
   },
   // ---------- The Secret Agency ----------
   // Agent Shadow, on the town square: talk to him to join the Agency (find the three TOP SECRET

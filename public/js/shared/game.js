@@ -12,7 +12,7 @@ import { VEHICLES, MAX_HP, FIRE_HP, findVehicleSpot, seatCount } from './vehicle
 import { buildGasStations, usesFuel, getsDirty, TANK_RANGE, GAS_PUMP, GAS_CAN, GAS_CAN_PRICE, FULL_TANK_PRICE, PUMP_REACH, DIRT_RANGE, WASH_TIME, fillPrice, paved, isWash } from './fuel.js';
 import { MAX_TUNNELS, TUNNEL_BOTTOM, BORE_REACH, isTunnelY, tunnelKey, openBelow, borable, setSubway, SUBWAY } from './underground.js';
 import { buildShops, buildOuterShops } from './shops.js';
-import { buildChurch, meetingOn, meetingAt, giftSpots, MEETING_COINS, MEETING_STAY, GIFT_COINS } from './church.js';
+import { buildChurch, meetingOn, meetingAt, giftSpots, clockAt, MEETING_COINS, MEETING_STAY, GIFT_COINS } from './church.js';
 import { buildAirport, hangarPlanes, planesOutOfTheWay, airportCurb, addTaxiway, inApproach, airportFrame, airportFuel, FUEL_SIGN_TEXT } from './airport.js';
 import { buildPark } from './park.js';
 import { buildTrainLine, buildStation, fixPlatforms, trimCityLine, takeDownElevated, subwayCells } from './train.js';
@@ -30,7 +30,7 @@ import { MEADOW_BUILDERS, MAZE_COINS, buildMeadowPaths, pavePath } from './meado
 import { buildLibrary, BOOK_IDS, MAX_BOOKS } from './library.js';
 import { pickGift, ERRAND_COINS, ERRAND_LATE } from './outings.js';
 import { buildMountain } from './mountain.js';
-import { findSecrets, SECRET_COINS, ALL_SECRETS_COINS, SECRET_REACH } from './secrets.js';
+import { findSecrets, SECRET_COINS, ALL_SECRETS_COINS, SECRET_REACH, SKY_HIGH, SUBWAY_STOPS, SESAME } from './secrets.js';
 import { buildSchool, QUIZ, QUIZ_COINS, QUIZ_DAILY, DESKS_IN_DOORWAYS, schoolFrame } from './school.js';
 import { buildMall } from './mall.js';
 import { buildCinema, STAGE_IN_DOORWAYS, cinemaFrame } from './cinema.js';
@@ -1767,30 +1767,67 @@ export class GameRoom {
   // The secret spots, for one player: where they are, and which they've found.
   secretsInfo(client) {
     const w = this.wallet(client);
-    return { list: (this.secrets || []).map(s => [s.id, s.x, s.y, s.z, s.icon]), found: (w.secrets || []).filter(id => this.secrets?.some(s => s.id === id)) };
+    // (A secret moment has no spot: no ✨ for it, just one more to find.)
+    return { list: (this.secrets || []).map(s => (s.moment ? [s.id, null, null, null, s.icon] : [s.id, s.x, s.y, s.z, s.icon])), found: (w.secrets || []).filter(id => this.secrets?.some(s => s.id === id)) };
   }
 
   // Every second: anyone standing by a secret spot they haven't found yet? Coins (and more for
   // finding them all).
   updateSecrets() {
     if (!this.secrets?.length) return;
+    const night = isNightTime(this.time ?? 0);
+    const lib = this.places?.library?.rect, stations = this.places?.train?.stations || [];
     for (const c of this.clients.values()) {
-      if (!c.joined || c.car || !c.pos) continue;
-      const s = this.secrets.find(s => Math.hypot(c.pos[0] - s.x, c.pos[2] - s.z) < SECRET_REACH && Math.abs(c.pos[1] - s.y) < SECRET_REACH);
-      if (!s) continue;
-      const w = this.wallet(c);
-      w.secrets ??= [];
-      if (w.secrets.includes(s.id)) continue;
-      w.secrets.push(s.id);
-      const found = w.secrets.filter(id => this.secrets.some(o => o.id === id)).length, all = found >= this.secrets.length;
-      const coins = SECRET_COINS + (all ? ALL_SECRETS_COINS : 0);
-      w.coins += coins;
-      this.sendWallet(c);
-      c.send({ t: 'secret_found', id: s.id, icon: s.icon, found, total: this.secrets.length, coins });
-      c.send({ t: 'fx', kind: 'sparkle', x: s.x, y: s.y + 1, z: s.z });
-      this.log(`${c.name} found a secret (${s.id}, ${found}/${this.secrets.length})`);
-      this.onDirty();
+      if (!c.joined || !c.pos) continue;
+      const [x, y, z] = c.pos;
+      // Higher than the clouds (on foot, by jetpack, or flying something).
+      const v = c.car && this.vehicles.get(c.car);
+      if ((v ? v.y : y) > SKY_HIGH) this.foundSecret(c, 'sky');
+      if (c.car) continue;
+      const s = this.secrets.find(s => !s.moment && Math.hypot(x - s.x, z - s.z) < SECRET_REACH && Math.abs(y - s.y) < SECRET_REACH);
+      if (s) this.foundSecret(c, s.id);
+      // In the library at night (spooky!).
+      if (night && Array.isArray(lib) && x >= lib[0] && x <= lib[2] + 1 && z >= lib[1] && z <= lib[3] + 1 && y >= 0) this.foundSecret(c, 'ghost');
+      // Down in the subway: which stations you've been through since you came down.
+      if (y > -1) c.subwayTrip = null;
+      else if (y < -4) {
+        const st = stations.find(st => st.under && Math.abs(st.x - x) < 18 && Math.abs(st.z - z) < 18);
+        if (st) {
+          c.subwayTrip ??= new Set();
+          c.subwayTrip.add(st.id);
+          if (c.subwayTrip.size >= SUBWAY_STOPS) this.foundSecret(c, 'subway5');
+        }
+      }
     }
+  }
+
+  // A secret found (the spots, and the moments): coins, and more for finding them all. Each
+  // player finds each one once.
+  foundSecret(c, id) {
+    const s = this.secrets?.find(o => o.id === id);
+    if (!s) return;
+    const w = this.wallet(c);
+    w.secrets ??= [];
+    if (w.secrets.includes(s.id)) return;
+    w.secrets.push(s.id);
+    const found = w.secrets.filter(id => this.secrets.some(o => o.id === id)).length, all = found >= this.secrets.length;
+    const coins = SECRET_COINS + (all ? ALL_SECRETS_COINS : 0);
+    w.coins += coins;
+    this.sendWallet(c);
+    c.send({ t: 'secret_found', id: s.id, icon: s.icon, found, total: this.secrets.length, coins });
+    const [px, py, pz] = s.moment ? c.pos : [s.x, s.y, s.z];
+    c.send({ t: 'fx', kind: 'sparkle', x: px, y: py + 1, z: pz });
+    // (The big ones: fireworks, for everyone to see.)
+    if (s.id === 'midnight' || s.id === 'sky') for (const color of ['#ffd54f', '#e040fb', '#40c4ff']) this.broadcast({ t: 'fx', kind: 'firework', x: px, y: s.id === 'sky' ? py - 4 : py, z: pz, color, seed: Math.random() });
+    this.log(`${c.name} found a secret (${s.id}, ${found}/${this.secrets.length})`);
+    this.onDirty();
+  }
+
+  // The town square at midnight (a dance there: a secret).
+  midnightDance(c) {
+    if (!c.pos || Math.hypot(c.pos[0], c.pos[2]) > 12 || c.pos[1] > 3) return;
+    if (!['11 PM', '12 AM'].includes(clockAt(this.time ?? 0))) return;
+    this.foundSecret(c, 'midnight');
   }
 
   // Every second: anyone standing by the trophy in the middle of the hedge maze? Coins (once a day).
@@ -3153,6 +3190,9 @@ export class GameRoom {
       const text = cleanWords(msg.text, 160); // (rude words become ♥♥♥)
       if (!text || !this.allow(client, 'chat', 1, 5)) return;
       this.broadcast({ t: 'chat', name: client.name, color: client.look.shirtColor, text });
+      // (The magic words, by the waterfall cave: a secret.)
+      const cave = this.places?.mountain?.cave;
+      if (SESAME.test(text) && Array.isArray(cave) && client.pos && Math.hypot(client.pos[0] - cave[0] - 0.5, client.pos[2] - cave[2] - 0.5) < 14) this.foundSecret(client, 'sesame');
     },
 
     // A new look, and optionally a new name (when someone picks a saved character).
@@ -3169,7 +3209,10 @@ export class GameRoom {
     emote(client, msg) {
       if (!['dance', 'wave'].includes(msg.kind) || !this.allow(client, 'emote', 1, 3)) return;
       this.broadcast({ t: 'emote', id: client.id, kind: msg.kind }, client);
-      if (msg.kind === 'dance') this.npcs.onDance(client);
+      if (msg.kind === 'dance') {
+        this.npcs.onDance(client);
+        this.midnightDance(client);
+      }
     },
 
     fx(client, msg) {

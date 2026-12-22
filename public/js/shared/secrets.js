@@ -4,6 +4,16 @@
 // and in the library's reading nook. Walk up to one: coins, and how many you've found. All of
 // them: a big bonus. Each player finds each one once.
 //
+// Since v1.12, more spots (the Sky Tower's top, the hospital's and the space center's roofs) and
+// secret MOMENTS: no ✨ gives them away, you find them by doing something at the right place
+// (and the town's people drop hints in their chatter):
+//   🌙 dance on the town square at midnight (Mayor Maple's hint);
+//   👻 be in the library at night (Ms. Page: someone reads there at night...);
+//   🚇 ride the subway through five stations without going up to the street (Min-ji, Jay);
+//   🗝️ say "open sesame" by the waterfall cave (Digger Dot);
+//   🌌 go higher than the clouds, y 120 (Captain Sky).
+// They count with the spots toward finding them all.
+//
 // Nothing is built for them: they're worked out from the world (the highest spot you can stand
 // on, on top of each building), so they work in saved worlds as they are. The server checks
 // who's standing by one every second (GameRoom.updateSecrets); the browser shows a ✨ over each
@@ -15,7 +25,19 @@ export const ALL_SECRETS_COINS = 40; // for finding them all
 export const SECRET_REACH = 2.5;
 
 // On top of the town's big buildings: [place, emoji].
-const ROOFTOPS = [['castle', '🏰'], ['stadium', '🏟️'], ['school', '🏫'], ['cinema', '🎬'], ['firestation', '🚒'], ['mall', '🛍️']];
+const ROOFTOPS = [['castle', '🏰'], ['stadium', '🏟️'], ['school', '🏫'], ['cinema', '🎬'], ['firestation', '🚒'], ['mall', '🛍️'], ['hospital', '🏥'], ['space', '🚀']];
+
+// The secret moments (no spot: see above), checked by GameRoom.
+export const MOMENTS = [
+  { id: 'midnight', icon: '🌙' },
+  { id: 'ghost', icon: '👻' },
+  { id: 'subway5', icon: '🚇' },
+  { id: 'sesame', icon: '🗝️' },
+  { id: 'sky', icon: '🌌' },
+];
+export const SKY_HIGH = 120;
+export const SUBWAY_STOPS = 5;
+export const SESAME = /open\s*sesame/i;
 
 // The secrets in this world: [{ id, x, y, z, icon }] (x, z: the middle of the block; y: its
 // feet height).
@@ -23,14 +45,17 @@ export function findSecrets(get, places) {
   const out = [];
   const solid = v => !!v && isSolidBlock(itemOf(v));
   const air = (x, y, z) => !get(x, y, z) && !get(x, y + 1, z);
-  for (const [key, icon] of ROOFTOPS) {
-    const r = places?.[key]?.rect;
+  const roofs = [...ROOFTOPS.map(([key, icon]) => [key, icon, places?.[key]?.rect, 40])];
+  // (The Sky Tower: the tallest of the outer towers.)
+  const tower = (places?.skytowers?.towers || []).filter(t => Array.isArray(t.rect)).sort((a, b) => (b.top || 0) - (a.top || 0))[0];
+  if (tower) roofs.push(['skytower', '🏙️', tower.rect, Math.min(WORLD.maxY - 2, (tower.top || 100) + 4)]);
+  for (const [key, icon, r, top] of roofs) {
     if (!Array.isArray(r)) continue;
     let best = null;
-    // (Every other column, and no higher than 40: a roof is wide, and it's quick.)
+    // (Every other column, and no higher than `top`: a roof is wide, and it's quick.)
     for (let x = r[0] + 1; x <= r[2]; x += 2)
       for (let z = r[1] + 1; z <= r[3]; z += 2) {
-        for (let y = 40; y >= (best ? best[1] : 1); y--) {
+        for (let y = top; y >= (best ? best[1] : 1); y--) {
           const v = get(x, y, z);
           if (!v) continue;
           if (solid(v) && air(x, y + 1, z) && (!best || y + 1 > best[1])) best = [x, y + 1, z];
@@ -47,6 +72,7 @@ export function findSecrets(get, places) {
     const s = places?.[key]?.[field];
     if (Array.isArray(s) && s.every(Number.isFinite)) out.push({ id, x: s[0] + 0.5, y: s[1], z: s[2] + 0.5, icon });
   }
+  for (const m of MOMENTS) out.push({ ...m, moment: true });
   return out;
 }
 

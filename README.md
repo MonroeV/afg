@@ -326,6 +326,15 @@ customize your character, drive cars, build anything and play with friends.
   (walls hide it: you have to go looking). Each player finds each one once (`shared/secrets.js`,
   `secretsui.js`). Since v1.1 there are two more on Misty Mountain: its snowy peak, and the cave
   behind the waterfall.
+- **More secrets** 🤫 (since v1.12): three new ✨ spots (the top of the Sky Tower, and the
+  hospital's and space center's roofs), and five secret moments with no ✨ to give them away.
+  The town's people drop hints:
+  - 🌙 dance on the town square at midnight (Mayor Maple);
+  - 👻 visit the library at night (Ms. Page);
+  - 🚇 ride through 5 subway stations without going up to the street (Min-ji, Jay);
+  - 🗝️ say "open sesame" by the waterfall cave (Digger Dot);
+  - 🌌 go higher than the clouds, above y 120 (Captain Sky).
+  The 🌙 and 🌌 ones set off fireworks. They all count toward finding every secret.
 - **A fun subway, like DC's and Seoul's** 🚇 (since v1.11):
   - The stations have a coffered ceiling (like Washington's Metro), a band in the line's color
     along the walls, lit-up posters for the town's places, and boards over the platform with the
