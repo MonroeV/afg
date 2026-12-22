@@ -7023,7 +7023,7 @@ function frame(timestamp) {
       else if (item === HAMMER && state) hint = `${state}Fix it with the 🔧 Wrench (Tools tab) · Click to whack it`;
       else {
         const noGas = !target.car.driver && cars.empty(target.car) ? `⛽ Out of gas! (Bring a gas can from a gas station) · ` : '';
-        hint = full ? "🚗 It's full" : target.car.driver ? '🚗 Right-click or E to ride along' : noGas + (mine ? `🔑 Your ${target.car.spec.name}! ` : '') + what + (item === HAMMER && !owner ? ' · Click to whack it' : '');
+        hint = target.car.driver < 0 ? '🚗👋' : full ? "🚗 It's full" : target.car.driver ? '🚗 Right-click or E to ride along' : noGas + (mine ? `🔑 Your ${target.car.spec.name}! ` : '') + what + (item === HAMMER && !owner ? ' · Click to whack it' : '');
       }
     } else if (target?.pet) {
       hint = item === BALL && target.avatar === myBody ? '🎾 Click to throw the ball · Right-click to pet' : '🐾 Right-click to pet';
@@ -7283,10 +7283,11 @@ function frame(timestamp) {
     });
   }
   // Passengers (passenger jobs): in the next free seat.
-  for (const a of npcs.values()) {
+  // (One of a family driving: in the driver's seat. Since v1.10.)
+  for (const [id, a] of npcs) {
     if (!a.ride && !a.seat) continue;
     const car = a.ride && cars.list.get(a.ride);
-    a.seat = car ? cars.seat(car, Math.min((car.spec.seats?.length || 3) - 1, 1 + (car.passengers?.length || 0))) : null;
+    a.seat = car ? cars.seat(car, car.driver === id ? 0 : Math.min((car.spec.seats?.length || 3) - 1, 1 + (car.passengers?.length || 0))) : null;
   }
 
   // Other people's vehicles nearby: their engines (the nearest two that are being driven).

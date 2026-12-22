@@ -2098,7 +2098,8 @@ export class GameRoom {
       day: this.day,
       blocks: this.flatBlocks(),
       homes: [...this.homes.values()],
-      vehicles: [...this.vehicles.values()].map(({ home, kind, color, x, y, z, h, hp, fuel, dirt }) => ({ home, kind, color, x, y, z, h, hp: Math.round(hp), fuel: round3(fuel), dirt: round3(dirt) })),
+      // (A car out with one of a family: saved back where it was parked.)
+      vehicles: [...this.vehicles.values()].map(({ home, kind, color, x, y, z, h, hp, fuel, dirt, npcFrom }) => ({ home, kind, color, ...(npcFrom ? { x: npcFrom[0], y: npcFrom[1], z: npcFrom[2], h: npcFrom[3] } : { x, y, z, h }), hp: Math.round(hp), fuel: round3(fuel), dirt: round3(dirt) })),
       claims: this.claims,
       names: this.names,
       spots: this.spots,
@@ -2909,6 +2910,11 @@ export class GameRoom {
     }
   }
 
+  // A vehicle as everyone's told about it (outings.js: a family's car, driven off and back).
+  publicCar(v) {
+    return publicVehicle(v);
+  }
+
   destroyVehicle(v) {
     this.vehicles.delete(v.id);
     for (const id of [v.driver, ...v.passengers]) {
@@ -3412,6 +3418,12 @@ export class GameRoom {
       if (!v || client.car || v.falling) return;
       if (v.price) return client.send({ t: 'chat', system: true, text: `💰 This ${VEHICLES[v.kind].name} is for sale: ${v.price} 🪙. Right-click it to buy it!` });
       if (VEHICLES[v.kind].borer && !this.perk(client, 'tunnel')) return; // (Tunnel Diggers only)
+      if (v.npc) return client.send({ t: 'chat', system: true, text: '🚗👋' }); // (one of the town's people is driving it)
+      if (v.npcFrom && !v.driver) {
+        // (Parked by someone out shopping: it's yours now, they'll walk home.)
+        delete v.npcFrom;
+        delete v.npcWho;
+      }
       if (!v.driver) {
         // Someone's own vehicle: only they can drive it (anyone can ride along with them).
         if (v.key && v.key !== nameKey(client.name)) {
@@ -4895,7 +4907,8 @@ export class GameRoom {
     }
     for (const v of this.vehicles.values()) {
       // Driven vehicles, plus parked ones that are rolling after being knocked.
-      if (joined > 1 && (v.driver ? v.fresh : slow && now - (v.nudgedAt || 0) < 1500)) {
+      // (A car one of the town's people is driving: everyone sees it, even a player on their own.)
+      if ((joined > 1 || (v.npc && joined)) && (v.driver ? v.fresh : slow && now - (v.nudgedAt || 0) < 1500)) {
         const state = [v.id, v.x, v.y, v.z, v.h, v.speed, v.steer, v.siren, v.pitch, v.roll, v.rotor, v.driver ? v.flags : 0, v.driver ? v.ts : null];
         // (A tunnel borer down in the tunnels: only Tunnel Diggers hear where it is. Everyone
         // else just hears it's gone down out of sight.)

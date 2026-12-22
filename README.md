@@ -326,6 +326,13 @@ customize your character, drive cars, build anything and play with friends.
   (walls hide it: you have to go looking). Each player finds each one once (`shared/secrets.js`,
   `secretsui.js`). Since v1.1 there are two more on Misty Mountain: its snowy peak, and the cave
   behind the waterfall.
+- **Families drive, and find their way better** 🚗 (since v1.10): a family member off somewhere
+  far takes a car if there's one free near the house (your own car, or an ordinary town car),
+  drives there, parks nearby, walks in, then drives home and parks it right back where it was.
+  You'll see them in the driver's seat (no riding along: 🚗👋). Everyone out and about (the
+  family and the town folk) now plans the whole way across town first, round buildings and
+  other people's land instead of through them, so they don't get stuck in houses
+  (`shared/townpath.js`).
 - **More library books, right off the shelf** 📚 (since v1.9): 12 new books at the Bookworm
   Library (the subway, a sunflower, pirates, a robot, a snowman, the sea, fire trucks, planets, a
   sleepy cat, a go-kart race, silly jokes, kindness): 22 in all. And you can **pull a book off any
@@ -1546,7 +1553,8 @@ public/
       fuel.js          Gas, mud, the gas stations and their car washes
       clubs.js         The clubs: their leaders, tasks and prizes
       underground.js   Under the ground: holes, and the Tunnel Diggers' secret tunnels
-      outings.js       Town folk and families out and about: going to the stores, shopping for you
+      outings.js       Town folk and families out and about: going to the stores, shopping for you; families take a car
+      townpath.js      Finding the way across town (on foot or by car): round buildings and other people's land
       library.js       The Bookworm Library: the building, and the books in it
       mountain.js      Misty Mountain: the waterfall, the pool and the cave behind it
       secrets.js       The ✨ secret spots: where they are (worked out from the world), coins

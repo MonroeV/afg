@@ -5,18 +5,27 @@
 // something (a surprise!), and bring it home with the change.
 //
 // How they get there: out of their house the way they always walk about it (homenav.js), then
-// across town on foot, round anything in the way. Nobody's watching (no player near)? Then they
-// hurry straight there. Stuck behind something for a while? They squeeze through.
+// across town on foot, the way townpath.js finds (round buildings and other people's land, not
+// through them: since v1.10), steering round anything else in the way. Nobody's watching (no
+// player near)? Then they hurry along. Stuck behind something for a while? They squeeze through.
+// A family going somewhere far takes a car, if there's one free by the house (their own family's,
+// or an ordinary town car), and parks it back where it was when they get home (since v1.10).
 import { SHOP_ITEMS, SHOP_TOOLS, storeOf, shapeOf, itemOf, blockMeta, DOOR_OPEN, DOOR_TOP } from './blocks.js';
 import { cellKey, route, STAND } from './homenav.js';
 import { MAX_PANTRY } from './food.js';
 import { claimAt } from './claims.js';
+import { TownPaths } from './townpath.js';
 
 // (As NPC_ACT and NPC_POSE in npcs.js, which imports this: not imported back from there.)
 const NPC_ACT = { idle: 0, walk: 1 }, NPC_POSE = { none: 0, readStanding: 4 };
 const SEEN = 48; // (a player this near sees them walk)
 const WALK = 1.8, HURRY = 9; // blocks a second
 const STUCK = 7; // seconds without getting nearer: squeeze through
+const DRIVE = 7, ZOOM = 22; // (a car: blocks a second, when someone's near; when nobody is)
+const CAR_KINDS = new Set(['car', 'pickup', 'sports', 'monster']); // (the cars a family takes)
+const CAR_REACH = 30; // (a car this near the house will do)
+const CAR_TRIP = 50; // (going farther than this: take the car)
+const PARK_NEAR = 14; // (park this near where they're going)
 export const ERRAND_COINS = [10, 25, 50];
 export const ERRAND_LATE = 6 * 60 * 1000; // (back by then however they went: see deliverErrand)
 // Things nobody buys for you: vehicles, land, your family and bodyguards, mystery boxes.
@@ -49,6 +58,8 @@ export class Outings {
     this.stores = stores;
     this.spots = [];
     this.nextFamilyTrip = new Map(); // family key -> when one of them next heads out
+    this.paths = new TownPaths(crew.room, (x, z) => crew.mayGo(x, 0, z));
+    this.carCheck = 0;
   }
 
   // Where they can go in this world: by every shopkeeper, the library's shelves, the cinema's
@@ -87,7 +98,7 @@ export class Outings {
     if (!spot || n.ride || n.follow || n.game) return false;
     if (n.doing) crew.stopDoing(n);
     // (errandId: which errand, so a late one coming home can't hand over a newer one.)
-    const trip = { spot, stage: 'go', stay: 18 + Math.random() * 25, errand, errandId: errand && crew.room.wallets?.[errand]?.errand?.id, best: Infinity, stuck: 0, ghost: 0, side: 0 };
+    const trip = { spot, stage: 'go', going: true, stay: 18 + Math.random() * 25, errand, errandId: errand && crew.room.wallets?.[errand]?.errand?.id, best: Infinity, stuck: 0, ghost: 0, side: 0 };
     if (n.nav) {
       // Out of the house first: to the edge of their land nearest where they're going.
       const map = crew.homeMap(n);
@@ -128,8 +139,20 @@ export class Outings {
     if (trip.stage === 'leave') {
       if (n.path) return crew.followPath(n, dt);
       if (Math.hypot(n.pos[0] - trip.exit[0], n.pos[2] - trip.exit[2]) > 1.5) return this.cancel(n); // (couldn't get out)
-      trip.stage = 'go';
+      trip.stage = this.takeCar(n, trip) ? 'tocar' : 'go';
     }
+    if (trip.stage === 'tocar') {
+      // Over to the car, and in.
+      const v = this.car(trip);
+      if (!v || v.driver || v.passengers.length) {
+        trip.car = null;
+        trip.stage = trip.going ? 'go' : 'back';
+        return;
+      }
+      if (!this.walk(n, [v.x, 0, v.z], dt, players, false, 2)) return;
+      return this.getIn(n, trip, v);
+    }
+    if (trip.stage === 'drive') return this.drive(n, trip, dt, players);
     if (trip.stage === 'there') {
       trip.stay -= dt;
       if (n.actionT <= 0) n.action = NPC_ACT.idle;
@@ -142,12 +165,17 @@ export class Outings {
         n.wait = 1 + Math.random() * 4;
         return;
       }
-      trip.stage = 'back';
+      trip.path = null;
       trip.best = Infinity;
+      trip.going = false;
+      // (Back to the car, if they came in one and it's still where they left it.)
+      const v = trip.car && this.car(trip);
+      trip.stage = v && !v.driver && Math.hypot(v.x - trip.parked[0], v.z - trip.parked[1]) < 2 ? 'tocar' : 'back';
+      if (trip.stage === 'back' && trip.car) this.giveBack(trip); // (gone: never mind, it'll be put back)
       return;
     }
     const target = trip.stage === 'go' ? trip.spot.at : trip.exit;
-    if (!this.walk(n, target, dt, players)) return;
+    if (!this.follow(n, trip, target, dt, players)) return;
     if (trip.stage === 'go') {
       // There! Have a look round (read, at the library).
       trip.stage = 'there';
@@ -166,9 +194,175 @@ export class Outings {
     n.action = NPC_ACT.idle;
   }
 
+  // On foot along the way townpath.js finds (worked out when they set off for `to`), point by
+  // point. True once there.
+  follow(n, trip, to, dt, players) {
+    if (trip.pathTo !== to) {
+      trip.pathTo = to;
+      trip.path = this.paths.find([n.pos[0], n.pos[2]], [to[0], to[2]], { home: n.def.home }) || [[n.pos[0], n.pos[2]], [to[0], to[2]]];
+      trip.wp = 1;
+      trip.best = Infinity;
+    }
+    const last = trip.wp >= trip.path.length - 1;
+    const p = last ? to : [trip.path[trip.wp][0], to[1], trip.path[trip.wp][1]];
+    if (!this.walk(n, p, dt, players, last, 1)) return false;
+    if (last) return true;
+    trip.wp++;
+    trip.best = Infinity;
+    return false;
+  }
+
+  // ---------- Cars (families) ----------
+
+  // A family member off somewhere far: a car free by the house to take? (Theirs, or an ordinary
+  // town car nobody owns.)
+  takeCar(n, trip) {
+    if (!n.def.home || !trip.exit || !trip.going) return false;
+    const [ex, , ez] = trip.exit, to = trip.spot.at;
+    if (Math.hypot(to[0] - ex, to[2] - ez) < CAR_TRIP) return false;
+    let best = null, bd = CAR_REACH;
+    for (const v of this.crew.room.vehicles.values()) {
+      if (!CAR_KINDS.has(v.kind) || v.driver || v.passengers.length || v.price || v.falling || v.npc || (v.key && v.key !== n.def.home) || (v.fuel ?? 1) < 0.15) continue;
+      const d = Math.hypot(v.x - ex, v.z - ez);
+      if (d < bd) [best, bd] = [v, d];
+    }
+    if (!best) return false;
+    trip.car = best.id;
+    trip.from = [best.x, best.y, best.z, best.h];
+    return true;
+  }
+
+  car(trip) {
+    return trip.car ? this.crew.room.vehicles.get(trip.car) || null : null;
+  }
+
+  // In they get, and off they drive (to near where they're going, or back where it was parked).
+  getIn(n, trip, v) {
+    const room = this.crew.room;
+    const to = trip.going ? [trip.spot.at[0], trip.spot.at[2]] : [trip.from[0], trip.from[2]];
+    const path = this.paths.find([v.x, v.z], to, { car: true, home: n.def.home, near: trip.going ? PARK_NEAR : 0 });
+    if (!path) {
+      // (No way there by car: on foot, then.)
+      if (trip.going) {
+        this.giveBack(trip);
+        trip.stage = 'go';
+      } else trip.stage = 'back';
+      return;
+    }
+    if (!trip.going) path[path.length - 1] = to; // (exactly back where it was)
+    trip.drivePath = path;
+    trip.wp = 1;
+    trip.stage = 'drive';
+    v.driver = n.id;
+    v.npc = n.id;
+    v.npcFrom ??= trip.from.slice();
+    v.npcWho = n.id;
+    v.idleAt = Date.now();
+    n.drive = v.id;
+    n.action = NPC_ACT.idle;
+    room.broadcast({ t: 'car_driver', ...room.publicCar(v) });
+  }
+
+  // Driving along: point by point, turning toward the next one.
+  drive(n, trip, dt, players) {
+    const v = this.car(trip);
+    if (!v || v.npc !== n.id) return this.outOfCar(n, trip, null);
+    const path = trip.drivePath, p = path[trip.wp];
+    const dx = p[0] - v.x, dz = p[1] - v.z, d = Math.hypot(dx, dz);
+    const seen = players.some(c => Math.abs(c.pos[0] - v.x) < SEEN && Math.abs(c.pos[2] - v.z) < SEEN);
+    const step = Math.min(d, (seen ? DRIVE : ZOOM) * dt);
+    if (d > 0.01) {
+      // (Turning toward where it's going; moving the way it's facing, mostly.)
+      const want = Math.atan2(-dx, -dz);
+      v.h = seen ? turnTo(v.h, want, dt * 2.5) : want;
+      const f = Math.max(0.3, Math.cos(want - v.h));
+      v.x += (dx / d) * step * f;
+      v.z += (dz / d) * step * f;
+      v.speed = (step * f) / Math.max(dt, 1e-3);
+    }
+    v.y = 0;
+    v.steer = 0;
+    v.fresh = true;
+    n.pos = [v.x, 0, v.z];
+    n.yaw = v.h;
+    if (d > (trip.wp === path.length - 1 ? 0.3 : 1.5)) return;
+    if (trip.wp < path.length - 1) {
+      trip.wp++;
+      return;
+    }
+    // There: parked.
+    if (!trip.going) [v.x, v.y, v.z, v.h] = trip.from;
+    this.outOfCar(n, trip, v);
+  }
+
+  // Out of the car (parked: v), and on foot again.
+  outOfCar(n, trip, v) {
+    const crew = this.crew, room = crew.room;
+    n.drive = 0;
+    if (v) {
+      v.speed = 0;
+      v.driver = 0;
+      v.npc = 0;
+      v.idleAt = Date.now();
+      v.fresh = true;
+      if (!trip.going) {
+        delete v.npcFrom;
+        delete v.npcWho;
+        trip.car = null;
+      }
+      room.broadcast({ t: 'car_driver', ...room.publicCar(v) });
+      // (Out by the door: the left side.)
+      const side = [Math.cos(v.h) * -1.6, -Math.sin(v.h) * -1.6];
+      n.pos = crew.findStand(v.x + side[0], 0, v.z + side[1], n.def) || crew.findStand(v.x, 0, v.z, n.def) || [v.x, 0, v.z];
+      trip.parked = [v.x, v.z];
+    }
+    trip.path = null;
+    trip.pathTo = null;
+    trip.best = Infinity;
+    trip.stage = trip.going ? 'go' : 'back';
+  }
+
+  // A car that's been taken somewhere (and isn't coming back with them): put back where it was.
+  giveBack(trip) {
+    const v = this.car(trip), room = this.crew.room;
+    trip.car = null;
+    if (!v || v.driver || !v.npcFrom) return;
+    [v.x, v.y, v.z, v.h] = v.npcFrom;
+    delete v.npcFrom;
+    delete v.npcWho;
+    v.npc = 0;
+    room.broadcast({ t: 'car_driver', ...room.publicCar(v) });
+  }
+
+  // Now and then: any car still marked as a family's that nobody's driving any more (they went
+  // home some other way, or aren't about any more) goes back where it was parked.
+  checkCars() {
+    const crew = this.crew, room = crew.room;
+    for (const v of room.vehicles.values()) {
+      if (!v.npc && !v.npcFrom) continue;
+      const n = crew.list.find(m => m.id === (v.npc || v.npcWho));
+      const busy = n?.trip?.car === v.id;
+      if (busy) continue;
+      if (v.npc) {
+        v.driver = 0;
+        v.npc = 0;
+        if (n) n.drive = 0;
+      }
+      if (v.npcFrom && !v.driver) {
+        [v.x, v.y, v.z, v.h] = v.npcFrom;
+        delete v.npcFrom;
+        delete v.npcWho;
+      }
+      v.speed = 0;
+      room.broadcast({ t: 'car_driver', ...room.publicCar(v) });
+    }
+  }
+
   cancel(n) {
     const trip = n.trip;
     n.trip = null;
+    n.drive = 0;
+    if (trip?.car) this.giveBack(trip);
     n.pose = NPC_POSE.none;
     if (n.nav && trip?.exit) n.pos = trip.exit.slice(); // (back by the house: they find their way in)
     n.wait = 2;
@@ -177,11 +371,12 @@ export class Outings {
 
   // A step toward `to`: round anything in the way (or straight there when nobody's looking, or
   // when stuck). True once there.
-  walk(n, to, dt, players) {
+  // (last: the very end, where they step right onto the spot; otherwise just near enough: reach.)
+  walk(n, to, dt, players, last = true, reach = 1) {
     const crew = this.crew, trip = n.trip;
     const dx = to[0] - n.pos[0], dz = to[2] - n.pos[2], d = Math.hypot(dx, dz);
-    if (d < 0.35) {
-      n.pos = [to[0], to[1], to[2]];
+    if (d < (last ? 0.35 : reach)) {
+      if (last) n.pos = [to[0], to[1], to[2]];
       return true;
     }
     if (d < trip.best - 1) {
@@ -242,6 +437,10 @@ export class Outings {
 
   // Families: now and then (in the daytime) one of them heads out somewhere, and back.
   familyTrips(now, night) {
+    if (now > this.carCheck) {
+      this.carCheck = now + 5000;
+      this.checkCars();
+    }
     if (night || !this.spots.length) return;
     const crew = this.crew;
     const byHome = new Map();

@@ -665,7 +665,10 @@ export class NpcCrew {
 
   states() {
     const r = v => Math.round(v * 100) / 100;
-    return this.list.map(n => (n.ride ? [n.id, r(n.pos[0]), r(n.pos[1]), r(n.pos[2]), r(n.yaw), n.action, n.pose || 0, n.ride] : [n.id, r(n.pos[0]), r(n.pos[1]), r(n.pos[2]), r(n.yaw), n.action, n.pose || 0]));
+    // (ride: the vehicle they're in: a passenger (fares.js), or driving (outings.js). An elevator
+    // ride isn't one.)
+    const ride = n => n.drive || (typeof n.ride === 'number' ? n.ride : 0);
+    return this.list.map(n => (ride(n) ? [n.id, r(n.pos[0]), r(n.pos[1]), r(n.pos[2]), r(n.yaw), n.action, n.pose || 0, ride(n)] : [n.id, r(n.pos[0]), r(n.pos[1]), r(n.pos[2]), r(n.yaw), n.action, n.pose || 0]));
   }
 
   // ---------- Where they can walk ----------
