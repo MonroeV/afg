@@ -24,7 +24,7 @@
 const warm = 0xffc98a;
 
 import { FOODS, foodItem } from './food.js';
-import { PREMIUM_HAIR, PREMIUM_HATS, OPTION_LABELS, hairItem, costumeItem } from './avatar.js';
+import { PREMIUM_HAIR, PREMIUM_HATS, OPTION_LABELS, WEAR, hairItem, costumeItem, wearItem } from './avatar.js';
 
 export const BLOCKS = {
   1: { name: 'Grass', tex: { top: 'grass_top', side: 'grass_side', bottom: 'dirt' } },
@@ -313,6 +313,8 @@ export const SHOP_TOOLS = {
   ride_bmx: { name: 'Your Own BMX Bike', price: 35, store: 'sports', vehicle: 'bmx', again: true, about: '🚲 A BMX bike that\'s all yours (only you can ride it). Hit the ramps!', got: '' },
   ...Object.fromEntries(Object.entries(PREMIUM_HAIR).map(([style, price]) => [hairItem(style), { name: OPTION_LABELS[style], price, store: 'salon', hair: style, about: `✂️ A cool new hairdo: ${OPTION_LABELS[style]}!`, got: '💇 Your new hairdo is on! (Change it any time: 🎨 Customize.)' }])),
   ...Object.fromEntries(Object.entries(FOODS).filter(([, f]) => f.store).map(([id, f]) => [foodItem(id), { name: f.name, price: f.price, store: f.store, again: true, food: id, about: `${f.icon} Fills you up (+${f.fill}). It goes in your lunchbox 🍱 till you eat it.`, got: '' }])),
+  // Clothes, hats, faces and things to wear (since v1.13), from all round town: see WEAR in avatar.js.
+  ...Object.fromEntries(Object.entries(WEAR).flatMap(([option, styles]) => Object.entries(styles).map(([style, [price, store, icon]]) => [wearItem(option, style), { name: OPTION_LABELS[style], price, store, wear: [option, style], about: `${icon} ${OPTION_LABELS[style]}! Put it on any time: 🎨 Customize.`, got: `${icon}✨ 🎨` }]))),
   mysterybox: { name: 'Mystery Box', price: 12, again: true, about: 'A surprise from one of the stores: something you don\'t have yet!', got: '' },
   vacationflag: { name: 'Vacation Flag', price: 150, about: 'Claim a second piece of land for a vacation home! It stays where you plant it.', got: 'Hold your Land Flag and press X to switch it to vacation land.' },
 };
@@ -356,6 +358,7 @@ export const STORES = {
   hangar: { name: 'Sky High Aircraft', icon: '🛩️', color: '#4fc3f7', keeper: 'Ace' },
   cinema: { name: 'Starlight Snacks', icon: '🍿', color: '#b71c1c', keeper: 'Ollie' },
   subway: { name: 'Subway Snacks', icon: '🍙', color: '#1e88e5', keeper: 'Min-ji' },
+  threads: { name: 'Trendy Threads', icon: '👗', color: '#ab47bc', keeper: 'Bella' },
 };
 export const storeOf = item => (typeof item === 'number' ? BLOCKS[item]?.store : SHOP_TOOLS[item]?.store) || 'luxe';
 // What's for sale, cheapest first: [item, price].

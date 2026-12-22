@@ -2,7 +2,7 @@
 // The Node server runs one of these for everybody. When there is no server,
 // the browser runs its own copy so single player works exactly the same way.
 import { blockKey, inBounds, isValidBlock, isSolidBlock, blocksVehicles, blockId, shapeOf, itemOf, floorOf, validFaces, carryPaint, isWaterBlock, isExclusive, DOOR_OPEN, DOOR_TOP, DAY_LENGTH, WORLD, isNightTime, SHOP_ITEMS, BLOCKS, SHOP_TOOLS, FOUND_GEAR, HOLE_HEAL, SIGN, cleanSignText, cleanWords, isCrop, cropStage, cropWet, CROP_RIPE, CROP_WET, makeBlock, blockMeta, toggleDoorValue, isFlower, flowerFits, FLOWER_POT, stack, storeOf } from './blocks.js';
-import { sanitizeLook, cleanName, randomLook, PREMIUM_HAIR, PREMIUM_HATS, hairItem, costumeItem } from './avatar.js';
+import { sanitizeLook, cleanName, randomLook, ownedOnly } from './avatar.js';
 import { generateWorld, helipadBlocks, upgradeLamps, buildLandmarks, buildLake, orientRoadLines, buildStore, furnishHouses, furnishTowers, elevatorTowers, buildOuterTowers } from './worldgen.js';
 import { buildSecretBase, hideSecretFiles, AGENCY, AGENT_SPOT, FILES_NEEDED, FILE_HINTS, inZone } from './secretbase.js';
 import { NpcCrew, NPC_ACT } from './npcs.js';
@@ -32,7 +32,7 @@ import { pickGift, ERRAND_COINS, ERRAND_LATE } from './outings.js';
 import { buildMountain } from './mountain.js';
 import { findSecrets, SECRET_COINS, ALL_SECRETS_COINS, SECRET_REACH, SKY_HIGH, SUBWAY_STOPS, SESAME } from './secrets.js';
 import { buildSchool, QUIZ, QUIZ_COINS, QUIZ_DAILY, DESKS_IN_DOORWAYS, schoolFrame } from './school.js';
-import { buildMall } from './mall.js';
+import { buildMall, addThreads } from './mall.js';
 import { buildCinema, STAGE_IN_DOORWAYS, cinemaFrame } from './cinema.js';
 import { buildCastle, TREASURE_COINS } from './castle.js';
 import { pullLever } from './drawbridge.js';
@@ -56,7 +56,7 @@ import { CLUBS, clubById, PIZZA_TIP, MAGNET, STREAK_MAX } from './clubs.js';
 import { normalizeRect, claimSizeOk, rectsOverlap, canBuild, claimAt, nameKey, CLAIM_EXPIRE_DAYS, CLAIM_MAX, possessive } from './claims.js';
 
 const PLANE_HOME_AFTER = 300; // seconds a town airplane sits idle away from the airport before it's taken back
-export const SAVE_VERSION = 60;
+export const SAVE_VERSION = 61;
 const MAX_FAMILY = 5; // people in a family (from the Luxe Store)
 const MAX_HOLES = 3000; // holes in the ground at once
 const JOB_TIP = 2; // extra coins for a quick pizza delivery
@@ -392,6 +392,7 @@ export class GameRoom {
       this.upgradeTo58();
       this.upgradeTo59();
       this.upgradeTo60();
+      this.upgradeTo61();
       this.setOriginal(generateWorld());
       this.populate();
       return true;
@@ -539,6 +540,7 @@ export class GameRoom {
     if (data.version < 58) this.upgradeTo58();
     if (data.version < 59) this.upgradeTo59();
     if (data.version < 60) this.upgradeTo60();
+    if (data.version < 61) this.upgradeTo61();
     this.setOriginal(generateWorld(), data.damaged);
     this.populate();
     return true;
@@ -1450,6 +1452,21 @@ export class GameRoom {
   // the posts, the lamps or the name signs: everything below the street was skipped. Put back,
   // only into the stations' own open space underground (where nobody can build), only where
   // empty.
+  // Worlds saved before version 61: Trendy Threads, the clothes shop upstairs at the mall
+  // (mall.js). Only into empty spots in the mall (the town's own land).
+  upgradeTo61() {
+    const set = (x, y, z, v) => {
+      if (inBounds(x, y, z) && v && !this.world.has(blockKey(x, y, z))) this.world.set(blockKey(x, y, z), v);
+    };
+    const shop = this.places?.mall_threads ? null : addThreads(this.places, set);
+    if (shop) {
+      for (const [x, y, z, text] of shop.signs) if (blockId(itemOf(this.world.get(blockKey(x, y, z)) || 0)) === SIGN) this.signs.set(blockKey(x, y, z), cleanSignText(text));
+      this.places = { ...this.places, ...shop.places };
+    }
+    this.log(`Added Trendy Threads at the mall (${shop ? 'yes' : 'no mall'})`);
+    this.onDirty();
+  }
+
   upgradeTo60() {
     let put = 0;
     for (const st of this.places?.train?.stations || []) {
@@ -2510,9 +2527,8 @@ export class GameRoom {
   ownLook(client, look) {
     const owned = this.wallet(client).owned;
     if (look.petHat !== 'none' && !owned.includes(hatItem(look.petHat))) look.petHat = 'none';
-    if (PREMIUM_HAIR[look.hair] && !owned.includes(hairItem(look.hair))) look.hair = 'short';
-    if (PREMIUM_HATS[look.hat] && !owned.includes(costumeItem(look.hat))) look.hat = 'none'; // (costume hats: bought at the mall)
-    return look;
+    // (Hairdos from the salon, costume hats, and everything else bought round town: only if bought.)
+    return ownedOnly(look, owned);
   }
 
   // ---------- Clubs ----------

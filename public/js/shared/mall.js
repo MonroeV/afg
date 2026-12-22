@@ -6,7 +6,8 @@
 // hats to wear: a pirate hat, a chef's hat, bunny ears) and an arcade.
 import { makeBlock, stack, SIGN } from './blocks.js';
 import { findBigSite } from './airport.js';
-import { RING } from './outerlands.js';
+import { RING, ringRoads } from './outerlands.js';
+import { makeSite } from './worldgen.js';
 
 const B = {
   road: 22, line: 56, lineX: 57, sidewalk: 24, white: 12, glass: 9, clear: 112, marble: 12, floor: 24, carpet: 35, wood: 25, railing: 54, stairs: 149,
@@ -130,6 +131,8 @@ function mallAt(site, set) {
   }
   for (let u = 44; u <= 56; u += 4) put(u, UPSTAIRS, 20, makeBlock(B.couch, outward));
   sign(50, UPSTAIRS + 3, bv0 + 1, inward, '🎮 ARCADE');
+  // Trendy Threads (front left, upstairs: since v1.13): see threadsAt.
+  const threads = threadsAt(site, set);
   // (lights upstairs and down)
   for (const [u, v] of [[10, 14], [50, 14], [10, 38], [50, 38]]) for (const y of [4, 11]) put(u, y, v, B.light);
   // Flowers along the front.
@@ -150,7 +153,7 @@ function mallAt(site, set) {
   const [px, pz] = at(31.5, 12);
   const rise = [fx, fz];
   return {
-    signs,
+    signs: [...signs, ...threads.signs],
     area: [rect[0] - 1, rect[1] - 1, rect[2] + 1, rect[3] + 1],
     claim: { owner: 'BuildZone Mall', key: 'mall', x0: rect[0], z0: rect[1], x1: rect[2], z1: rect[3], createdAt: 0, permanent: true },
     places: {
@@ -160,6 +163,57 @@ function mallAt(site, set) {
       mall_candy: npc(50.5, 22.5, 0, Math.atan2(-fx, -fz)),
       mall_sports: npc(50.5, 33.5, 0, Math.atan2(-fx, -fz)),
       mall_costume: npc(13.5, 35, UPSTAIRS, Math.atan2(-fx, -fz)),
+      ...threads.places,
     },
   };
+}
+
+// Trendy Threads (since v1.13): the clothes shop upstairs at the front, over the Food Court. Racks
+// of clothes along the front wall, mannequins, a mirror, a rug, and Bella at the till (she sells
+// clothes, hats, glasses and things to wear: WEAR in avatar.js).
+function threadsAt(site, set) {
+  const [fx, fz] = site.dirV, [ux, uz] = site.dirU;
+  const inward = faceDir(fx, fz), toHigh = faceDir(ux, uz);
+  const bv0 = BLD[2], y = UPSTAIRS, signs = [];
+  const put = (u, yy, v, b) => {
+    const [x, z] = site.at(u, v);
+    set(x, yy, z, b);
+  };
+  for (let u = 6; u <= 21; u++) put(u, y, bv0 + 1, makeBlock(B.shelf, inward)); // (racks of clothes)
+  for (const u of [7, 11, 15]) put(u, y, 14, makeBlock(B.statue, inward)); // (mannequins)
+  for (let v = 12; v <= 18; v++) for (let yy = y; yy < y + 3; yy++) put(5, yy, v, 37); // (a mirror wall)
+  for (let u = 8; u <= 16; u++) for (const v of [17, 18]) put(u, y, v, B.carpet);
+  put(20, y, 16, makeBlock(B.register, toHigh));
+  for (const u of [19, 21]) put(u, y, 17, makeBlock(73, toHigh)); // (desks either side of the till)
+  const [sx, sz] = site.at(13, bv0 + 1);
+  set(sx, y + 3, sz, makeBlock(SIGN, inward));
+  signs.push([sx, y + 3, sz, '👗 TRENDY THREADS · Clothes! 👓🎩🧣']);
+  const [px, pz] = site.pos(18.5, 16.5), [qa, qb] = [site.pos(17, 15), site.pos(19, 18)];
+  return {
+    signs,
+    places: { mall_threads: { x: px, y, z: pz, face: Math.atan2(-ux, -uz), area: [Math.min(qa[0], qb[0]), Math.min(qa[1], qb[1]), Math.max(qa[0], qb[0]), Math.max(qa[1], qb[1])] } },
+  };
+}
+
+// The mall's site in a saved world (worked out again from where its shopkeepers stand), for
+// adding to it.
+export function mallSite(places) {
+  const candy = places?.mall_candy, sports = places?.mall_sports, rect = places?.mall?.rect;
+  if (!candy || !sports || !Array.isArray(rect)) return null;
+  const roads = ringRoads();
+  for (const road of Object.values(roads))
+    for (const side of [1, -1]) {
+      const [cu, cv] = [50.5, 22.5];
+      // (Where u = 0 would be, from the candy shop's spot.)
+      const along = road.axis === 'x' ? candy.x : candy.z, a = Math.round(along - cu);
+      const site = makeSite(road, side, a), [x, z] = site.pos(cu, cv), [x2, z2] = site.pos(50.5, 33.5);
+      if (Math.abs(x - candy.x) < 0.01 && Math.abs(z - candy.z) < 0.01 && Math.abs(x2 - sports.x) < 0.01 && Math.abs(z2 - sports.z) < 0.01) return site;
+    }
+  return null;
+}
+
+// Trendy Threads, for a mall that's already built (worlds from before v1.13).
+export function addThreads(places, set) {
+  const site = mallSite(places);
+  return site ? threadsAt(site, set) : null;
 }

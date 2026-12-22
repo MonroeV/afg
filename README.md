@@ -326,6 +326,26 @@ customize your character, drive cars, build anything and play with friends.
   (walls hide it: you have to go looking). Each player finds each one once (`shared/secrets.js`,
   `secretsui.js`). Since v1.1 there are two more on Misty Mountain: its snowy peak, and the cave
   behind the waterfall.
+- **New looks to buy all round town** 👗 (since v1.13): 53 new things to wear, each one sold
+  somewhere that makes sense. In 🎨 Customize, a 🔒 shows the shop's icon and the price, and
+  anything you buy goes on straight away.
+  - **Trendy Threads** 👗: a new clothes shop upstairs at the mall, over the Food Court, with
+    Bella at the till, racks, mannequins and a mirror wall. It sells the tuxedo, ball gown,
+    Hawaiian shirt, sweater, rainbow leggings, glasses, beret, tiara, scarf and pearls.
+    Worlds from before get it with a save upgrade, into empty spots only.
+  - **Snip & Style** 💇: eight new hairdos: bob, pixie, locs, bowl cut, side part, mullet,
+    a unicorn mane with a horn, and flame hair.
+  - **Costume Corner** 🎭: dino hood, cat ears, halo, reindeer antlers, superhero suit, space
+    suit, tutu, a dino tail and a mask.
+  - **Elsewhere:**
+    - Sporty Sam's 🏅: headband, visor, track suit, cargo pants, gold medal.
+    - Toy store 🧸: guitar and teddy.
+    - Fiesta 🌮: sombrero.
+    - Funland 🎡: propeller cap and clown face.
+    - Garden shop 🌷: flower crown and raincoat.
+    - Farm 🚜: overalls.
+    - Candy shop 🍬: heart eyes.
+  - All built from a few merged pieces each (no new lights).
 - **More secrets** 🤫 (since v1.12): three new ✨ spots (the top of the Sky Tower, and the
   hospital's and space center's roofs), and five secret moments with no ✨ to give them away.
   The town's people drop hints:

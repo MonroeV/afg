@@ -5,7 +5,7 @@ import { blockMaterial, railGeometry } from './world.js';
 import { modelGeometry, modelMaterials } from './models.js';
 import { pictureCanvas } from './pictures.js';
 import { FOODS, itemFood } from './shared/food.js';
-import { HAIR_ICONS } from './shared/avatar.js';
+import { HAIR_ICONS, WEAR_ICONS } from './shared/avatar.js';
 
 export const HAMMER = 'hammer';
 export const FIREWORKS = 'fireworks';
@@ -44,7 +44,7 @@ export const ALL_ITEMS = [...TOOLS, ...BLOCK_IDS];
 // Gear isn't held: you wear it (put it on and take it off in the item menu's 🎒 Gear).
 export const GEAR = [SNEAKERS, JETPACK, TRAIL, SKIS, GOGGLES];
 // Everything that needs a little picture: the hotbar things, gear, and Gold Car Paint (for the store).
-const FOOD_ITEMS = Object.keys(SHOP_TOOLS).filter(i => SHOP_TOOLS[i].food || SHOP_TOOLS[i].hair); // (food, and hairdos from the salon)
+const FOOD_ITEMS = Object.keys(SHOP_TOOLS).filter(i => SHOP_TOOLS[i].food || SHOP_TOOLS[i].hair || SHOP_TOOLS[i].hat || SHOP_TOOLS[i].wear); // (food, hairdos from the salon, and things to wear)
 export const ICON_ITEMS = [...ALL_ITEMS, ...GEAR, GOLDPAINT, BODYGUARDS, 'family', 'mysterybox', ...PET_HAT_ITEMS, ...FOOD_ITEMS];
 
 // ---------- Styles ----------
@@ -176,13 +176,13 @@ export function makeIcon(item, textures, paint = 1) {
     return canvas;
   }
 
-  if (SHOP_TOOLS[item]?.hat || SHOP_TOOLS[item]?.vehicle) {
+  if (SHOP_TOOLS[item]?.hat || SHOP_TOOLS[item]?.vehicle || SHOP_TOOLS[item]?.wear) {
     // A costume hat, or your own skateboard or bike (Costume Corner, Sporty Sam's: at the mall).
     const t = SHOP_TOOLS[item];
     ctx.font = '46px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(t.vehicle ? { bmx: '🚲', skateboard: '🛹', heli: '🚁', cub: '🛩️', plane: '✈️', jet: '🚀' }[t.vehicle] || '🚗' : { pirate: '🏴‍☠️', chef: '👨‍🍳', bunnyears: '🐰' }[t.hat] || '🎩', 32, 34);
+    ctx.fillText(t.vehicle ? { bmx: '🚲', skateboard: '🛹', heli: '🚁', cub: '🛩️', plane: '✈️', jet: '🚀' }[t.vehicle] || '🚗' : WEAR_ICONS[t.hat || t.wear?.[1]] || '🎩', 32, 34);
     return canvas;
   }
   if (itemFood(item) || SHOP_TOOLS[item]?.hair) {

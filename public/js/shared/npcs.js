@@ -141,6 +141,13 @@ const NPCS = [
     tips: ['⛪ Sun 9 AM · 🔥 Sun 7 PM', '🎉 Youth Night: Wed 6 PM! 🎁', 'Everyone is welcome here! 🤝', 'Jesus Christ loves everyone! ❤️'],
   },
   {
+    // Trendy Threads, upstairs at the mall (since v1.13): Bella sells clothes and things to wear.
+    id: -93, place: 'mall_threads', name: 'Bella', title: 'Bella 👗', roam: 1.5, store: 'threads',
+    look: { face: 'glasses', hair: 'bob', hat: 'beret', shirt: 'sweater', pants: 'leggings', extra: 'scarf', skin: '#e8b088', hairColor: '#3b2314', hatColor: '#e53935', shirtColor: '#ab47bc', shirtColor2: '#ffffff', pantsColor: '#37474f', shoesColor: '#111111', extraColor: '#fdd835' },
+    hello: n => [`Hi ${n}! Love your style! 👗✨`, `Welcome to Trendy Threads, ${n}! 👓🎩`],
+    tips: ['👗👓🎩🧣📿', 'Try it all on: 🎨 Customize! ✨', 'Hats at Costume Corner too! 🎭', 'Sam has sports stuff downstairs! 🥇', 'New hairdos at Snip & Style! 💇'],
+  },
+  {
     // Down in the subway (since v1.11): the snack stands at two of the stations (train.js).
     id: -91, place: 'subway_snacks', name: 'Min-ji', title: 'Min-ji 🍙', roam: 0, store: 'subway',
     look: { face: 'smile', hair: 'long', hat: 'none', shirt: 'hoodie', pants: 'jeans', extra: 'none', skin: '#f1d0b0', hairColor: '#1b1b1b', hatColor: '#1e88e5', shirtColor: '#1e88e5', shirtColor2: '#ffffff', pantsColor: '#263238', shoesColor: '#fafafa' },

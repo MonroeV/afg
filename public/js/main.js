@@ -8,7 +8,7 @@ import {
   GOLD_PAINT, GOLD_HEX, ELEVATOR, isCrop, isFlower, flowerFits, cropStage, cropWet, CROP_RIPE, WATER_DEPTH,
 } from './shared/blocks.js';
 import { generateWorld } from './shared/worldgen.js';
-import { randomLook, sanitizeLook, cleanName, PREMIUM_HAIR, PREMIUM_HATS, hairItem, costumeItem } from './shared/avatar.js';
+import { randomLook, sanitizeLook, cleanName, LOOK_OPTIONS, premiumOf } from './shared/avatar.js';
 import { WEEKDAYS, weekday, isTacoTuesday } from './shared/seasons.js';
 import { FiestaBand } from './fiesta.js';
 import { ChurchMeeting } from './churchui.js';
@@ -1214,12 +1214,17 @@ net.on('wallet', ({ coins, owned, vacation, found = [], agent, can, clubs, badge
   if (Number.isInteger(tacoDay)) tacoTuesday = { day: tacoDay, n: tacos || 0 };
   shop.freeTacos = freeTacos();
   editor.owned = new Set(owned); // (premium hairdos you've bought: unlocked in the editor)
-  // Just bought a new hairdo at the salon? On it goes!
-  const newHair = wallet.loaded && Object.keys(PREMIUM_HAIR).find(st => owned.includes(hairItem(st)) && !wallet.owned.includes(hairItem(st)));
-  // (Or a costume hat from the mall: on it goes too.)
-  const newCostume = wallet.loaded && Object.keys(PREMIUM_HATS).find(st => owned.includes(costumeItem(st)) && !wallet.owned.includes(costumeItem(st)));
-  if (newHair || newCostume) {
-    settings.look = { ...settings.look, ...(newHair ? { hair: newHair } : {}), ...(newCostume ? { hat: newCostume } : {}) };
+  // Just bought a new hairdo at the salon, a costume hat, or something to wear from round town?
+  // On it goes!
+  const put = {};
+  if (wallet.loaded)
+    for (const option of ['hair', 'hat', 'face', 'shirt', 'pants', 'extra'])
+      for (const style of LOOK_OPTIONS[option]) {
+        const p = premiumOf(option, style);
+        if (p && owned.includes(p.item) && !wallet.owned.includes(p.item)) put[option] = style;
+      }
+  if (Object.keys(put).length) {
+    settings.look = { ...settings.look, ...put };
     saveSettings();
     myBody.setLook(settings.look);
     net.send({ t: 'look', look: settings.look });
