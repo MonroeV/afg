@@ -62,6 +62,7 @@ import { Garage } from './garage.js';
 import { Passengers } from './passengers.js';
 import { SecretSpots } from './secretsui.js';
 import { LibraryPanel } from './libraryui.js';
+import { bookOnShelf } from './shared/library.js';
 import { ERRAND_COINS } from './shared/outings.js';
 import { CHUTE } from './shared/farcountry.js';
 import { NPC_ACT, NPC_POSE } from './shared/npcs.js';
@@ -315,6 +316,9 @@ const lightPools = new LightPools(); // (every lamp lights the area round it)
 let minimap = null; // the map in the corner (M: the big map)
 let secretSpots = null; // the ✨ secret spots (secretsui.js)
 let library = null; // the library's books, and reading them (libraryui.js)
+let libraryRect = null; // where the library is: pull a book off one of its shelves
+const BOOKSHELF = 63;
+const onLibraryShelf = hit => !!(libraryRect && hit && !hit.ground && blockId(hit.value) === BOOKSHELF && hit.block[0] >= libraryRect[0] && hit.block[0] <= libraryRect[2] && hit.block[2] >= libraryRect[1] && hit.block[2] <= libraryRect[3]);
 let passengers = null; // passenger jobs: 🤒 and 🙋 waiting for a ride (passengers.js)
 const mapLook = new THREE.Vector3();
 const landView = new LandView(scene);
@@ -992,6 +996,7 @@ function startGame(welcome, resume = false) {
   golfUI.setPlace(welcome.golf, welcome.golfBoard);
   hospitalPlace = welcome.hospital || null;
   mallPlace = welcome.mall || null;
+  libraryRect = Array.isArray(welcome.library) ? welcome.library : null;
   cinemaUI.setPlace(welcome.cinema);
   castlePlace = welcome.castle || null;
   spaceGate = welcome.space?.gate || null;
@@ -5196,6 +5201,14 @@ function interact() {
     }
     if (BLOCKS[blockId(hit.value)]?.slide) return startSlide(...hit.block);
     if (blockId(hit.value) === STOP_BLOCK) return trainTimes(hit.block);
+    // A bookshelf in the library: pull a book off it and read it (since v1.9).
+    if (onLibraryShelf(hit)) {
+      keys.clear();
+      unlock();
+      library.pull(bookOnShelf(...hit.block).id, hud.books);
+      updateOverlays();
+      return;
+    }
     // Someone's own drawbridge: its lever.
     if (blockId(itemOf(hit.value)) === LEVER) return net.send({ t: 'lever', x: hit.block[0], y: hit.block[1], z: hit.block[2] });
     // The castle: a lever (the drawbridge), or one of the hidden golden trophies.
@@ -7078,6 +7091,7 @@ function frame(timestamp) {
       else if (s?.type === 'balloon') hint = '🎈 Right-click to fly the balloon!';
       else if (s?.type === 'hoop') hint = '🏀 Throw the Pet Ball through the hoop!';
       else if (hit && blockId(hit.value) === STOP_BLOCK && !tool) hint = '🚉 Right-click: when do the trains come?';
+      else if (onLibraryShelf(hit) && !tool) hint = `📖 ${bookOnShelf(...hit.block).icon} Right-click to read`;
       else if (hit && blockId(hit.value) === LEVER && item !== HAMMER) hint = '🕹️ Right-click to raise or lower the drawbridge!';
       else if (item === DRAWBRIDGE) hint = '🌉 A row of Drawbridge blocks across a moat or gap, and a 🕹️ Lever right by one end';
       else if (item === LEVER) hint = '🕹️ Put the Lever right next to one end of your Drawbridge blocks';

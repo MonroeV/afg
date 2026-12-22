@@ -326,6 +326,11 @@ customize your character, drive cars, build anything and play with friends.
   (walls hide it: you have to go looking). Each player finds each one once (`shared/secrets.js`,
   `secretsui.js`). Since v1.1 there are two more on Misty Mountain: its snowy peak, and the cave
   behind the waterfall.
+- **More library books, right off the shelf** 📚 (since v1.9): 12 new books at the Bookworm
+  Library (the subway, a sunflower, pirates, a robot, a snowman, the sea, fire trucks, planets, a
+  sleepy cat, a go-kart race, silly jokes, kindness): 22 in all. And you can **pull a book off any
+  shelf** in the library: right-click a bookshelf and a book opens, ready to read (📖➕ to check
+  it out). Each spot on the shelves always has the same book, so go looking!
 - **Bug check** 🐞 (since v1.8): a family member coming home late from shopping can't hand over
   the gift from a newer trip someone else is still out on. The subway's next-train times no
   longer cover your driving hints when you drive over a station entrance.

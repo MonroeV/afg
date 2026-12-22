@@ -50,6 +50,16 @@ export class LibraryPanel {
     this.showShelf();
   }
 
+  // Pulled off a shelf in the library: that book, open, ready to read (or check out).
+  pull(id, books) {
+    const book = bookById(id);
+    if (!book) return;
+    this.books = books || [];
+    this.atLibrary = true;
+    this.el.classList.remove('hidden');
+    this.openBook(book);
+  }
+
   // Anywhere: read one you've checked out.
   read(id) {
     const book = bookById(id);

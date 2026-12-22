@@ -103,8 +103,119 @@ export const BOOKS = [
       ['💎✨', '…and find a cave full of crystals behind!'],
     ],
   },
+  // (More since v1.9.)
+  {
+    id: 'subway', icon: '🚇', title: 'Riding the Subway', color: '#1e88e5', pages: [
+      ['🚇⬇️', 'Down, down the stairs to the subway!'],
+      ['🚪✨', 'Glass doors keep everyone safe from the tracks.'],
+      ['🚆💨', 'Whoosh! Here comes the train. Ding-dong, the doors open.'],
+      ['💃🕺', 'Sometimes people dance on the train!'],
+      ['🏫🏥⛳', 'Where will you get off today?'],
+    ],
+  },
+  {
+    id: 'garden', icon: '🌻', title: 'Sunny the Sunflower', color: '#fbc02d', pages: [
+      ['🌱', 'A tiny seed went into the ground.'],
+      ['🌧️☀️', 'Rain fell. The sun shone.'],
+      ['🌿📏', 'Sunny grew, and grew, and grew…'],
+      ['🌻😊', '…until she was taller than the fence!'],
+      ['🐝💛', 'And the bees came to say hello. Bzzz!'],
+    ],
+  },
+  {
+    id: 'pirate', icon: '🏴‍☠️', title: 'Captain Pip and the Lost Map', color: '#4e342e', pages: [
+      ['🏴‍☠️⛵', 'Captain Pip sailed the seven seas.'],
+      ['🗺️❌', 'He found a map! X marks the spot.'],
+      ['🏝️⛏️', 'Dig, dig, dig on the sandy island…'],
+      ['📦✨', 'A treasure chest! What\'s inside?'],
+      ['🍪🍪🍪', 'Cookies! The best treasure of all. 🦜'],
+    ],
+  },
+  {
+    id: 'robot', icon: '🤖', title: 'Bolt the Helpful Robot', color: '#607d8b', pages: [
+      ['🤖', 'Bolt was a little robot who loved to help.'],
+      ['🧹', 'He swept the floors. Beep boop!'],
+      ['🌷💧', 'He watered the flowers.'],
+      ['🔋😴', 'At night he plugged in for a nap.'],
+      ['🤖❤️👧', 'His best friend was Lily. They built a tower together! 🧱'],
+    ],
+  },
+  {
+    id: 'snow', icon: '⛄', title: 'Frost Goes to the Beach', color: '#81d4fa', pages: [
+      ['⛄', 'Frost the snowman lived up north, where it always snows.'],
+      ['☀️🏖️', 'He dreamed of the beach and the sun.'],
+      ['🧊🚚', 'His friends packed him in a cooler full of ice…'],
+      ['⛄🏖️😎', '…and took him to the beach for one sunny afternoon!'],
+      ['⛄❄️🏠', 'Then back home, just in time. Brrr, cozy!'],
+    ],
+  },
+  {
+    id: 'ocean', icon: '🐳', title: 'Under the Sea', color: '#006064', pages: [
+      ['🌊', 'Deep down under the waves…'],
+      ['🐠🐟🐡', 'Fish of every color swim by.'],
+      ['🐙', 'An octopus has eight arms. Can you count them?'],
+      ['🐢', 'A sea turtle can be older than your grandma!'],
+      ['🐳💦', 'And the biggest of all: the blue whale. Splash!'],
+    ],
+  },
+  {
+    id: 'firetruck', icon: '🚒', title: 'Flint and the Big Red Truck', color: '#c62828', pages: [
+      ['🚒', 'Fire Chief Flint drives the big red truck.'],
+      ['🔥🏠', 'Uh oh! Smoke!'],
+      ['🚨💨', 'Lights on! Nee-naw, nee-naw!'],
+      ['💦💦', 'Spray the hose! The fire is out.'],
+      ['👩‍🚒🏅', 'Want to be a firefighter too? Visit the fire station!'],
+    ],
+  },
+  {
+    id: 'space', icon: '🪐', title: 'The Planets Say Hello', color: '#283593', pages: [
+      ['☀️', 'The Sun is a star. It keeps us warm.'],
+      ['🔴', 'Mars is red and dusty.'],
+      ['🪐💍', 'Saturn has big rings made of ice and rock.'],
+      ['🌍💙', 'And Earth is our home. Hi, Earth!'],
+    ],
+  },
+  {
+    id: 'cat', icon: '🐱', title: 'Muffin\'s Nine Naps', color: '#ff8a65', pages: [
+      ['🐱😴', 'Muffin the cat took a nap on the couch.'],
+      ['📦😴', 'Then a nap in a box.'],
+      ['🌞😴', 'Then a nap in a sunny spot.'],
+      ['🧺😴', 'Then a nap in the laundry basket!'],
+      ['🐱🍽️', 'Then… dinner time! Muffin was wide awake. 😹'],
+    ],
+  },
+  {
+    id: 'race', icon: '🏎️', title: 'The Great Go-Kart Race', color: '#d81b60', pages: [
+      ['🏎️🏎️🏎️', 'Everyone lined up at the start.'],
+      ['🚦', 'Red… yellow… GREEN!'],
+      ['🍌😱', 'Watch out for the twisty turns!'],
+      ['🐢🏁', 'Slow and steady Tilly the turtle crossed the line first!'],
+      ['🏆🎉', 'Hooray! Try the go-kart track yourself!'],
+    ],
+  },
+  {
+    id: 'jokes', icon: '😂', title: 'Silly Jokes', color: '#7cb342', pages: [
+      ['🐔❓', 'Why did the chicken cross the playground?'],
+      ['🛝😂', 'To get to the other SLIDE!'],
+      ['🐄❓', 'What do you call a cow with no legs?'],
+      ['🥩😂', 'Ground beef!'],
+      ['🦷❓', 'What time do you go to the dentist?'],
+      ['🕑😂', 'Tooth-hurty! (2:30)'],
+    ],
+  },
+  {
+    id: 'kindness', icon: '💝', title: 'The Kindness Club', color: '#ec407a', pages: [
+      ['👋😊', 'Say hi to someone new.'],
+      ['🎁', 'Share something nice.'],
+      ['🤝', 'Help a friend build their house.'],
+      ['💝', 'Kindness is a little magic you can do every day!'],
+    ],
+  },
 ];
 export const BOOK_IDS = BOOKS.map(b => b.id);
+// Pulling a book off one of the library's shelves (since v1.9): which book is at that spot. (The
+// same spot always has the same book.)
+export const bookOnShelf = (x, y, z) => BOOKS[((((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) % BOOKS.length) + BOOKS.length) % BOOKS.length];
 export const bookById = id => BOOKS.find(b => b.id === id) || null;
 
 const B = {

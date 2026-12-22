@@ -2765,6 +2765,7 @@ export class GameRoom {
       golf: this.places?.golf || null, // the mini golf course (see golfui.js)
       hospital: this.places?.hospital || null, // the hospital (its beds make you better)
       mall: this.places?.mall || null, // the mall (its escalators carry you)
+      library: this.places?.library?.rect || null, // the library (pull a book off a shelf)
       cinema: this.places?.cinema || null, // the cinema: its screen and marquee (see cinemaui.js)
       castle: this.places?.castle || null, // the castle: its levers and treasures
       dealer: this.places?.dealer || null, // BuildZone Motors (selling a car back: park it there)
