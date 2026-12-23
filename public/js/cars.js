@@ -2359,6 +2359,12 @@ export class Cars {
     car.trappedFor = 0;
     const spot = this.freeSpot(car);
     if (!spot) return;
+    this.placeAt(car, spot);
+    events.push({ type: 'freed' });
+  }
+
+  // Puts it down at a spot, standing still.
+  placeAt(car, spot) {
     car.pos.set(spot.x, spot.y, spot.z);
     car.h = spot.h;
     car.speed = 0;
@@ -2369,7 +2375,48 @@ export class Cars {
     car.air = null;
     car.target?.copy(car.pos);
     car.targetH = car.h;
-    events.push({ type: 'freed' });
+    car.trappedFor = car.pushingFor = 0;
+  }
+
+  // ---------- The 🆘 button (since v1.14) ----------
+  // Wherever it's wedged (in a corner, half up a wall, nose-down in a hole, between two
+  // buildings it can only wiggle in), out it pops to the nearest open spot with room to drive
+  // off: ground (or water for a boat) under it, nothing in the way for a vehicle-length ahead,
+  // facing whichever way is clearest. True if it found somewhere.
+  forceFree(car) {
+    const s = car.spec, len = Math.max(2, Math.ceil(s.length || 4)), heli = s.flying && !s.plane;
+    const { x: x0, y: y0, z: z0 } = car.pos;
+    const others = [...this.list.values()].filter(o => o.id !== car.id).map(o => o.pos);
+    const base = Math.round(y0);
+    const heights = heli ? [y0] : [base, base + 1, base - 1, base + 2];
+    const turns = [0, Math.PI, Math.PI / 2, -Math.PI / 2];
+    const fits = (x, y, z, h) => {
+      if (this.blockHit(car, x, y, z, h) || this.trappedAt(car, x, y, z, h)) return false;
+      if (s.boat ? !afloat(this.isWater, s, x, y, z, h) : !heli && y > 0.01 && !this.isSolid(Math.floor(x), y - 1, Math.floor(z))) return false;
+      if (others.some(o => Math.abs(o.x - x) < 3.5 && Math.abs(o.z - z) < 3.5 && Math.abs(o.y - y) < 2.5)) return false;
+      if (heli) return true;
+      for (let d = 1; d <= len; d++) if (this.blockHit(car, x - Math.sin(h) * d, y, z - Math.cos(h) * d, h)) return false;
+      return true;
+    };
+    // (Starting a little way out: right where it is didn't work, or you wouldn't be pressing it.)
+    for (let r = 1; r <= 12; r++)
+      for (let dx = -r; dx <= r; dx++)
+        for (let dz = -r; dz <= r; dz++) {
+          if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+          const x = x0 + dx, z = z0 + dz;
+          for (const y of heights)
+            for (const t of turns) {
+              const h = car.h + t;
+              if (fits(x, y, z, h)) {
+                this.placeAt(car, { x, y, z, h });
+                return true;
+              }
+            }
+        }
+    const spot = this.freeSpot(car); // (nowhere roomy: just somewhere it fits)
+    if (!spot) return false;
+    this.placeAt(car, spot);
+    return true;
   }
 
   // Can it go anywhere from here? (A little way forward or back, straight or turning; a

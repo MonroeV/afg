@@ -14,7 +14,7 @@ export const CONTROLS = [
   ['1–9 / Wheel', 'Pick item'], ['X', 'Next style (lamps, chairs, colors…)'], ['Q', 'Swap back to the last item'], ['E', 'Items, gear & Build Book'], ['Shift', 'Sprint'],
   ['Ctrl / C', "Crouch (you won't fall off edges)"],
   ['V', 'Camera view'], ['G', 'Dance! (Driving: siren, camper roof, dump bed, RV awning)'], ['B (in a camper or RV)', 'Sleep'], ['B', 'Wave'], ['T / Enter', 'Chat'], ['R', 'Go home (bed, your land, or town)'],
-  ['P', 'Take a photo'], ['H', 'Hide the HUD (for photos)'], ['Z', 'Undo your last Fill or Paste'], ['M', 'Big map'],
+  ['P', 'Take a photo'], ['H', 'Hide the HUD (for photos)'], ['Z', 'Undo your last Fill or Paste'], ['M', 'Big map'], ['U', 'Vehicle stuck? Pops it out (🆘)'],
 ];
 
 export const TOUCH_CONTROLS = [
@@ -22,7 +22,7 @@ export const TOUCH_CONTROLS = [
   ['🗺️', 'Tap the map for the big map'],
   ['Tap', 'Use item (keep your finger still to keep hammering)'], ['⬆', 'Jump'], ['⬇', 'Crouch (or fly down)'],
   ['✋', 'Doors, cars, pets, beds'], ['🚪', 'Get out of a vehicle'], ['Hotbar', 'Tap to pick an item (tap it again: next style)'],
-  ['🎒', 'Items & Build Book'], ['🎥', 'Camera view'], ['💃', 'Dance! (Driving, ⭐: siren, pop-up roof, dump bed, awning)'], ['🛏️', 'Sleep (in a parked camper van or RV)'], ['💬', 'Chat'], ['⏸', 'Pause, go home, settings'],
+  ['🎒', 'Items & Build Book'], ['🎥', 'Camera view'], ['💃', 'Dance! (Driving, ⭐: siren, pop-up roof, dump bed, awning)'], ['🛏️', 'Sleep (in a parked camper van or RV)'], ['🆘', 'Vehicle stuck? Pops it out'], ['💬', 'Chat'], ['⏸', 'Pause, go home, settings'],
 ];
 
 const isTouch = () => document.body.classList.contains('touch');
@@ -713,20 +713,21 @@ export class Hud {
     const el = $('car-help');
     el.classList.toggle('hidden', !kind);
     if (!kind) return;
+    const sos = '<kbd>U</kbd> 🆘 Stuck? '; // (the 🆘 button: since v1.14)
     const sleep = kind === 'camper' || kind === 'rv' || kind === 'passenger-bed' ? '<kbd>B</kbd> Sleep (parked) ' : '';
     el.innerHTML = kind === 'passenger' || kind === 'passenger-bed'
       ? `<kbd>Mouse</kbd> Look around <kbd>V</kbd> Camera ${sleep}<kbd>E</kbd> Get out`
       : kind === 'boat'
-        ? '<kbd>W</kbd> Go <kbd>S</kbd> Slow down / back up <kbd>A</kbd><kbd>D</kbd> Steer <kbd>Shift</kbd> Boost <kbd>H</kbd> Horn <kbd>V</kbd> Camera <kbd>E</kbd> Get out'
+        ? '<kbd>W</kbd> Go <kbd>S</kbd> Slow down / back up <kbd>A</kbd><kbd>D</kbd> Steer <kbd>Shift</kbd> Boost <kbd>H</kbd> Horn <kbd>V</kbd> Camera ' + sos + '<kbd>E</kbd> Get out'
         : kind === 'plane'
-          ? '<kbd>W</kbd><kbd>S</kbd> Throttle (S on the ground: brakes) <kbd>Mouse</kbd> Turn <kbd>Space</kbd> Nose up <kbd>Shift</kbd> Nose down <kbd>A</kbd><kbd>D</kbd> Turn harder <kbd>G</kbd> 🛞 Wheels up / down <kbd>V</kbd> Camera <kbd>E</kbd> Jump out 🪂'
+          ? '<kbd>W</kbd><kbd>S</kbd> Throttle (S on the ground: brakes) <kbd>Mouse</kbd> Turn <kbd>Space</kbd> Nose up <kbd>Shift</kbd> Nose down <kbd>A</kbd><kbd>D</kbd> Turn harder <kbd>G</kbd> 🛞 Wheels up / down <kbd>V</kbd> Camera ' + sos + '<kbd>E</kbd> Jump out 🪂'
         : kind === 'borer'
-          ? '<kbd>W</kbd><kbd>S</kbd> Dig forward / back <kbd>A</kbd><kbd>D</kbd> Turn <kbd>G</kbd> ➡️ ⬇️ ⬆️ <kbd>H</kbd> Horn <kbd>V</kbd> Camera <kbd>E</kbd> Get out'
+          ? '<kbd>W</kbd><kbd>S</kbd> Dig forward / back <kbd>A</kbd><kbd>D</kbd> Turn <kbd>G</kbd> ➡️ ⬇️ ⬆️ <kbd>H</kbd> Horn <kbd>V</kbd> Camera ' + sos + '<kbd>E</kbd> Get out'
         : kind === 'heli'
-      ? '<kbd>Mouse</kbd> Steer <kbd>Space</kbd> Up <kbd>Shift</kbd> Down <kbd>W</kbd><kbd>S</kbd> Tilt (stays tilted) <kbd>A</kbd><kbd>D</kbd> Slide <kbd>V</kbd> Camera <kbd>E</kbd> Get out'
+      ? '<kbd>Mouse</kbd> Steer <kbd>Space</kbd> Up <kbd>Shift</kbd> Down <kbd>W</kbd><kbd>S</kbd> Tilt (stays tilted) <kbd>A</kbd><kbd>D</kbd> Slide <kbd>V</kbd> Camera ' + sos + '<kbd>E</kbd> Get out'
       : '<kbd>W</kbd><kbd>S</kbd> Drive <kbd>A</kbd><kbd>D</kbd> Steer <kbd>Space</kbd> Brake ' +
         '<kbd>Shift</kbd> Boost <kbd>H</kbd> Horn ' + ({ police: '<kbd>G</kbd> Siren ', camper: '<kbd>G</kbd> Pop-up roof ', dump: '<kbd>G</kbd> Tip the dump bed ', rv: '<kbd>G</kbd> Awning ', firetruck: '<kbd>G</kbd> 🚨 Lights · again 💦 Hose ', ambulance: '<kbd>G</kbd> 🚨 Siren ', bus: '<kbd>G</kbd> 🛑 Stop sign ' }[kind] || '') + sleep +
-        '<kbd>V</kbd> Camera <kbd>E</kbd> Get out';
+        '<kbd>V</kbd> Camera ' + sos + '<kbd>E</kbd> Get out';
   }
 
   setVehicleInfo(text) {

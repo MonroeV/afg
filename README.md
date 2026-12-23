@@ -326,6 +326,11 @@ customize your character, drive cars, build anything and play with friends.
   (walls hide it: you have to go looking). Each player finds each one once (`shared/secrets.js`,
   `secretsui.js`). Since v1.1 there are two more on Misty Mountain: its snowy peak, and the cave
   behind the waterfall.
+- **🆘 Get unstuck** (since v1.14): wedged in a corner, half up a wall, or boxed in? While
+  driving, tap 🆘 (touch screens) or press U. Pop! ✨ The vehicle comes out at the nearest open
+  spot with room to drive away (ground under it, water for a boat, open air for a helicopter),
+  facing the clearest way. It works on top of the automatic rescue, which still kicks in by itself.
+  It can be used once every couple of seconds.
 - **New looks to buy all round town** 👗 (since v1.13): 53 new things to wear, each one sold
   somewhere that makes sense. In 🎨 Customize, a 🔒 shows the shop's icon and the price, and
   anything you buy goes on straight away.

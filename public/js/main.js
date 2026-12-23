@@ -2502,6 +2502,8 @@ window.addEventListener('keydown', e => {
     else if (hud.item === CLAIM) hud.toast('🏖️ With a Vacation Flag from the Luxe Store, X switches the Land Flag to vacation land.');
   } else if (e.code === 'KeyH' && myCar) {
     honk();
+  } else if (e.code === 'KeyU' && myCar) {
+    unstuck();
   } else if (e.code === 'KeyG') {
     if (myCar) carSpecial();
     else if (!myRide && golfUI.press(player)) {
@@ -2599,6 +2601,7 @@ const touch = IS_TOUCH ? new TouchControls({
   },
   dance: () => (myCar ? carSpecial() : !riding() && !golfUI.press(player) && emote('dance')),
   sleep: () => sleepInVan(),
+  unstuck: () => unstuck(),
 }) : null;
 if (touch) {
   document.body.classList.add('touch');
@@ -3341,6 +3344,19 @@ function sendCarState() {
     speed: r(myCar.speed), steer: r(myCar.steer), siren: myCar.siren, p: r(myCar.pitch), r: r(myCar.roll), rs: r(myCar.rotorSpin),
     f: (myCar.braking ? 1 : 0) | (myCar.reversing ? 2 : 0) | (myCar.loaded ? 4 : 0) | (myCar.gearUp ? 8 : 0),
   });
+}
+
+// The 🆘 button (U on a keyboard, since v1.14): your vehicle's wedged somewhere and won't come
+// out? Pop! It's on open ground nearby, with room to drive away (Cars.forceFree).
+let unstuckAt = -1e9;
+function unstuck() {
+  if (!myCar) return;
+  const now = performance.now();
+  if (now - unstuckAt < 2000) return; // (not a teleporter: once every couple of seconds)
+  unstuckAt = now;
+  if (!cars.forceFree(myCar)) return hud.toast('🆘❌');
+  vehicleEvent({ type: 'freed' }, myCar);
+  sendCarState();
 }
 
 // Things that happen to vehicles: sounds, damage, and shoves to pass on to other players.
@@ -7151,6 +7167,7 @@ function frame(timestamp) {
     updateFishing(dt, time);
     updateDumpTruck(dt);
     touch?.showSleep(!!bedVehicle());
+    touch?.showUnstuck(!!myCar);
     updateSnow(dt, time);
     updateFlying(dt);
     popBubbles(dt);

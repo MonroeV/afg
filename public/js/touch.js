@@ -56,10 +56,10 @@ export class TouchControls {
     };
     const minis = div('minis', this.root);
     this.minis = {};
-    for (const [name, label] of [['pause', '⏸'], ['items', '🎒'], ['camera', '🎥'], ['dance', '💃'], ['sleep', '🛏️'], ['chat', '💬']]) {
+    for (const [name, label] of [['pause', '⏸'], ['items', '🎒'], ['camera', '🎥'], ['dance', '💃'], ['sleep', '🛏️'], ['unstuck', '🆘'], ['chat', '💬']]) {
       const b = div('mini', minis, label);
       this.minis[name] = b;
-      if (name === 'sleep') b.classList.add('hidden');
+      if (name === 'sleep' || name === 'unstuck') b.classList.add('hidden');
       b.addEventListener('pointerdown', e => {
         e.preventDefault();
         this.on[name]?.();
@@ -140,6 +140,12 @@ export class TouchControls {
   showSleep(on) {
     if (this.minis.sleep.classList.contains('hidden') === !on) return;
     this.minis.sleep.classList.toggle('hidden', !on);
+  }
+
+  // The 🆘 button (since v1.14): only there while you're driving.
+  showUnstuck(on) {
+    if (this.minis.unstuck.classList.contains('hidden') === !on) return;
+    this.minis.unstuck.classList.toggle('hidden', !on);
   }
 
   // What the pads mean right now: walking, flying, driving, flying the helicopter, or riding.
