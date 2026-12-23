@@ -326,6 +326,15 @@ customize your character, drive cars, build anything and play with friends.
   (walls hide it: you have to go looking). Each player finds each one once (`shared/secrets.js`,
   `secretsui.js`). Since v1.1 there are two more on Misty Mountain: its snowy peak, and the cave
   behind the waterfall.
+- **Better at getting unstuck** (since v1.15):
+  - The automatic rescue only puts a vehicle down where it has room to drive away: ground under
+    all of it (not perched on a wall), and a vehicle-length clear ahead. Before, it could just
+    turn it round on the spot, still stuck.
+  - It also kicks in when a vehicle can only wiggle (pressing the gas for a few seconds, never
+    getting a block away, with no way out forward or back). Driving into a wall you can back
+    away from doesn't count.
+  - 🆘 on an airplane takes it to the end of the airport runway, pointing down it, ready to take
+    off (it can't take off from a rooftop or the middle of town).
 - **🆘 Get unstuck** (since v1.14): wedged in a corner, half up a wall, or boxed in? While
   driving, tap 🆘 (touch screens) or press U. Pop! ✨ The vehicle comes out at the nearest open
   spot with room to drive away (ground under it, water for a boat, open air for a helicopter),

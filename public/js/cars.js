@@ -1234,6 +1234,7 @@ export class Cars {
     this.scene = scene;
     this.world = world;
     this.effects = effects;
+    this.airport = null; // (the airport's place, for its runway: set by main.js)
     this.list = new Map();
     this.isSolid = (x, y, z) => world.vehicleSolid(x, y, z); // railings stop cars, open garages let them in
     this.isWater = (x, y, z) => isWaterBlock(world.get(x, y, z));
@@ -2350,7 +2351,15 @@ export class Cars {
       }
     } else car.pushingFor = 0;
     const inside = this.blockHit(car, car.pos.x, car.pos.y, car.pos.z, car.h); // (in a block: vehicles it overlaps it just goes through)
-    if (!inside && !(trying && this.trapped(car))) {
+    // Wedged (since v1.15): pressing to go for a few seconds and it's not got a block away from
+    // where it was (just shuffling about), and it can't get a vehicle-length forward or back any
+    // way. Just driving into a wall doesn't count: it can back away.
+    if (!trying || !car.stillAt || car.pos.distanceTo(car.stillAt) > 1) {
+      car.stillAt = car.pos.clone();
+      car.stillFor = 0;
+    } else car.stillFor += step;
+    const wedged = car.stillFor >= 2.5 && !this.canLeave(car);
+    if (!inside && !wedged && !(trying && this.trapped(car))) {
       car.trappedFor = 0;
       return;
     }
@@ -2375,48 +2384,120 @@ export class Cars {
     car.air = null;
     car.target?.copy(car.pos);
     car.targetH = car.h;
-    car.trappedFor = car.pushingFor = 0;
+    car.trappedFor = car.pushingFor = car.stillFor = 0;
   }
 
   // ---------- The 🆘 button (since v1.14) ----------
-  // Wherever it's wedged (in a corner, half up a wall, nose-down in a hole, between two
-  // buildings it can only wiggle in), out it pops to the nearest open spot with room to drive
-  // off: ground (or water for a boat) under it, nothing in the way for a vehicle-length ahead,
-  // facing whichever way is clearest. True if it found somewhere.
+  // Wherever it's wedged (in a corner, half up a wall, nose-down in a hole, an airplane on a
+  // roof), out it pops to the nearest open spot with room to drive off: ground (or water for a
+  // boat) under it, nothing in the way for a vehicle-length ahead (an airplane: a whole takeoff
+  // run, down on the ground), facing whichever way is clearest. True if it found somewhere.
   forceFree(car) {
-    const s = car.spec, len = Math.max(2, Math.ceil(s.length || 4)), heli = s.flying && !s.plane;
+    const spot = (car.spec.plane && this.runwaySpot(car)) || this.escapeSpot(car, car.spec.plane ? 64 : 16) || this.freeSpot(car); // (nowhere roomy: just somewhere it fits)
+    if (!spot) return false;
+    this.placeAt(car, spot);
+    return true;
+  }
+
+  // An airplane goes back to the airport (since v1.15): at the nearer end of the runway, nose
+  // pointing down it, ready to take off with nothing in the way (even taking off in the middle
+  // of town, it'd fly into a building).
+  runwaySpot(car) {
+    const r = this.airport?.runway;
+    if (!Array.isArray(r) || r.length < 4 || !r.every(Number.isFinite)) return null;
+    const [x0, z0, x1, z1] = r, len = Math.hypot(x1 - x0, z1 - z0);
+    if (len < 20) return null;
+    const others = [...this.list.values()].filter(o => o.id !== car.id).map(o => o.pos);
+    const ends = [[x0, z0, x1, z1], [x1, z1, x0, z0]];
+    const near = Math.hypot(car.pos.x - x0, car.pos.z - z0) < Math.hypot(car.pos.x - x1, car.pos.z - z1);
+    if (!near) ends.reverse();
+    for (const [ax, az, bx, bz] of ends) {
+      const dx = (bx - ax) / len, dz = (bz - az) / len, h = Math.atan2(-dx, -dz);
+      for (const inset of [6, 12, 18, 24]) {
+        const x = ax + dx * inset, z = az + dz * inset;
+        for (const y of [0, 1]) if (this.roomy(car, x, y, z, h, this.runNeeded(car), others)) return { x, y, z, h };
+      }
+    }
+    return null;
+  }
+
+  // How far ahead has to be clear for it to really get going (since v1.15): a vehicle-length,
+  // or for an airplane, the run it needs to take off (from its top speed on the ground and
+  // its pull, with some to spare).
+  runNeeded(car) {
+    const s = car.spec, len = Math.max(2, Math.ceil(s.length || 4));
+    const f = s.flight;
+    return s.plane && f ? len + Math.ceil(((f.rotate * f.rotate) / (2 * f.thrust)) * 2.2) : len;
+  }
+
+  // Can it drive (or take off) from there: not in a block, not boxed in, something under it,
+  // no other vehicle on top of it, and clear for `run` blocks straight ahead?
+  roomy(car, x, y, z, h, run, others) {
+    const s = car.spec, heli = s.flying && !s.plane;
+    if (this.blockHit(car, x, y, z, h) || this.trappedAt(car, x, y, z, h)) return false;
+    if (s.boat ? !afloat(this.isWater, s, x, y, z, h) : !heli && !this.standsOn(car, x, y, z, h)) return false;
+    if (others.some(o => Math.abs(o.x - x) < 3.5 && Math.abs(o.z - z) < 3.5 && Math.abs(o.y - y) < 2.5)) return false;
+    if (heli) return true;
+    const sx = -Math.sin(h), sz = -Math.cos(h);
+    for (let d = 1; d <= run; d++) {
+      const nx = x + sx * d, nz = z + sz * d;
+      if (this.blockHit(car, nx, y, nz, h)) return false;
+      // (and the ground keeps going: not off the edge of a roof, or onto land for a boat)
+      if (s.boat ? !afloat(this.isWater, s, nx, y, nz, h) : y > 0.01 && d % 2 === 0 && !this.isSolid(Math.floor(nx), y - 1, Math.floor(nz))) return false;
+    }
+    return true;
+  }
+
+  // Is there ground under all of it (its middle and four corners)? Not perched on top of a
+  // wall, half over the edge.
+  standsOn(car, x, y, z, h) {
+    if (y <= 0.01) return true;
+    const s = car.spec, w = (s.width || 2) / 3, l = (s.length || 4) / 3, fy = Math.floor(y) - 1;
+    for (const [px, pz] of [[0, 0], [-w, -l], [w, -l], [-w, l], [w, l]]) {
+      const [wx, , wz] = toWorld([px, 0, pz], x, y, z, h);
+      if (!this.isSolid(Math.floor(wx), fy, Math.floor(wz))) return false;
+    }
+    return true;
+  }
+
+  // The nearest roomy spot, a little way out, up to maxR blocks away (further out it looks
+  // every other block). An airplane looks only down on the ground (it can't take off from a
+  // rooftop), anything else at about the height it's at.
+  escapeSpot(car, maxR) {
+    const s = car.spec, heli = s.flying && !s.plane, run = this.runNeeded(car);
     const { x: x0, y: y0, z: z0 } = car.pos;
     const others = [...this.list.values()].filter(o => o.id !== car.id).map(o => o.pos);
     const base = Math.round(y0);
-    const heights = heli ? [y0] : [base, base + 1, base - 1, base + 2];
+    const heights = heli ? [y0] : s.plane ? [...new Set([0, base])] : [base, base + 1, base - 1, base + 2];
     const turns = [0, Math.PI, Math.PI / 2, -Math.PI / 2];
-    const fits = (x, y, z, h) => {
-      if (this.blockHit(car, x, y, z, h) || this.trappedAt(car, x, y, z, h)) return false;
-      if (s.boat ? !afloat(this.isWater, s, x, y, z, h) : !heli && y > 0.01 && !this.isSolid(Math.floor(x), y - 1, Math.floor(z))) return false;
-      if (others.some(o => Math.abs(o.x - x) < 3.5 && Math.abs(o.z - z) < 3.5 && Math.abs(o.y - y) < 2.5)) return false;
-      if (heli) return true;
-      for (let d = 1; d <= len; d++) if (this.blockHit(car, x - Math.sin(h) * d, y, z - Math.cos(h) * d, h)) return false;
-      return true;
-    };
-    // (Starting a little way out: right where it is didn't work, or you wouldn't be pressing it.)
-    for (let r = 1; r <= 12; r++)
-      for (let dx = -r; dx <= r; dx++)
-        for (let dz = -r; dz <= r; dz++) {
+    for (let r = 1; r <= maxR; r += r < 16 ? 1 : 2)
+      for (let dx = -r; dx <= r; dx += r < 16 ? 1 : 2)
+        for (let dz = -r; dz <= r; dz += r < 16 ? 1 : 2) {
           if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
           const x = x0 + dx, z = z0 + dz;
           for (const y of heights)
             for (const t of turns) {
               const h = car.h + t;
-              if (fits(x, y, z, h)) {
-                this.placeAt(car, { x, y, z, h });
-                return true;
-              }
+              if (this.roomy(car, x, y, z, h, run, others)) return { x, y, z, h };
             }
         }
-    const spot = this.freeSpot(car); // (nowhere roomy: just somewhere it fits)
-    if (!spot) return false;
-    this.placeAt(car, spot);
-    return true;
+    return null;
+  }
+
+  // Can it get a vehicle-length away from here, forward or back (straight or turning a little)?
+  canLeave(car) {
+    const s = car.spec, { x, y, z } = car.pos;
+    if (s.flying && !s.plane) return !this.trapped(car);
+    const open = (nx, nz, nh) => !this.blockHit(car, nx, y, nz, nh) && (!s.boat || afloat(this.isWater, s, nx, y, nz, nh));
+    const reach = Math.max(3, s.length || 4); // (out of a box a bit bigger than it, too)
+    for (const back of s.plane || s.skate ? [1] : [1, -1])
+      for (const dh of [0, 0.3, -0.3]) {
+        const h = car.h + dh;
+        let ok = true;
+        for (let d = 0.5; d <= reach && ok; d += 0.5) ok = open(x - Math.sin(h) * d * back, z - Math.cos(h) * d * back, h);
+        if (ok) return true;
+      }
+    return false;
   }
 
   // Can it go anywhere from here? (A little way forward or back, straight or turning; a
@@ -2456,7 +2537,12 @@ export class Cars {
     const under = (nx, nz, nh) => (s.boat ? afloat(this.isWater, s, nx, y, nz, nh) : s.flying && !s.plane) || y <= 0.01 || this.isSolid(Math.floor(nx), Math.floor(y) - 1, Math.floor(nz));
     const tries = [[x, z, h + Math.PI], [x, z, h + Math.PI / 2], [x, z, h - Math.PI / 2]];
     for (const d of [0.5, 1, 1.5, 2, 3, 4, 6, 8]) tries.push([x + Math.sin(h) * d, z + Math.cos(h) * d, h], [x + Math.sin(h) * d, z + Math.cos(h) * d, h + Math.PI]);
-    for (const [nx, nz, nh] of tries) if (under(nx, nz, nh) && ok(nx, y, nz, nh)) return { x: nx, y, z: nz, h: nh };
+    // (Only a spot with room to really drive off: since v1.15. Before, it could just turn it round
+    // on the spot, still stuck.)
+    const others0 = [...this.list.values()].filter(o => o.id !== car.id).map(o => o.pos), run = this.runNeeded(car);
+    for (const [nx, nz, nh] of tries) if (under(nx, nz, nh) && this.roomy(car, nx, y, nz, nh, run, others0)) return { x: nx, y, z: nz, h: nh };
+    const near = this.escapeSpot(car, 12);
+    if (near) return near;
     // Then further: the same search that finds a vehicle a place to (re)appear, from here and
     // from a vehicle-length back (only taking a spot this vehicle can really drive from).
     const others = [...this.list.values()].filter(o => o.id !== car.id).map(o => ({ x: o.pos.x, y: o.pos.y, z: o.pos.z }));

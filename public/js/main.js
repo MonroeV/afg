@@ -1003,6 +1003,7 @@ function startGame(welcome, resume = false) {
   fireHose.setFires(welcome.fires);
   airportLights.setPlace(welcome.airport);
   airportPlace = welcome.airport || null;
+  cars.airport = airportPlace; // (where a stuck airplane goes: see Cars.forceFree)
   weather.set(welcome.rain || 0, welcome.snow);
   agency.setGuards(welcome.guards);
   if (guardCatch) guardCatch.cooldown = 1.5; // (not until the server knows where we are)
