@@ -52,6 +52,21 @@ export class Editor {
       this.dance = 2;
     });
     document.getElementById('editor-done').addEventListener('click', () => this.close());
+    // ↩️: back to how it was when you opened the editor.
+    document.getElementById('editor-undo').addEventListener('click', () => {
+      if (this.start) this.setLook(this.start);
+    });
+    // ⭐: into the Character Gallery (so you can pick it again any time). See show().
+    this.galleryBtn = document.getElementById('editor-gallery');
+    this.galleryBtn.addEventListener('click', async () => {
+      if (!this.gallery || this.galleryBtn.disabled) return;
+      this.galleryBtn.disabled = true;
+      this.galleryBtn.textContent = '⭐ …';
+      const ok = await this.gallery(this.look).catch(() => false);
+      this.galleryBtn.disabled = false;
+      this.galleryLook = ok ? JSON.stringify(this.look) : null;
+      this.showGallery(ok ? null : '⭐ ❌');
+    });
 
     this.canvas.addEventListener('pointerdown', e => {
       this.dragging = true;
@@ -89,11 +104,20 @@ export class Editor {
     this.scene.add(this.holder);
   }
 
-  // Shows the editor. Resolves with the final look when the player presses Done.
-  show(look, onChange) {
+  // Shows the editor. Resolves with the final look when the player presses Done. Every change
+  // goes to onChange straight away (since v1.16: your own character is saved as you go, so
+  // nothing's lost however you leave). gallery(look) → Promise<true if saved>: shows the ⭐ SAVE
+  // TO GALLERY button (only for your own character); savedLook: the look that's in the gallery.
+  show(look, onChange, { gallery = null, savedLook = null } = {}) {
     this.initRenderer();
-    this.onChange = onChange;
+    this.onChange = null;
+    this.start = sanitizeLook(look);
     this.setLook(look);
+    this.onChange = onChange;
+    this.gallery = gallery;
+    this.galleryLook = savedLook;
+    this.galleryBtn.classList.toggle('hidden', !gallery);
+    this.showGallery();
     this.renderOptions();
     this.el.classList.remove('hidden');
     this.open = true;
@@ -135,7 +159,27 @@ export class Editor {
       this.holder.add(this.pet.group);
     }
     this.renderOptions();
-    this.onChange?.(this.look);
+    if (this.onChange) {
+      this.onChange(this.look);
+      this.flashSaved();
+    }
+    this.showGallery();
+  }
+
+  // ✅ Saved! (a little flash, every time you change something)
+  flashSaved() {
+    const el = document.getElementById('editor-saved');
+    el.classList.remove('show');
+    void el.offsetWidth; // (restart the animation)
+    el.classList.add('show');
+  }
+
+  // The ⭐ button: "SAVE TO GALLERY", or "⭐ ✓ IN THE GALLERY" when this look is already there.
+  showGallery(text) {
+    if (!this.galleryBtn || !this.gallery) return;
+    const saved = this.galleryLook === JSON.stringify(this.look);
+    this.galleryBtn.classList.toggle('saved', saved);
+    this.galleryBtn.textContent = text || (saved ? '⭐ ✓ IN THE GALLERY' : '⭐ SAVE TO GALLERY');
   }
 
   draw(dt, time) {

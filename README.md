@@ -326,6 +326,25 @@ customize your character, drive cars, build anything and play with friends.
   (walls hide it: you have to go looking). Each player finds each one once (`shared/secrets.js`,
   `secretsui.js`). Since v1.1 there are two more on Misty Mountain: its snowy peak, and the cave
   behind the waterfall.
+- **🧸 Little Kid Mode** (since v1.16): for toddlers who want a go like their big brothers and
+  sisters. Turn it on with the 🧸 button on the menu or the pause screen. Turning it off is
+  press-and-hold, so a toddler can't switch it off by accident.
+  - The camera stays level, so they can't end up staring at the sky or the ground. Moving the
+    mouse up and down does nothing; side to side turns gently.
+  - Holding any mouse button (or W, or an arrow key) walks. Each click is a hop with sparkles.
+  - Walk into a step and you hop up it. Walk into a wall and you slowly turn to go along it.
+  - Any other key does something fun: a wave, a dance, a hop, hearts.
+  - Nothing can open a menu, break or build blocks, get in a vehicle or type in the chat.
+  - You see yourself from behind, and the busy parts of the screen (hotbar, hints, chat) are hidden.
+  - When paused, there's one giant ▶️ button, and a click anywhere plays again.
+- **Friendlier menus** (since v1.16):
+  - Every menu fits on the screen, and its ✅ DONE button stays in sight at the bottom however
+    far the menu scrolls.
+  - The pause menu has big picture buttons (🎨 Me, 🏅 Badges, 👥 Gallery, 🔑 Vehicles, 🏠 Home),
+    with the settings folded away under ⚙️.
+  - The character editor saves as you go: every change flashes ✅ Saved! and you see it on
+    yourself in the game straight away. ↩️ puts it back how it was, and ⭐ SAVE TO GALLERY
+    saves it for picking again later (it shows ✓ when it's in).
 - **Better at getting unstuck** (since v1.15):
   - The automatic rescue only puts a vehicle down where it has room to drive away: ground under
     all of it (not perched on a wall), and a vehicle-length clear ahead. Before, it could just
@@ -1527,6 +1546,7 @@ public/
     main.js            Starts everything and runs the game loop: input, building, driving, camera
     hud.js             Hotbar, item menu, chat and info panels
     touch.js           Phone and tablet controls: joystick, look and tap, round pads
+    toddler.js         Little Kid Mode: level camera, hold-to-walk, hops and fun, nothing breaks
     textures.js        Generates all block textures in code
     world.js           Stores blocks, draws them in chunks, finds what you're looking at
     player.js          Walking, jumping, flying, collisions

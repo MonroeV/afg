@@ -771,13 +771,12 @@ body.touch .inv-name { display: none; }
   body.touch .tagline { margin: 4px 0 8px; }
 }
 
-/* Short, wide screens (a phone held sideways): the pause menu in two columns, so
-   Resume, Go Home and Exit all fit without scrolling. */
+/* Short, wide screens (a phone held sideways): a tighter pause menu. */
 @media (max-height: 500px) {
-  #pause .panel.wide { width: min(760px, 100%); padding: 14px 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; align-content: start; }
-  #pause h2, #pause .controls { grid-column: 1 / -1; margin: 0; }
-  #pause button { margin: 0; padding: 11px; font-size: 15px; }
-  #pause label { margin: 0; }
+  #pause .panel.wide { padding: 14px 18px; }
+  #pause h2 { margin: 0 0 6px; font-size: 22px; }
+  #pause button { padding: 11px; font-size: 15px; }
+  .pause-tiles .tile span { font-size: 24px; }
 }
 
 /* "Your own color" paint swatch: a color picker that looks like the other swatches. */
@@ -1083,3 +1082,67 @@ body.touch #quest-card { top: 96px; left: 8px; font-size: 13px; }
 .book-turn button, .book-acts button { min-width: 56px; font-size: 20px; white-space: nowrap; }
 .book-num { font-weight: 800; min-width: 60px; text-align: center; }
 .book-acts .hidden { display: none; }
+
+/* ---------- Friendlier menus (since v1.16) ---------- */
+
+/* Every menu fits on the screen (dvh: the real height, under a phone's address bar), and its
+   DONE button is always in sight, stuck to the bottom however far the menu scrolls. */
+.screen { padding: 12px; }
+.panel { max-height: calc(100dvh - 24px); border: 2px solid rgba(255, 255, 255, 0.08); border-radius: 22px; }
+.panel button.done, #badges-done, #shop-done, #garage-done, #gallery-close {
+  position: sticky; bottom: 0; z-index: 3;
+  box-shadow: 0 5px 0 var(--accent-dark), 0 -14px 18px 4px rgba(18, 22, 30, 0.9);
+}
+#gallery-close { box-shadow: 0 5px 0 #222c40, 0 -14px 18px 4px rgba(18, 22, 30, 0.9); }
+.panel.editor { max-height: calc(100dvh - 24px); }
+.inv-panel { height: min(680px, calc(100dvh - 24px)); }
+
+/* The pause menu: big picture buttons, the settings folded away. */
+.pause-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 10px; margin-top: 14px; }
+.pause-tiles .tile {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0; padding: 12px 6px;
+  background: #3a4a6b; box-shadow: 0 5px 0 #222c40; color: #fff; font-size: 14px; letter-spacing: 1px; border-radius: 14px;
+}
+.pause-tiles .tile span { font-size: 32px; line-height: 1; }
+.pause-tiles .tile:active { box-shadow: 0 1px 0 #222c40; }
+.pause-settings { margin-top: 14px; text-align: left; background: rgba(255, 255, 255, 0.04); border-radius: 12px; padding: 4px 14px; }
+.pause-settings summary { cursor: pointer; padding: 10px 0; font-weight: 800; font-size: 17px; }
+.pause-settings[open] { padding-bottom: 10px; }
+#resume { font-size: 24px; padding: 18px; }
+
+/* The character editor: Surprise and Undo side by side, Save and Done at the bottom. */
+.editor-row { display: flex; gap: 10px; }
+.editor-row button { margin-top: 10px; }
+#editor-undo { flex: 0 0 64px; font-size: 22px; padding: 10px 0; }
+.editor-foot #editor-gallery { flex: 1; font-size: 15px; letter-spacing: 1px; }
+.editor-foot #editor-done { flex: 1.2; }
+#editor-gallery.saved { background: #2e7d4f; box-shadow: 0 5px 0 #1b4d30; }
+.editor-saved { display: inline-block; margin-left: 8px; padding: 3px 10px; border-radius: 999px; background: #2e7d4f; font-size: 14px; vertical-align: middle; opacity: 0; }
+.editor-saved.show { animation: saved-pop 1.6s ease-out; }
+@keyframes saved-pop { 0% { opacity: 0; transform: scale(0.6); } 12% { opacity: 1; transform: scale(1.1); } 25% { transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; } }
+.option { min-height: 74px; }
+@media (max-width: 760px) {
+  .panel.editor { height: calc(100dvh - 24px); }
+  .editor-preview { flex: 0 0 200px; }
+  .editor-preview .hint { display: none; }
+}
+@media (max-height: 560px) and (min-width: 761px) {
+  .panel.editor { padding: 16px; }
+  .editor-options h2 { font-size: 22px; margin-bottom: 6px; }
+}
+
+/* 🧸 Little Kid Mode's switch: tap to turn on; press and hold to turn off (a bar fills up). */
+.toddler-toggle { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.toddler-toggle small { font-size: 11px; font-weight: 600; letter-spacing: 0.5px; opacity: 0.8; }
+.toddler-toggle.on { background: #f48fb1; box-shadow: 0 5px 0 #b0577a; color: #3b0a1f; }
+.toddler-toggle::after { content: ''; position: absolute; left: 0; bottom: 0; height: 6px; width: 0; background: rgba(255, 255, 255, 0.85); }
+.toddler-toggle.holding::after { width: 100%; transition: width 1.5s linear; }
+
+/* In Little Kid Mode: only the fun bits on the screen, and a giant Play button when paused
+   (a click anywhere plays again). */
+body.toddler #hotbar, body.toddler #target-hint, body.toddler #crosshair, body.toddler #quest-card, body.toddler #chat,
+body.toddler #car-help, body.toddler #item-name, body.toddler #gear-hud { display: none !important; }
+body.toddler #pause .panel > :not(#resume):not(.toddler-toggle) { display: none; }
+body.toddler #pause { cursor: pointer; }
+body.toddler #resume { font-size: 44px; padding: 34px; border-radius: 22px; }
+body.toddler #resume::before { content: '🧸 '; }

@@ -83,6 +83,7 @@ import { SkiLifts, along } from './lifts.js';
 import { SignTexts } from './signs.js';
 import { Contraptions } from './contraptions.js';
 import { TouchControls, IS_TOUCH } from './touch.js';
+import { Toddler } from './toddler.js';
 import { RVHome, RV_FLOOR } from './rvhome.js';
 import { Elevators } from './elevator.js';
 import { liftDoors } from './shared/elevator.js';
@@ -743,6 +744,27 @@ async function offerToSaveCharacter() {
   hud?.toast(`💾 ✓ ${name}`);
 }
 
+// The ⭐ button in the editor: into the gallery now, under your name (over your old one if
+// there is one; if the gallery's full, over the one you're playing as). True if it worked.
+async function saveToGallery(look) {
+  const name = cleanName($('name').value.trim() || settings.name || 'Builder');
+  let saved = [];
+  try {
+    saved = await menuGallery.list();
+  } catch {
+    return false;
+  }
+  const named = n => n && saved.find(c => nameKey(c.name) === nameKey(n));
+  const target = named(name) || (saved.length >= MAX_CHARACTERS ? named(settings.savedAs?.name) : null);
+  const result = await menuGallery.save({ name, look, replaceId: target && nameKey(target.name) !== nameKey(name) ? target.id : undefined });
+  if (result?.error) return false;
+  settings.name = name;
+  settings.savedAs = { name, look: JSON.stringify(sanitizeLook(look)) };
+  saveSettings();
+  sounds.spawnCar?.();
+  return true;
+}
+
 // The gallery's full and it's not clear which character to save over: pick one.
 async function replaceInGallery() {
   galleryOpen = true;
@@ -910,10 +932,10 @@ function backToMenuHere() {
 // Playing by yourself: the server's back? Go and play online (from the pause menu).
 $('pause-online').addEventListener('click', async () => {
   sounds.click();
-  $('pause-online').textContent = '🔄';
+  $('pause-online').innerHTML = '<span>🔄</span>…';
   if (await net.reachable()) return rejoin();
-  $('pause-online').textContent = '📡 ❌';
-  setTimeout(() => ($('pause-online').textContent = '📡 PLAY ONLINE'), 2500);
+  $('pause-online').innerHTML = '<span>📡</span>❌';
+  setTimeout(() => ($('pause-online').innerHTML = '<span>📡</span>ONLINE'), 2500);
 });
 
 // Everything that comes with arriving in a world (from the server, or our own).
@@ -2098,10 +2120,22 @@ $('fps').addEventListener('change', e => {
   saveSettings();
 });
 
+// (Since v1.16 every change is saved as you go, and you see it on yourself in the game too.)
+let lookSendTimer = null;
+function liveLook(look) {
+  settings.look = look;
+  saveSettings();
+  myBody?.setLook(look);
+  if (!inGame) return;
+  clearTimeout(lookSendTimer);
+  lookSendTimer = setTimeout(() => net.send({ t: 'look', look: settings.look }), 1500);
+}
 async function customize() {
   editorOpen = true;
   updateOverlays();
-  const look = await editor.show(settings.look);
+  const savedLook = settings.savedAs?.look && cleanName(settings.savedAs.name) === cleanName(settings.name) ? settings.savedAs.look : null;
+  const look = await editor.show(settings.look, liveLook, { gallery: saveToGallery, savedLook });
+  clearTimeout(lookSendTimer);
   editorOpen = false;
   settings.look = look;
   saveSettings();
@@ -2366,12 +2400,91 @@ function stopFlying() {
 // ---------- Input ----------
 
 const keys = new Set();
+// 🧸 Little Kid Mode (since v1.16): see toddler.js.
+const toddler = new Toddler({
+  get player() { return player; },
+  keys,
+  solid: (x, y, z) => world.isSolid(x, y, z),
+  riding: () => riding() || !!seated || sleeping,
+  fun: toddlerFun,
+});
+let viewBeforeToddler = 0;
+function toddlerFun(kind) {
+  if (!player || riding()) return;
+  const { x, y, z } = player.pos;
+  if (kind === 'hop') {
+    toddler.hop();
+    effects.sparkle(x, y + 0.4, z, 10);
+  } else if (kind === 'wave') {
+    emote('wave');
+    effects.sparkle(x, y + 1.8, z, 16);
+  } else if (kind === 'dance') {
+    emote('dance');
+  } else if (kind === 'hearts') {
+    effects.heartsAt(x, y + 2, z, 8);
+    sounds.magic?.();
+  } else {
+    effects.sparkle(x, y + 1.4, z, 30);
+    sounds.pop();
+  }
+}
+function setToddler(on, quiet = false) {
+  if (on === toddler.on) return;
+  toddler.set(on);
+  settings.toddler = on;
+  saveSettings();
+  if (on) {
+    viewBeforeToddler = viewMode;
+    viewMode = 1; // (see yourself: from behind)
+  } else viewMode = viewBeforeToddler;
+  for (const b of document.querySelectorAll('.toddler-toggle')) showToddlerButton(b);
+  if (!quiet) hud?.toast(on ? '🧸✅' : '🧸👋');
+}
+// The switch (on the menu and the pause screen): a tap turns it on; turning it off is
+// press-and-hold (a toddler can't do it by accident).
+function showToddlerButton(b) {
+  b.classList.toggle('on', toddler.on);
+  b.innerHTML = toddler.on ? '🧸 LITTLE KID MODE: ON<small>✋ hold to turn off</small>' : '🧸 LITTLE KID MODE<small>for little ones: easy, nothing breaks</small>';
+}
+for (const b of document.querySelectorAll('.toddler-toggle')) {
+  let timer = null;
+  const stop = () => {
+    clearTimeout(timer);
+    timer = null;
+    b.classList.remove('holding');
+  };
+  b.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!toddler.on) return setToddler(true);
+    b.classList.add('holding');
+    timer = setTimeout(() => {
+      stop();
+      setToddler(false);
+    }, 1500);
+  });
+  b.addEventListener('click', e => e.stopPropagation());
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, stop);
+  showToddlerButton(b);
+}
+if (settings.toddler) {
+  toddler.set(true);
+  viewMode = 1;
+  for (const b of document.querySelectorAll('.toddler-toggle')) showToddlerButton(b);
+}
+// (Paused in Little Kid Mode: a click anywhere plays again.)
+$('pause').addEventListener('click', e => {
+  if (!toddler.on || e.target.closest('.toddler-toggle')) return;
+  goFullscreen();
+  lock();
+});
 const noKeys = new Set();
 const mouse = new Set();
 let useCooldown = 0;
 
 window.addEventListener('keydown', e => {
   if (!inGame || hud.chatOpen || editorOpen || galleryOpen || signOpen || askOpen) return;
+  if (toddler.key(e)) return; // (Little Kid Mode: only walking, hopping and fun: no menus)
   if (guestPanel) {
     if (e.code === 'Escape') closeGuestList(false);
     return;
@@ -2541,7 +2654,10 @@ function leavingPage() {
 }
 window.addEventListener('pagehide', leavingPage);
 document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && leavingPage());
-window.addEventListener('keyup', e => keys.delete(e.code));
+window.addEventListener('keyup', e => {
+  keys.delete(e.code);
+  toddler.keyUp(e);
+});
 window.addEventListener('blur', () => {
   keys.clear();
   mouse.clear();
@@ -2550,6 +2666,7 @@ window.addEventListener('blur', () => {
 // Turning your head (or the camera, in a vehicle) with the mouse or a finger.
 function lookBy(dx, dy) {
   const sens = 0.0022 * settings.sensitivity;
+  if (toddler.on && !riding()) return player.look(toddler.look(dx), 0, sens); // (side to side only, gently)
   if (riding()) {
     carCam.yaw -= dx * sens;
     carCam.pitch = Math.max(-1.2, Math.min(0.5, carCam.pitch - dy * sens));
@@ -2615,6 +2732,7 @@ canvas.addEventListener('mousedown', e => {
     return;
   }
   if (myRide) return;
+  if (toddler.click()) return; // (Little Kid Mode: hold to walk, click to hop)
   mouse.add(e.button);
   if (e.button === 1) {
     e.preventDefault();
@@ -2626,10 +2744,13 @@ canvas.addEventListener('mousedown', e => {
     useCooldown = hud.item === HAMMER ? 0.25 : 0.28;
   }
 });
-window.addEventListener('mouseup', e => mouse.delete(e.button));
+window.addEventListener('mouseup', e => {
+  mouse.delete(e.button);
+  toddler.release();
+});
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 window.addEventListener('wheel', e => {
-  if (!locked || hud.chatOpen || riding() || !e.deltaY) return;
+  if (!locked || hud.chatOpen || riding() || !e.deltaY || toddler.on) return;
   if (!wandWheel(Math.sign(e.deltaY))) hud.select(hud.selected + Math.sign(e.deltaY));
 }, { passive: true });
 
@@ -5071,6 +5192,7 @@ function placeUnder(item) {
 
 // Left click: use whatever you're holding.
 function useItem() {
+  if (toddler.on) return; // (Little Kid Mode: nothing gets broken or built)
   const item = hud.item;
   if (agency.click()) return; // (flying a drone: sparkles!)
   if (agency.active || elevators.riding) return;
@@ -5132,6 +5254,7 @@ function useItem() {
 
 // Right click: interact with things (never breaks anything).
 function interact() {
+  if (toddler.on) return toddlerFun('wave'); // (no shops, cars or menus: a wave instead)
   if (agency.active) return agency.stop();
   if (elevators.riding) return;
   // On a train: sit down on a bench.
@@ -5636,6 +5759,7 @@ function paintSide(x, y, z, floor, side, color) {
 // Middle click: the block you're pointing at, in your hand (another style of it in the hotbar
 // changes to this one).
 function pickBlock() {
+  if (toddler.on) return;
   if (!hit?.id) return;
   let id = hit.id;
   if (BLOCKS[id].hidden) id = BLOCKS[id].turns ?? null; // (a road line turned the other way)
@@ -7168,6 +7292,7 @@ function frame(timestamp) {
     updateFishing(dt, time);
     updateDumpTruck(dt);
     touch?.showSleep(!!bedVehicle());
+    toddler.update(dt);
     touch?.showUnstuck(!!myCar);
     updateSnow(dt, time);
     updateFlying(dt);
@@ -7499,6 +7624,7 @@ load();
 
 // Handy for poking at the game from the browser console.
 window.buildzone = {
+  toddler, setToddler, lookBy,
   tvs, news, newsCam, farCull, keys, getOut, playHopper, startSlide, slideChain, trainTimes,
   get loopExpress() { return loopExpress; },
   get minimap() { return minimap; },
