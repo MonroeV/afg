@@ -7,7 +7,8 @@
 // - Walk into a step and you hop up it. Walk into a wall and you turn, slowly, to go along it.
 // - Any other key: a wave, a dance, a hop, hearts. Nothing that opens a menu, breaks or builds
 //   blocks, gets in a car, or types in the chat.
-// - You see yourself from behind (third person), and the busy bits of the screen are hidden.
+// - The busy bits of the screen are hidden. (You still see through your own eyes: V changes it.)
+// - How fast the mouse turns you: its own slider, on the pause screen (sens).
 // Grown-ups switch it on and off from the menu (turning it off is press-and-hold, so a toddler
 // can't do it by accident).
 
@@ -27,6 +28,7 @@ export class Toddler {
     this.fromX = this.fromZ = 0; // (from where)
     this.turning = 0; // radians still to turn (to go along a wall)
     this.funAt = 0;
+    this.sens = 0.55; // how fast the mouse turns you (settings.toddlerSens)
   }
 
   set(on) {
@@ -83,7 +85,7 @@ export class Toddler {
 
   // Turning with the mouse: side to side only, gently, never a wild spin.
   look(dx) {
-    return Math.max(-30, Math.min(30, dx)) * 0.55;
+    return Math.max(-30, Math.min(30, dx)) * this.sens;
   }
 
   // Every frame (walking about, not in a vehicle).

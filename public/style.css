@@ -1113,9 +1113,11 @@ body.touch #quest-card { top: 96px; left: 8px; font-size: 13px; }
 /* The character editor: Surprise and Undo side by side, Save and Done at the bottom. */
 .editor-row { display: flex; gap: 10px; }
 .editor-row button { margin-top: 10px; }
-#editor-undo { flex: 0 0 64px; font-size: 22px; padding: 10px 0; }
-.editor-foot #editor-gallery { flex: 1; font-size: 15px; letter-spacing: 1px; }
-.editor-foot #editor-done { flex: 1.2; }
+.editor-foot button { font-size: 15px; letter-spacing: 0.5px; white-space: nowrap; padding: 14px 8px; }
+.editor-foot #editor-cancel { flex: 0.8; }
+.editor-foot #editor-gallery { flex: 1.15; }
+.editor-foot #editor-done { flex: 1; }
+@media (max-width: 900px) { .editor-foot button { font-size: 13px !important; letter-spacing: 0 !important; padding: 12px 6px; } }
 #editor-gallery.saved { background: #2e7d4f; box-shadow: 0 5px 0 #1b4d30; }
 .editor-saved { display: inline-block; margin-left: 8px; padding: 3px 10px; border-radius: 999px; background: #2e7d4f; font-size: 14px; vertical-align: middle; opacity: 0; }
 .editor-saved.show { animation: saved-pop 1.6s ease-out; }
@@ -1140,9 +1142,11 @@ body.touch #quest-card { top: 96px; left: 8px; font-size: 13px; }
 
 /* In Little Kid Mode: only the fun bits on the screen, and a giant Play button when paused
    (a click anywhere plays again). */
-body.toddler #hotbar, body.toddler #target-hint, body.toddler #crosshair, body.toddler #quest-card, body.toddler #chat,
+body.toddler #hotbar, body.toddler #target-hint, body.toddler #quest-card, body.toddler #chat,
 body.toddler #car-help, body.toddler #item-name, body.toddler #gear-hud { display: none !important; }
-body.toddler #pause .panel > :not(#resume):not(.toddler-toggle) { display: none; }
+body.toddler #pause .panel > :not(#resume):not(.toddler-toggle):not(.toddler-only) { display: none; }
+.toddler-only { display: none; }
+body.toddler .toddler-only { display: flex; font-size: 26px; }
 body.toddler #pause { cursor: pointer; }
 body.toddler #resume { font-size: 44px; padding: 34px; border-radius: 22px; }
 body.toddler #resume::before { content: '🧸 '; }

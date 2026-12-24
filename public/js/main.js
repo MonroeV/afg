@@ -2408,7 +2408,6 @@ const toddler = new Toddler({
   riding: () => riding() || !!seated || sleeping,
   fun: toddlerFun,
 });
-let viewBeforeToddler = 0;
 function toddlerFun(kind) {
   if (!player || riding()) return;
   const { x, y, z } = player.pos;
@@ -2433,10 +2432,6 @@ function setToddler(on, quiet = false) {
   toddler.set(on);
   settings.toddler = on;
   saveSettings();
-  if (on) {
-    viewBeforeToddler = viewMode;
-    viewMode = 1; // (see yourself: from behind)
-  } else viewMode = viewBeforeToddler;
   for (const b of document.querySelectorAll('.toddler-toggle')) showToddlerButton(b);
   if (!quiet) hud?.toast(on ? '🧸✅' : '🧸👋');
 }
@@ -2469,12 +2464,18 @@ for (const b of document.querySelectorAll('.toddler-toggle')) {
 }
 if (settings.toddler) {
   toddler.set(true);
-  viewMode = 1;
   for (const b of document.querySelectorAll('.toddler-toggle')) showToddlerButton(b);
 }
+// How fast the mouse turns you in Little Kid Mode (its own slider, on its pause screen).
+toddler.sens = Number.isFinite(settings.toddlerSens) ? settings.toddlerSens : toddler.sens;
+$('toddler-sens').value = toddler.sens;
+$('toddler-sens').addEventListener('input', e => {
+  toddler.sens = settings.toddlerSens = Number(e.target.value);
+  saveSettings();
+});
 // (Paused in Little Kid Mode: a click anywhere plays again.)
 $('pause').addEventListener('click', e => {
-  if (!toddler.on || e.target.closest('.toddler-toggle')) return;
+  if (!toddler.on || e.target.closest('.toddler-toggle, .toddler-only')) return;
   goFullscreen();
   lock();
 });

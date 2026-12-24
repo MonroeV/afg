@@ -52,9 +52,10 @@ export class Editor {
       this.dance = 2;
     });
     document.getElementById('editor-done').addEventListener('click', () => this.close());
-    // ↩️: back to how it was when you opened the editor.
-    document.getElementById('editor-undo').addEventListener('click', () => {
-      if (this.start) this.setLook(this.start);
+    // ✖️ Cancel (or Esc): everything back how it was when you opened the editor, and close.
+    document.getElementById('editor-cancel').addEventListener('click', () => this.cancel());
+    window.addEventListener('keydown', e => {
+      if (this.open && e.code === 'Escape') this.cancel();
     });
     // ⭐: into the Character Gallery (so you can pick it again any time). See show().
     this.galleryBtn = document.getElementById('editor-gallery');
@@ -131,6 +132,11 @@ export class Editor {
     };
     requestAnimationFrame(loop);
     return new Promise(resolve => (this.resolve = resolve));
+  }
+
+  cancel() {
+    if (this.start) this.setLook(this.start);
+    this.close();
   }
 
   close() {

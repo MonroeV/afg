@@ -326,6 +326,12 @@ customize your character, drive cars, build anything and play with friends.
   (walls hide it: you have to go looking). Each player finds each one once (`shared/secrets.js`,
   `secretsui.js`). Since v1.1 there are two more on Misty Mountain: its snowy peak, and the cave
   behind the waterfall.
+- **Little Kid Mode and the editor, tuned** (since v1.17):
+  - Little Kid Mode stays in first person (V still changes the view). Its pause screen has its
+    own 🐢–🐇 slider for how fast the mouse turns you.
+  - The character editor has ✖️ CANCEL (or Esc), which puts everything back how it was.
+    ✅ DONE keeps your new look and carries on without saving it to the gallery, and
+    ⭐ SAVE TO GALLERY is still there for that. (The ↩️ button is gone: Cancel does its job.)
 - **🧸 Little Kid Mode** (since v1.16): for toddlers who want a go like their big brothers and
   sisters. Turn it on with the 🧸 button on the menu or the pause screen. Turning it off is
   press-and-hold, so a toddler can't switch it off by accident.
@@ -335,7 +341,7 @@ customize your character, drive cars, build anything and play with friends.
   - Walk into a step and you hop up it. Walk into a wall and you slowly turn to go along it.
   - Any other key does something fun: a wave, a dance, a hop, hearts.
   - Nothing can open a menu, break or build blocks, get in a vehicle or type in the chat.
-  - You see yourself from behind, and the busy parts of the screen (hotbar, hints, chat) are hidden.
+  - The busy parts of the screen (hotbar, hints, chat) are hidden.
   - When paused, there's one giant ▶️ button, and a click anywhere plays again.
 - **Friendlier menus** (since v1.16):
   - Every menu fits on the screen, and its ✅ DONE button stays in sight at the bottom however
@@ -343,7 +349,7 @@ customize your character, drive cars, build anything and play with friends.
   - The pause menu has big picture buttons (🎨 Me, 🏅 Badges, 👥 Gallery, 🔑 Vehicles, 🏠 Home),
     with the settings folded away under ⚙️.
   - The character editor saves as you go: every change flashes ✅ Saved! and you see it on
-    yourself in the game straight away. ↩️ puts it back how it was, and ⭐ SAVE TO GALLERY
+    yourself in the game straight away. ⭐ SAVE TO GALLERY
     saves it for picking again later (it shows ✓ when it's in).
 - **Better at getting unstuck** (since v1.15):
   - The automatic rescue only puts a vehicle down where it has room to drive away: ground under
