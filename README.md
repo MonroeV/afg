@@ -326,6 +326,21 @@ customize your character, drive cars, build anything and play with friends.
   (walls hide it: you have to go looking). Each player finds each one once (`shared/secrets.js`,
   `secretsui.js`). Since v1.1 there are two more on Misty Mountain: its snowy peak, and the cave
   behind the waterfall.
+- **Little Kid Mode builds things** (since v1.18):
+  - A left click builds a whole building at once, chosen at random: a house with a pointy roof
+    and chimney, a castle with towers and a flag, a tall glass tower, a red barn, a lighthouse,
+    a rainbow palace, a shop with a striped awning, or a treehouse with a bouncy pad.
+  - A right click builds a little toy: a rainbow tower, a tree, an arch, a heart, a pyramid or a
+    trampoline.
+  - Click one of your own builds again and it pops, all of it at once (through the doorway too).
+  - Builds only go where there's room: in empty spots, never on anyone else's land or on top of
+    people or vehicles. With not enough room, they try a bit further on.
+  - On land nobody owns they're only for now: they're never saved, and they go when the toddler
+    leaves. Up to 12 at once, after which the oldest pops. On the toddler's own land they stay,
+    like anything else built there.
+  - Stuck against a wall, or anything else? You turn gently, keeping on the same way, until you
+    can walk again.
+  - Doing a dance in Little Kid Mode doesn't turn the camera around.
 - **Little Kid Mode and the editor, tuned** (since v1.17):
   - Little Kid Mode stays in first person (V still changes the view). Its pause screen has its
     own 🐢–🐇 slider for how fast the mouse turns you.
@@ -1635,6 +1650,7 @@ public/
       fuel.js          Gas, mud, the gas stations and their car washes
       clubs.js         The clubs: their leaders, tasks and prizes
       underground.js   Under the ground: holes, and the Tunnel Diggers' secret tunnels
+      toys.js          Little Kid Mode builds: buildings (left click) and little toys (right click)
       outings.js       Town folk and families out and about: going to the stores, shopping for you; families take a car
       townpath.js      Finding the way across town (on foot or by car): round buildings and other people's land
       library.js       The Bookworm Library: the building, and the books in it

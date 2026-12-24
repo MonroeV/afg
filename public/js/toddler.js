@@ -3,10 +3,14 @@
 // is something fun, never something that goes wrong:
 // - The camera stays level: it eases back to looking straight ahead, so you can't end up staring
 //   at the sky or the ground. Mouse up and down does nothing; side to side turns, gently.
-// - Hold the mouse button (or W, or an arrow) and you walk. Every click: a hop and sparkles.
-// - Walk into a step and you hop up it. Walk into a wall and you turn, slowly, to go along it.
-// - Any other key: a wave, a dance, a hop, hearts. Nothing that opens a menu, breaks or builds
-//   blocks, gets in a car, or types in the chat.
+// - Hold the mouse button (or W, or an arrow) and you walk.
+// - A left click builds a whole building all at once (a house, a castle, a tower, a barn...), a
+//   right click a little toy (a rainbow tower, a tree, a heart, a trampoline...). Click one of
+//   yours and it pops. (shared/toys.js: on land that isn't theirs they go when they leave.)
+// - Walk into a step and you hop up it. Stuck against a wall (or anything)? You turn, gently,
+//   until you can walk again.
+// - Any other key: a wave, a dance, a hop, hearts. Nothing that opens a menu, breaks anyone's
+//   builds, gets in a car, or types in the chat.
 // - The busy bits of the screen are hidden. (You still see through your own eyes: V changes it.)
 // - How fast the mouse turns you: its own slider, on the pause screen (sens).
 // Grown-ups switch it on and off from the menu (turning it off is press-and-hold, so a toddler
@@ -15,10 +19,10 @@
 const PASS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'Escape', 'KeyG', 'KeyB']);
 const ARROWS = { ArrowUp: 'KeyW', ArrowDown: 'KeyS', ArrowLeft: 'KeyA', ArrowRight: 'KeyD' };
 const LEVEL = -0.12; // (looking a little down: the ground just ahead, and the world)
-const TURN = Math.PI / 2;
+const SPIN = 1.4; // how fast you turn when you're stuck (radians a second: gently)
 
 export class Toddler {
-  // game: { player, keys, solid(x, y, z), fun(kind), riding() }
+  // game: { player, keys, solid(x, y, z), fun(kind), build(), riding() }
   constructor(game) {
     this.game = game;
     this.on = false;
@@ -26,7 +30,9 @@ export class Toddler {
     this.hopFrames = 0; // a pretend Space press (a hop): for this many more frames
     this.blocked = 0; // how long we've been walking without getting anywhere
     this.fromX = this.fromZ = 0; // (from where)
-    this.turning = 0; // radians still to turn (to go along a wall)
+    this.spin = 0; // stuck: turning this way (1 left, -1 right) until the way's open
+    this.spun = 0; // (how far, so far)
+    this.lastSpin = 0;
     this.funAt = 0;
     this.sens = 0.55; // how fast the mouse turns you (settings.toddlerSens)
   }
@@ -62,8 +68,9 @@ export class Toddler {
     if (this.on && to) this.game.keys.delete(to);
   }
 
-  // The mouse: any button, hold it and you walk; a click is a hop and some sparkles.
-  click() {
+  // The mouse: any button, hold it and you walk. A left click builds a building, a right click a
+  // little toy (either pops one of yours, if you're looking at it); the middle one, a hop.
+  click(button = 0) {
     if (!this.on) return false;
     const keys = this.game.keys;
     if (!keys.has('KeyW')) {
@@ -73,7 +80,9 @@ export class Toddler {
     const now = performance.now();
     if (now - this.funAt > 300) {
       this.funAt = now;
-      this.game.fun(Math.random() < 0.7 ? 'hop' : 'sparkle');
+      if (button === 0) this.game.build(false); // a building
+      else if (button === 2) this.game.build(true); // a little toy
+      else this.game.fun(Math.random() < 0.7 ? 'hop' : 'sparkle');
     }
     return true;
   }
@@ -98,41 +107,53 @@ export class Toddler {
     // A pretend hop (from a click, a key, or a step in the way): Space is let go again after the
     // walking's seen it (a couple of frames, however slow they are).
     if (this.hopFrames && --this.hopFrames === 0) keys.delete('Space');
-    // Turning along a wall.
-    if (this.turning) {
-      const step = Math.sign(this.turning) * Math.min(Math.abs(this.turning), 2.4 * dt);
-      player.yaw += step;
-      this.turning -= step;
-      if (Math.abs(this.turning) < 1e-3) this.turning = 0;
-    }
     const going = keys.has('KeyW') && !keys.has('KeyS');
     const { x, y, z } = player.pos;
-    if (!going || player.climbing || this.turning) {
+    const fy = Math.floor(y + 0.01);
+    const solid = (a, d, dy) => this.game.solid(Math.floor(x - Math.sin(player.yaw + a) * d), fy + dy, Math.floor(z - Math.cos(player.yaw + a) * d));
+    const open = a => !solid(a, 0.6, 0) && !solid(a, 0.6, 1) && !solid(a, 1.2, 0) && !solid(a, 1.2, 1);
+    const still = () => {
       this.blocked = 0;
       this.fromX = x;
       this.fromZ = z;
+    };
+    if (!going || player.climbing) {
+      this.spin = 0;
+      return still();
+    }
+    // Stuck: turning, gently, until the way ahead is open (then walking on that way).
+    if (this.spin) {
+      const step = this.spin * SPIN * dt;
+      player.yaw += step;
+      this.spun += Math.abs(step);
+      if ((this.spun > 0.25 && open(0)) || this.spun > Math.PI * 2) {
+        this.spin = 0;
+        still();
+      }
       return;
     }
-    const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw), fy = Math.floor(y + 0.01);
-    const ahead = (d, dy) => this.game.solid(Math.floor(x + fx * d), fy + dy, Math.floor(z + fz * d));
     // A step up (one block, room above it): hop!
-    if (player.onGround && ahead(0.7, 0) && !ahead(0.7, 1) && !ahead(0.7, 2) && !this.game.solid(Math.floor(x), fy + 2, Math.floor(z))) this.hop();
+    if (player.onGround && solid(0, 0.7, 0) && !solid(0, 0.7, 1) && !solid(0, 0.7, 2) && !this.game.solid(Math.floor(x), fy + 2, Math.floor(z))) this.hop();
     // Not getting anywhere (into something too tall, or hopping and hopping at something it
-    // can't get over): after a moment, turn to go along it (toward the side that's open).
+    // can't get over): after a moment, start turning (toward the side that's more open, or the
+    // same way as last time, so it doesn't go back and forth in a corner).
     this.blocked += dt;
     if (Math.hypot(x - this.fromX, z - this.fromZ) > 0.8) {
-      this.blocked = 0;
-      this.fromX = x;
-      this.fromZ = z;
+      still();
+      this.lastSpin = 0;
     }
-    if (this.blocked > 1.2) {
-      this.blocked = 0;
-      const open = a => {
-        const sx = -Math.sin(player.yaw + a), sz = -Math.cos(player.yaw + a);
-        return !this.game.solid(Math.floor(x + sx * 1.2), fy, Math.floor(z + sz * 1.2)) && !this.game.solid(Math.floor(x + sx * 1.2), fy + 1, Math.floor(z + sz * 1.2));
-      };
-      const left = open(TURN), right = open(-TURN);
-      this.turning = left && !right ? TURN : right && !left ? -TURN : left ? (Math.random() < 0.5 ? TURN : -TURN) : Math.PI;
+    if (this.blocked > 0.9) {
+      let dir = this.lastSpin;
+      if (!dir) {
+        let l = 0, r = 0;
+        for (let a = 0.4; a <= Math.PI; a += 0.4) {
+          if (!l && open(a)) l = a;
+          if (!r && open(-a)) r = a;
+        }
+        dir = l && (!r || l < r) ? 1 : r ? -1 : Math.random() < 0.5 ? 1 : -1;
+      }
+      this.spin = this.lastSpin = dir;
+      this.spun = 0;
     }
   }
 

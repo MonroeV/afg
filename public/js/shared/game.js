@@ -52,6 +52,7 @@ import { FOODS, FOOD_KINDS, MAX_PANTRY, HUNGER_FULL, HUNGER_MINUTES, CROP_FOOD, 
 const SNACK_FILL = 8; // (hunger, out of HUNGER_FULL, for each taco or ice cream caught from a food shower)
 import { doorAt } from './homenav.js';
 import { Structures } from '../structures.js';
+import { toyCells, TOY_DESIGNS, LITTLE_TOYS, MAX_TOYS, TOY_REACH } from './toys.js';
 import { CLUBS, clubById, PIZZA_TIP, MAGNET, STREAK_MAX } from './clubs.js';
 import { normalizeRect, claimSizeOk, rectsOverlap, canBuild, claimAt, nameKey, CLAIM_EXPIRE_DAYS, CLAIM_MAX, possessive } from './claims.js';
 
@@ -2179,7 +2180,7 @@ export class GameRoom {
       version: SAVE_VERSION,
       time: Math.round(this.time),
       day: this.day,
-      blocks: this.flatBlocks(),
+      blocks: this.savedBlocks(),
       homes: [...this.homes.values()],
       // (A car out with one of a family: saved back where it was parked.)
       vehicles: [...this.vehicles.values()].map(({ home, kind, color, x, y, z, h, hp, fuel, dirt, npcFrom }) => ({ home, kind, color, ...(npcFrom ? { x: npcFrom[0], y: npcFrom[1], z: npcFrom[2], h: npcFrom[3] } : { x, y, z, h }), hp: Math.round(hp), fuel: round3(fuel), dirt: round3(dirt) })),
@@ -2211,6 +2212,15 @@ export class GameRoom {
   // Every block as one long list: x, y, z, value, x, y, z, value… (for saving, and for sending
   // the world to someone joining). Each block's x, y, z are remembered, so this is quick even on a
   // little computer like a Raspberry Pi.
+  // The blocks to save: all of them but toy builds that are for now.
+  savedBlocks() {
+    const flat = this.flatBlocks(), toys = this.tempToyKeys();
+    if (!toys.size) return flat;
+    const out = [];
+    for (let i = 0; i < flat.length; i += 4) if (!toys.has(blockKey(flat[i], flat[i + 1], flat[i + 2]))) out.push(flat[i], flat[i + 1], flat[i + 2], flat[i + 3]);
+    return out;
+  }
+
   flatBlocks() {
     const out = new Array(this.world.size * 4);
     const coords = (this.coords ??= new Map());
@@ -2390,10 +2400,49 @@ export class GameRoom {
     }
     this.leaveVehicle(client);
     this.playground.leave(client.id);
+    if (!back) this.clearToys(nameKey(client.name)); // (🧸 toy builds on land that isn't theirs)
     this.seen(client.name);
     this.broadcast({ t: 'leave', id: client.id });
     if (!back) this.broadcast({ t: 'chat', system: true, text: `${client.name} left` });
     this.log(`${client.name} left (${this.clients.size} online)`);
+  }
+
+  // 🧸 Toy builds (shared/toys.js), by name: [{ cells: [[x, y, z, b], ...], keep }]. keep: on the
+  // toddler's own land (it stays, like anything else built there). The rest are for now: never
+  // saved (serialize leaves them out), and gone when the toddler leaves.
+  toysOf(key) {
+    this.toys ??= new Map();
+    let list = this.toys.get(key);
+    if (!list) this.toys.set(key, (list = []));
+    return list;
+  }
+
+  // Take a toy away (only the blocks that are still what it put there).
+  popToy(toy) {
+    const flat = [];
+    for (const [x, y, z, b] of toy.cells) {
+      const k = blockKey(x, y, z);
+      if (this.world.get(k) !== b) continue;
+      this.world.delete(k);
+      this.touched(x, y, z);
+      flat.push(x, y, z, 0);
+    }
+    if (flat.length) this.broadcast({ t: 'many', cells: flat });
+    if (toy.keep) this.onDirty();
+  }
+
+  clearToys(key) {
+    const list = this.toys?.get(key);
+    if (!list) return;
+    for (const toy of list) if (!toy.keep) this.popToy(toy);
+    this.toys.delete(key);
+  }
+
+  // The blocks of toys that are for now (so they're not saved).
+  tempToyKeys() {
+    const out = new Set();
+    for (const list of this.toys?.values() || []) for (const toy of list) if (!toy.keep) for (const [x, y, z, b] of toy.cells) if (this.world.get(blockKey(x, y, z)) === b) out.add(blockKey(x, y, z));
+    return out;
   }
 
   broadcast(msg, except) {
@@ -4397,6 +4446,61 @@ export class GameRoom {
       this.wilt(x, 0, z);
       this.progress(client, 'tunnel', 'dig');
       this.onDirty();
+    },
+
+    // 🧸 Little Kid Mode: a click builds a whole building (little: a toy) at (x, y, z), its front
+    // there, facing along yaw (shared/toys.js). Only where there's room: into empty spots, on land
+    // they may build on, not on top of people or vehicles. Not enough room? A bit further on.
+    toy_build(client, { x, y, z, yaw, little }) {
+      if (![x, y, z].every(Number.isInteger) || !Number.isFinite(yaw) || !client.pos || !inBounds(x, Math.max(0, y), z)) return;
+      const [px, py, pz] = client.pos;
+      if (Math.hypot(x + 0.5 - px, z + 0.5 - pz) > TOY_REACH || Math.abs(y - py) > 6 || !this.allow(client, 'toy', 1.5, 3)) return;
+      const key = nameKey(client.name);
+      const near = (cx, cy, cz) => {
+        for (const c of this.clients.values()) if (c.pos && Math.abs(cx + 0.5 - c.pos[0]) < 1 && Math.abs(cz + 0.5 - c.pos[2]) < 1 && cy > c.pos[1] - 1 && cy < c.pos[1] + 2) return true;
+        for (const v of this.vehicles.values()) if (Math.hypot(cx + 0.5 - v.x, cz + 0.5 - v.z) < 3 && cy > v.y - 2 && cy < v.y + 4) return true;
+        return false;
+      };
+      const design = Math.floor(Math.random() * (little ? LITTLE_TOYS : TOY_DESIGNS)), seed = Math.random();
+      const fx = Math.round(-Math.sin(yaw)), fz = Math.round(-Math.cos(yaw));
+      let cells = null, mine = false;
+      for (let tries = 0; tries < 4 && !cells; tries++) {
+        let bx = x + fx * tries * 2, by = Math.max(0, y), bz = z + fz * tries * 2;
+        if (!inBounds(bx, by, bz)) break;
+        for (let i = 0; i < 8 && by > 0 && !this.get(bx, by - 1, bz); i++) by--; // (down onto whatever's under it)
+        for (let i = 0; i < 3 && this.get(bx, by, bz); i++) by++; // (or up onto it)
+        if (this.get(bx, by, bz)) continue;
+        mine = claimAt(this.claims, bx, bz)?.key === key;
+        let n = 0;
+        const all = toyCells(design, bx, by, bz, yaw, () => (n = (n * 9301 + 49297 + seed * 233280) % 233280) / 233280, !!little);
+        const ok = all.filter(([cx, cy, cz]) => cy >= 0 && inBounds(cx, cy, cz) && !this.get(cx, cy, cz) && canBuild(this.claims, client.name, cx, cz)
+          && (claimAt(this.claims, cx, cz)?.key === key) === mine && !near(cx, cy, cz));
+        if (ok.length >= all.length * 0.85) cells = ok;
+      }
+      if (!cells?.length) return client.send({ t: 'toy', cells: [] }); // (no room: they get a puff)
+      const flat = [];
+      for (const [cx, cy, cz, b] of cells) {
+        this.world.set(blockKey(cx, cy, cz), b);
+        this.touched(cx, cy, cz);
+        flat.push(cx, cy, cz, b);
+      }
+      this.broadcast({ t: 'many', cells: flat });
+      const list = this.toysOf(key);
+      list.push({ cells, keep: mine });
+      // (Too many for now? The oldest one pops. Old ones on their own land are just kept.)
+      if (list.filter(t => !t.keep).length > MAX_TOYS) this.popToy(list.splice(list.findIndex(t => !t.keep), 1)[0]);
+      if (list.length > MAX_TOYS * 4) list.splice(list.findIndex(t => t.keep), 1);
+      client.send({ t: 'toy', cells: cells.map(c => c.slice(0, 3)) });
+      if (mine) this.onDirty();
+    },
+
+    // Clicking one of your toys again: pop! (The whole toy goes.)
+    toy_pop(client, { x, y, z }) {
+      if (![x, y, z].every(Number.isInteger) || !this.allow(client, 'toy_pop', 4, 8)) return;
+      const list = this.toys?.get(nameKey(client.name));
+      const i = list ? list.findIndex(t => t.cells.some(c => c[0] === x && c[1] === y && c[2] === z)) : -1;
+      if (i < 0) return;
+      this.popToy(list.splice(i, 1)[0]);
     },
 
     // Filling it back in with earth (Grass or Dirt).

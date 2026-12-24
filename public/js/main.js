@@ -1118,7 +1118,9 @@ net.on('underground', ({ tunnels, blocks }) => {
   ground.setTunnels(world.tunnels);
 });
 
+const myToys = new Set(); // 🧸 my toy builds' blocks ('x,y,z'): see toddlerBuild
 net.on('set', ({ x, y, z, b }) => {
+  if (!b) myToys.delete(`${x},${y},${z}`);
   const old = world.get(x, y, z);
   if (world.set(x, y, z, b) && !b && old) particles.burst(x, y, z, blockMaterial(materials, old), 6);
 });
@@ -1898,7 +1900,10 @@ net.on('car_destroy', ({ id, x, y, z }) => {
   cars.remove(id);
 });
 net.on('claims', ({ claims: list }) => setClaims(list));
-net.on('many', ({ cells }) => applyMany(cells));
+net.on('many', ({ cells }) => {
+  if (myToys.size && Array.isArray(cells)) for (let i = 0; i + 3 < cells.length; i += 4) if (!cells[i + 3]) myToys.delete(`${cells[i]},${cells[i + 1]},${cells[i + 2]}`);
+  applyMany(cells);
+});
 net.on('throw', ({ id, p, v, color }) => launchWater(new THREE.Vector3(...p), new THREE.Vector3(...v), color, id));
 net.on('splash_hit', ({ name }) => hud.toast(`💦 You splashed ${name}!`));
 net.on('race_board', ({ board }) => {
@@ -2407,7 +2412,45 @@ const toddler = new Toddler({
   solid: (x, y, z) => world.isSolid(x, y, z),
   riding: () => riding() || !!seated || sleeping,
   fun: toddlerFun,
+  build: toddlerBuild,
 });
+// 🧸 Toy builds (shared/toys.js): a click builds one, a click on one of yours pops it.
+net.on('toy', ({ cells }) => {
+  if (!cells?.length) return toddlerFun('hop'); // (no room there)
+  for (const c of cells) myToys.add(c.join(','));
+  const c = cells[Math.floor(cells.length / 2)];
+  effects.sparkle(c[0] + 0.5, c[1] + 1, c[2] + 0.5, 50);
+  sounds.magic?.();
+});
+function toddlerBuild(little = false) {
+  if (!player || riding()) return;
+  if (target) return toddlerFun('wave'); // (a person, a pet or a car: hello!)
+  // Looking at one of yours (anywhere along the way, through a doorway too)? Pop!
+  let mine = hit && !hit.ground && myToys.has(hit.block.join(',')) ? hit.block : null;
+  for (let d = 0.5; !mine && myToys.size && d < 14; d += 0.35) {
+    const cell = [Math.floor(eye.x + lookDir.x * d), Math.floor(eye.y + lookDir.y * d), Math.floor(eye.z + lookDir.z * d)];
+    if (myToys.has(cell.join(','))) mine = cell;
+  }
+  if (mine) {
+    const [x, y, z] = mine;
+    net.send({ t: 'toy_pop', x, y, z });
+    effects.sparkle(x + 0.5, y + 0.5, z + 0.5, 40);
+    sounds.pop();
+    return;
+  }
+  // Where it goes: where they're looking (if it's not right on top of them), or just ahead.
+  let x, y, z;
+  if (hit?.place && hit.distance > 2.5) [x, y, z] = hit.place;
+  else {
+    const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+    x = Math.floor(player.pos.x + fx * 3.5);
+    y = Math.floor(player.pos.y + 0.01);
+    z = Math.floor(player.pos.z + fz * 3.5);
+  }
+  net.send({ t: 'toy_build', x, y, z, yaw: player.yaw, little });
+  sounds.place?.();
+  effects.sparkle(x + 0.5, y + 0.5, z + 0.5, 12);
+}
 function toddlerFun(kind) {
   if (!player || riding()) return;
   const { x, y, z } = player.pos;
@@ -2733,7 +2776,7 @@ canvas.addEventListener('mousedown', e => {
     return;
   }
   if (myRide) return;
-  if (toddler.click()) return; // (Little Kid Mode: hold to walk, click to hop)
+  if (toddler.click(e.button)) return; // (Little Kid Mode: hold to walk, click to build a toy)
   mouse.add(e.button);
   if (e.button === 1) {
     e.preventDefault();
@@ -2768,8 +2811,9 @@ function emote(kind) {
     } else {
       sounds.tune();
     }
-    // Turn the camera around so you can see yourself dance.
-    if (viewMode === 0) {
+    // Turn the camera around so you can see yourself dance. (Not in Little Kid Mode: that would
+    // be confusing, walking along.)
+    if (viewMode === 0 && !toddler.on) {
       viewMode = 2;
       danceView = myBody.dance;
     }
