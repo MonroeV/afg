@@ -326,6 +326,10 @@ customize your character, drive cars, build anything and play with friends.
   (walls hide it: you have to go looking). Each player finds each one once (`shared/secrets.js`,
   `secretsui.js`). Since v1.1 there are two more on Misty Mountain: its snowy peak, and the cave
   behind the waterfall.
+- **📍 Back where you left off, on any computer** (since v1.21): if the game was still open on
+  another computer (or tablet) while you played somewhere else, leaving didn't keep your new
+  spot, and next time you were back where that other computer was. Now wherever you played
+  last counts, however many pages are still open.
 - **🔋 Easier on the Pi and on laptops** (since v1.20):
   - **The world sleeps when nobody is connected.** Nothing moves, nothing is saved, and the Pi
     rests (`Nobody is playing: the world is asleep 💤` in the log). The first person to come

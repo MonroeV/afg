@@ -2428,12 +2428,9 @@ export class GameRoom {
     if (!this.clients.delete(client.id)) return; // (already gone)
     this.jobs.delete(client.id);
     if (!client.joined) return;
-    // Already back on a new page? Then that one keeps track of where they are.
+    // (Their spot is kept only if this page was the one played on last: see rememberSpot.)
     const back = this.sameName(client);
-    if (client.moved && !back) {
-      this.rememberSpot(client);
-      this.onDirty();
-    }
+    if (client.moved && this.rememberSpot(client)) this.onDirty();
     this.leaveVehicle(client);
     this.playground.leave(client.id);
     if (!back) this.clearToys(nameKey(client.name)); // (🧸 toy builds on land that isn't theirs)
@@ -2909,6 +2906,8 @@ export class GameRoom {
       this.disconnect(old);
       old.drop?.();
     }
+    // Still playing on another computer too? Wherever was played on last counts.
+    for (const old of this.sameName(client, true)) if (old.moved) this.rememberSpot(old);
     const lastSeen = this.names[nameKey(client.name)];
     if (lastSeen && Date.now() - lastSeen > 24 * 3600 * 1000) this.npcs.headline(`Welcome back to BuildZone, ${client.name}! We missed you! 👋`);
     this.seen(client.name);
@@ -5089,11 +5088,18 @@ export class GameRoom {
     return all ? found : null;
   }
 
-  // Where someone is, so they come back there next time they play.
+  // Where someone is, so they come back there next time they play. The last thing in a spot is
+  // when that page was last played on (a key, the mouse, moving). A page left open on another
+  // computer (since v1.20) never puts back an older spot over where they played since: before,
+  // leaving the new computer while the old one was still open didn't keep the new spot at all,
+  // and the old page's spot came back. Returns whether the spot was kept.
   rememberSpot(client) {
     const [x, y, z] = client.pos, r = v => Math.round(v * 100) / 100;
-    if (![x, y, z].every(Number.isFinite) || !inBounds(Math.floor(x), Math.max(0, Math.floor(y)), Math.floor(z))) return;
-    this.spots[nameKey(client.name)] = [r(x), r(y), r(z), r(client.rot?.[0] || 0), Date.now()];
+    if (![x, y, z].every(Number.isFinite) || !inBounds(Math.floor(x), Math.max(0, Math.floor(y)), Math.floor(z))) return false;
+    const key = nameKey(client.name), when = client.activeAt ?? Date.now();
+    if (this.spots[key]?.[4] > when) return false; // (played somewhere else since)
+    this.spots[key] = [r(x), r(y), r(z), r(client.rot?.[0] || 0), when];
+    return true;
   }
 
   expireClaims() {
