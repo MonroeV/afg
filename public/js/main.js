@@ -7187,6 +7187,9 @@ let menuSpin = 0, lastFrame = 0, frameCount = 0, crouchK = 0;
 function frameRateNow() {
   if (!inGame) return 30;
   if (!locked || inventoryOpen || editorOpen || galleryOpen || shopOpen || signOpen || askOpen || elevators?.panel || guestPanel || petMenu?.open || cards?.open || gameUI?.pickerOpen || weatherPicker?.open || library?.open || lunchbox?.open || hopper?.open || palAsk?.open || guardAsk?.open) return 12;
+  // Nobody's touched anything for a minute (walked off and left it on): a slow, gentle 20
+  // frames a second until the next key, click, tap or mouse move. (Not when riding along.)
+  if (!myCar && !myRide && performance.now() - idle.lastInput > 60000) return Math.min(20, settings.fps || 1000);
   return settings.fps || 1000;
 }
 

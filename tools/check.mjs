@@ -7,6 +7,7 @@
 //
 //   node tools/check.mjs
 import fs from 'fs';
+import zlib from 'zlib';
 import { GameRoom, SAVE_VERSION } from '../public/js/shared/game.js';
 
 const problems = [];
@@ -53,7 +54,8 @@ console.log(`messages: ${Object.keys(room.handlers).length} kinds, ${sent} junk 
 // The real saved world, if this computer has one.
 const file = new URL('../data/world.json', import.meta.url);
 if (fs.existsSync(file)) {
-  const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const bytes = fs.readFileSync(file); // (gzipped since v1.20; older saves are plain JSON)
+  const data = JSON.parse((bytes[0] === 0x1f && bytes[1] === 0x8b ? zlib.gunzipSync(bytes) : bytes).toString('utf8'));
   const r = new GameRoom({ log: () => {} });
   if (!r.load(data)) problems.push('data/world.json would not load');
   else console.log(`data/world.json: version ${data.version} -> ${SAVE_VERSION}, ${JSON.stringify(counts(r))}`);

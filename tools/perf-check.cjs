@@ -25,7 +25,8 @@ const SECONDS = Number(process.env.SECONDS) || 8;
 // lots of vehicles, people, rides). From this server's saved world if it's here.
 let places = {};
 try {
-  places = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'world.json'), 'utf8')).places || {};
+  const bytes = fs.readFileSync(path.join(__dirname, '..', 'data', 'world.json'));
+  places = JSON.parse((bytes[0] === 0x1f && bytes[1] === 0x8b ? require('zlib').gunzipSync(bytes) : bytes).toString('utf8')).places || {};
 } catch { /* not on this computer: use where they usually are */ }
 const at = (key, fallback) => (places[key] ? [places[key].x, places[key].z] : fallback);
 const SPOTS = [

@@ -326,6 +326,22 @@ customize your character, drive cars, build anything and play with friends.
   (walls hide it: you have to go looking). Each player finds each one once (`shared/secrets.js`,
   `secretsui.js`). Since v1.1 there are two more on Misty Mountain: its snowy peak, and the cave
   behind the waterfall.
+- **🔋 Easier on the Pi and on laptops** (since v1.20):
+  - **The world sleeps when nobody is connected.** Nothing moves, nothing is saved, and the Pi
+    rests (`Nobody is playing: the world is asleep 💤` in the log). The first person to come
+    back wakes it up, just where it was. The town still mends itself, and stray builds still
+    count their days, by the clock.
+  - **Far less writing to the SD card.** Before, getting hungrier counted as a change, so the
+    whole 4.7 MB world was rewritten about every 20 seconds, all day and all night, even with
+    nobody on: around 18 GB a day. Now hunger only saves within 5 minutes (along with anything
+    else), real changes save 30 seconds after the first one (was 15), and the save is gzipped
+    to about 1 MB. With nobody on, nothing is written at all; stopping the server still saves
+    first.
+  - **Single player** no longer saves the whole world every few seconds just for hunger (a
+    hiccup on a cheap laptop): within a minute instead, and 3 seconds after real changes.
+  - **Left on but nobody playing:** after a minute without any key, click, tap or mouse move,
+    the game draws 20 frames a second instead of its full rate (not when riding along). Any
+    touch brings it straight back.
 - **📐 Blueprints** (since v1.19): Architect Archie, at the Build Park, sells 15 blueprints:
   - Cottage (60), Igloo (70), Corner Shop (90), Red Barn (110), Treehouse (130), Windmill
     (150), Lighthouse (170), Glass Tower (200), Pagoda (230), Rocket (260), Giant Robot (280),
@@ -1540,7 +1556,9 @@ Note: on free hosting the `data/` folder may be wiped on restart, which resets t
 The server keeps everything in the `data/` folder:
 
 - `data/world.json` is the world. To start over with a fresh town, stop the server, move or
-  delete that file and start it again.
+  delete that file and start it again. Since v1.20 it's gzipped (about 1 MB instead of 4.7):
+  to look inside, `zcat data/world.json | head -c 500`. Older plain saves and backups still
+  load, and copying any backup over it still works.
 - `data/characters.json` is the Character Gallery. Delete it to empty the gallery.
 - `data/backups/` holds a copy of the world from each of the last 7 days (since v0.85: one is
   made when the server starts, and once a day after that). If `world.json` is ever spoiled (a

@@ -2,6 +2,7 @@
 // The actual game rules live in public/js/shared/game.js.
 import http from 'node:http';
 import fs from 'node:fs';
+import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -193,15 +194,30 @@ function serve(req, res) {
 
 // ---------- Saving and loading ----------
 
-let saveTimer = null;
+let saveTimer = null, saveDue = 0;
 // The world is saved a little while after something changes (not after every block, which
 // would wear out a Raspberry Pi's SD card), and written in the background so nobody's game
-// stutters while the file is being written.
-const SAVE_DELAY = 15000;
+// stutters while the file is being written. Changes that can wait (only someone getting
+// hungrier) are saved within 5 minutes; stopping the server always saves first.
+const SAVE_DELAY = 30000, SOFT_SAVE_DELAY = 5 * 60000;
+function markDirty(soft) {
+  const due = Date.now() + (soft ? SOFT_SAVE_DELAY : SAVE_DELAY);
+  if (saveTimer && saveDue <= due) return; // (a save already coming soon enough)
+  clearTimeout(saveTimer);
+  saveDue = due;
+  saveTimer = setTimeout(saveWorld, due - Date.now());
+}
+// The saved world is gzipped (about a fifth of the size, so a fifth of the writing). Older
+// plain-JSON saves still load, and so do backups of either kind.
+const GZIP = { level: 1 }; // (quick: 1 MB instead of 4.7 MB, in a few hundredths of a second)
+function readSave(file) {
+  const bytes = fs.readFileSync(file);
+  return (bytes[0] === 0x1f && bytes[1] === 0x8b ? zlib.gunzipSync(bytes) : bytes).toString('utf8');
+}
 const room = new GameRoom({
   // (Players idle this many minutes are sent back to the menu: IDLE_MINUTES=0 turns it off.)
   idleMinutes: process.env.IDLE_MINUTES !== undefined ? Number(process.env.IDLE_MINUTES) : 10,
-  onDirty: () => (saveTimer ??= setTimeout(saveWorld, SAVE_DELAY)),
+  onDirty: markDirty,
   log: msg => console.log(msg),
 });
 // (HOLIDAY=halloween npm start: a holiday any day, to try one out. HOLIDAY=none: no holidays.)
@@ -215,7 +231,8 @@ function saveWorld() {
   const text = JSON.stringify(room.serialize());
   fs.mkdirSync(DATA_DIR, { recursive: true });
   const write = async () => {
-    await fs.promises.writeFile(WORLD_FILE + '.tmp', text);
+    const packed = await new Promise((ok, fail) => zlib.gzip(text, GZIP, (err, out) => (err ? fail(err) : ok(out))));
+    await fs.promises.writeFile(WORLD_FILE + '.tmp', packed);
     await fs.promises.rename(WORLD_FILE + '.tmp', WORLD_FILE);
   };
   // One write at a time (the newest one goes last).
@@ -227,16 +244,16 @@ function saveNow() {
   clearTimeout(saveTimer);
   saveTimer = null;
   fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(WORLD_FILE + '.tmp', JSON.stringify(room.serialize()));
+  fs.writeFileSync(WORLD_FILE + '.tmp', zlib.gzipSync(JSON.stringify(room.serialize()), GZIP));
   fs.renameSync(WORLD_FILE + '.tmp', WORLD_FILE);
 }
 
 function loadWorld() {
   let text = null;
   try {
-    text = fs.readFileSync(WORLD_FILE, 'utf8');
+    if (fs.existsSync(WORLD_FILE)) text = readSave(WORLD_FILE);
   } catch {
-    // no saved world yet
+    text = ''; // (there, but can't be read: below, the server stops to keep it safe)
   }
   if (text === null) {
     room.generate();
@@ -389,9 +406,20 @@ setInterval(() => {
   }
 }, 15000);
 
-let last = Date.now();
+// Nobody connected: the world sleeps. Nothing moves and nothing changes, so nothing needs
+// saving, and the Pi rests. Time stands still until someone comes back (the town still mends
+// itself then, and stray builds still count their days, by the clock).
+let last = Date.now(), asleep = false;
 setInterval(() => {
   const now = Date.now();
+  if (!room.clients.size) {
+    if (!asleep) console.log('Nobody is playing: the world is asleep 💤');
+    asleep = true;
+    last = now;
+    return;
+  }
+  if (asleep) console.log('Someone is here: the world wakes up');
+  asleep = false;
   try {
     room.tick((now - last) / 1000);
   } catch (err) {
@@ -448,10 +476,10 @@ function backupWorld() {
     const today = new Date().toISOString().slice(0, 10);
     const file = path.join(BACKUP_DIR, `world-${today}.json`);
     if (fs.existsSync(file)) return;
-    const text = fs.readFileSync(WORLD_FILE, 'utf8');
-    JSON.parse(text); // (only a world that reads properly is worth keeping)
+    const bytes = fs.readFileSync(WORLD_FILE);
+    JSON.parse(readSave(WORLD_FILE)); // (only a world that reads properly is worth keeping)
     fs.mkdirSync(BACKUP_DIR, { recursive: true });
-    fs.writeFileSync(file + '.tmp', text);
+    fs.writeFileSync(file + '.tmp', bytes);
     fs.renameSync(file + '.tmp', file);
     // Only this folder's own dated copies are ever tidied away, the oldest first.
     const old = fs.readdirSync(BACKUP_DIR).filter(f => /^world-\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort().reverse().slice(BACKUP_DAYS);

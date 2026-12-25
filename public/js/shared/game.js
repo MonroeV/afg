@@ -942,12 +942,15 @@ export class GameRoom {
   // Every few seconds: everyone playing gets a little hungrier (not while asleep).
   updateHunger(secs) {
     const per = HUNGER_FULL / (HUNGER_MINUTES * 60) * secs;
+    let any = false;
     for (const c of this.clients.values()) {
       if (!c.joined || c.flags & 1) continue;
+      any = true;
       const w = this.wallet(c), was = Math.round(w.hunger ?? HUNGER_FULL);
       w.hunger = Math.max(0, (w.hunger ?? HUNGER_FULL) - per);
       if (Math.round(w.hunger) !== was) c.send({ t: 'hunger', h: Math.round(w.hunger) });
     }
+    return any;
   }
 
   // The stores out on the Outer Loop (only these: by id), for saved worlds.
@@ -5273,8 +5276,9 @@ export class GameRoom {
     }
     if (t.hunger <= 0) {
       t.hunger = 5;
-      this.updateHunger(5);
-      this.onDirty();
+      // (Hunger alone is a "can wait" change: saved within a few minutes, along with anything
+      // else, not on its own every few seconds. That kept a Pi's SD card busy all day.)
+      if (this.updateHunger(5)) this.onDirty(true);
     }
     if (t.guardThings <= 0) {
       t.guardThings = 1;

@@ -154,7 +154,16 @@ export class Network {
       if (db) return dbPut(db, key, text);
       localStorage.setItem(key, text);
     };
-    let saveTimer = null, warned = false;
+    // (A change that can wait, like only getting hungrier, is saved within a minute instead of
+    // in 3 seconds: saving the whole world is a real hiccup on a cheap laptop.)
+    let saveTimer = null, saveDue = 0, warned = false;
+    const dirty = soft => {
+      const due = performance.now() + (soft ? 60000 : 3000);
+      if (saveTimer && saveDue <= due) return;
+      clearTimeout(saveTimer);
+      saveDue = due;
+      saveTimer = setTimeout(save, due - performance.now());
+    };
     const save = () => {
       clearTimeout(saveTimer);
       saveTimer = null;
@@ -169,7 +178,7 @@ export class Network {
         failed();
       }
     };
-    const room = new GameRoom({ onDirty: () => (saveTimer ??= setTimeout(save, 3000)) });
+    const room = new GameRoom({ onDirty: dirty });
     let saved = null;
     try {
       saved = JSON.parse(await read(OFFLINE_SAVE));
