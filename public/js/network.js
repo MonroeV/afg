@@ -178,7 +178,7 @@ export class Network {
         failed();
       }
     };
-    const room = new GameRoom({ onDirty: dirty });
+    const room = new GameRoom({ onDirty: dirty, idleMinutes: 10 }) // (away 10 minutes: back to the menu, as online);
     let saved = null;
     try {
       saved = JSON.parse(await read(OFFLINE_SAVE));

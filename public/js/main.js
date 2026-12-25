@@ -604,10 +604,19 @@ async function load() {
   if (!IS_TOUCH) $('name').focus();
   requestAnimationFrame(frame);
   // Coming back after a lost connection (or an update): straight back into the game.
+  let soloAgain = false; // ("Play again" after being sent home from single player)
   try {
-    autoJoin = sessionStorage.getItem('buildzone-autojoin') === '1';
+    const again = sessionStorage.getItem('buildzone-autojoin');
+    autoJoin = again === '1';
+    soloAgain = again === 'solo';
     sessionStorage.removeItem('buildzone-autojoin');
   } catch { /* storage unavailable */ }
+  if (soloAgain) {
+    $('play').disabled = true;
+    sounds.ensure();
+    playSolo();
+    return;
+  }
   // Quick Resume: back in the game a moment ago (the page reloaded, or was closed by accident)?
   // Then straight back in. (Hold Shift while it loads for the menu instead.)
   const last = lastPlay();
@@ -870,7 +879,7 @@ function closeConnection() {
 // comes from the server, so it's the newest one, too).
 function rejoin() {
   try {
-    sessionStorage.setItem('buildzone-autojoin', '1');
+    sessionStorage.setItem('buildzone-autojoin', inGame && !online ? 'solo' : '1');
   } catch { /* storage unavailable */ }
   net.leave?.();
   location.reload();
@@ -7184,8 +7193,12 @@ let menuSpin = 0, lastFrame = 0, frameCount = 0, crouchK = 0;
 // How many frames a second to draw. Fewer frames means a cooler, quieter computer: the
 // frame rate setting while playing, and much less while the game is paused or behind a
 // menu (nothing much is moving then).
+// 0: nothing is drawn at all (the graphics card rests): sent back to the menu for being away
+// (the "See you soon!" box stays on the last picture), or on the menu with nobody touching
+// anything for 2 minutes. Any key, click, tap or mouse move and it carries on.
 function frameRateNow() {
-  if (!inGame) return 30;
+  if (idle.kicked) return 0;
+  if (!inGame) return performance.now() - idle.lastInput > 120000 ? 0 : 30;
   if (!locked || inventoryOpen || editorOpen || galleryOpen || shopOpen || signOpen || askOpen || elevators?.panel || guestPanel || petMenu?.open || cards?.open || gameUI?.pickerOpen || weatherPicker?.open || library?.open || lunchbox?.open || hopper?.open || palAsk?.open || guardAsk?.open) return 12;
   // Nobody's touched anything for a minute (walked off and left it on): a slow, gentle 20
   // frames a second until the next key, click, tap or mouse move. (Not when riding along.)
@@ -7206,7 +7219,9 @@ function frame(timestamp) {
   // 60 Hz screen doesn't drop to 30 frames a second when it's a touch early.)
   // The next frame is due one interval after the last one was, which keeps fast (120 Hz)
   // screens at a steady 60, and never tries to catch up on frames that were skipped.
-  const interval = 1000 / frameRateNow();
+  const rate = frameRateNow();
+  if (!rate) return;
+  const interval = 1000 / rate;
   if (timestamp - lastFrame < interval - 2) return;
   lastFrame = Math.max(lastFrame + interval, timestamp - interval);
   frameCount++;

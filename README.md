@@ -326,6 +326,13 @@ customize your character, drive cars, build anything and play with friends.
   (walls hide it: you have to go looking). Each player finds each one once (`shared/secrets.js`,
   `secretsui.js`). Since v1.1 there are two more on Misty Mountain: its snowy peak, and the cave
   behind the waterfall.
+- **💤 Away for a while? The graphics card rests** (since v1.22):
+  - Sent back to the menu for being idle (10 minutes, "See you soon!"), the game stops drawing
+    altogether (before, the world kept being drawn behind that box). Play again carries on.
+  - On the menu with nobody touching anything for 2 minutes, it stops drawing too, until the
+    next key, click, tap or mouse move.
+  - Single player now sends idle players back to the menu after 10 minutes as well (saving
+    first), and Play again goes straight back into single player.
 - **📍 Back where you left off, on any computer** (since v1.21): if the game was still open on
   another computer (or tablet) while you played somewhere else, leaving didn't keep your new
   spot, and next time you were back where that other computer was. Now wherever you played
