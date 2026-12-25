@@ -326,6 +326,10 @@ customize your character, drive cars, build anything and play with friends.
   (walls hide it: you have to go looking). Each player finds each one once (`shared/secrets.js`,
   `secretsui.js`). Since v1.1 there are two more on Misty Mountain: its snowy peak, and the cave
   behind the waterfall.
+- **👆 No pause menu when you join** (since v1.23): joining takes a few seconds, and a browser
+  only hands over the mouse right after a click or key, so the game used to open on the pause
+  menu. Now it's just there, with a pulsing 👆: click anywhere (or press any key but Esc) and
+  play. Esc still opens the pause menu as before.
 - **💤 Away for a while? The graphics card rests** (since v1.22):
   - Sent back to the menu for being idle (10 minutes, "See you soon!"), the game stops drawing
     altogether (before, the world kept being drawn behind that box). Play again carries on.

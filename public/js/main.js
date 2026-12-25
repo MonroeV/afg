@@ -1066,6 +1066,10 @@ function startGame(welcome, resume = false) {
   $('play').disabled = false;
   $('status').textContent = '';
   net.stillListening(); // (setting up the world took a while: we've not been listening)
+  // Joining takes a few seconds, and a browser only hands over the mouse right after a click
+  // or key, so this usually isn't allowed yet. Since v1.23 that's not the pause menu (little
+  // kids hated it): the game's just there, with a pulsing 👆, and any click or key starts.
+  starting = true;
   lock();
   if (resumed) {
     resumed = false;
@@ -2021,6 +2025,7 @@ function loudness(x, y, z, range) {
 // ---------- Pointer lock and overlays ----------
 
 let locked = false;
+let starting = false; // just joined, waiting for a first click or key to take the mouse
 let inventoryOpen = false;
 let editorOpen = false;
 let galleryOpen = false;
@@ -2060,7 +2065,9 @@ function goFullscreen() {
 }
 
 function updateOverlays() {
-  $('pause').classList.toggle('hidden', !inGame || locked || inventoryOpen || hud?.chatOpen || editorOpen || galleryOpen || shopOpen || book?.open || !!familyEdit || !!signOpen || !!askOpen || !!elevators?.panel || !!guestPanel || !!petMenu?.open || !!cards?.open || !!gameUI?.pickerOpen || !!weatherPicker?.open || !!library?.open || !!lunchbox?.open || !!hopper?.open || !!palAsk?.open || !!guardAsk?.open || !!garage?.isOpen || !!conn || idle.kicked);
+  if (locked || !inGame) starting = false;
+  $('tap-to-play').classList.toggle('hidden', !starting || idle.kicked || !!conn);
+  $('pause').classList.toggle('hidden', starting || !inGame || locked || inventoryOpen || hud?.chatOpen || editorOpen || galleryOpen || shopOpen || book?.open || !!familyEdit || !!signOpen || !!askOpen || !!elevators?.panel || !!guestPanel || !!petMenu?.open || !!cards?.open || !!gameUI?.pickerOpen || !!weatherPicker?.open || !!library?.open || !!lunchbox?.open || !!hopper?.open || !!palAsk?.open || !!guardAsk?.open || !!garage?.isOpen || !!conn || idle.kicked);
   $('inventory').classList.toggle('hidden', !inventoryOpen);
 }
 
@@ -2074,6 +2081,10 @@ document.addEventListener('pointerlockchange', () => {
   updateOverlays();
 });
 document.addEventListener('pointerlockerror', updateOverlays);
+// Just joined: a key (not Esc) counts as "let's play" too, as well as a click.
+window.addEventListener('keydown', e => {
+  if (starting && inGame && !locked && !conn && e.key !== 'Escape') lock();
+});
 
 $('pause-badges').addEventListener('click', () => book.show());
 $('resume').addEventListener('click', () => {
@@ -7199,6 +7210,7 @@ let menuSpin = 0, lastFrame = 0, frameCount = 0, crouchK = 0;
 function frameRateNow() {
   if (idle.kicked) return 0;
   if (!inGame) return performance.now() - idle.lastInput > 120000 ? 0 : 30;
+  if (starting) return settings.fps || 1000; // (the game's just there, so moving smoothly)
   if (!locked || inventoryOpen || editorOpen || galleryOpen || shopOpen || signOpen || askOpen || elevators?.panel || guestPanel || petMenu?.open || cards?.open || gameUI?.pickerOpen || weatherPicker?.open || library?.open || lunchbox?.open || hopper?.open || palAsk?.open || guardAsk?.open) return 12;
   // Nobody's touched anything for a minute (walked off and left it on): a slow, gentle 20
   // frames a second until the next key, click, tap or mouse move. (Not when riding along.)

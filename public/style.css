@@ -1150,3 +1150,12 @@ body.toddler .toddler-only { display: flex; font-size: 26px; }
 body.toddler #pause { cursor: pointer; }
 body.toddler #resume { font-size: 44px; padding: 34px; border-radius: 22px; }
 body.toddler #resume::before { content: '🧸 '; }
+
+/* Just joined (since v1.23): no pause menu, just a pulsing finger. Clicks go to the game. */
+#tap-to-play {
+  position: fixed; left: 50%; top: 58%; transform: translate(-50%, -50%);
+  font-size: 72px; pointer-events: none; z-index: 30;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.5));
+  animation: tap-pulse 1.1s ease-in-out infinite;
+}
+@keyframes tap-pulse { 50% { transform: translate(-50%, -50%) scale(1.25); } }
