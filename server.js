@@ -113,6 +113,10 @@ function serve(req, res) {
     charactersApi(req, res);
     return;
   }
+  if (url.pathname === '/api/preview') {
+    previewApi(res);
+    return;
+  }
   let pathname;
   try {
     pathname = decodeURIComponent(url.pathname);
@@ -287,6 +291,22 @@ function loadWorld() {
     process.exit(1);
   }
   console.log(`Loaded saved world (${room.world.size} blocks, ${room.vehicles.size} vehicles)`);
+}
+
+// ---------- The town behind the menu ----------
+// GET /api/preview: the town as it is, for the main menu's backdrop (since v1.24: before, every
+// browser made a whole new town of its own for it, the slowest part of opening the game on a
+// cheap laptop). Made at most every 5 minutes, and gzipped (about 1 MB).
+const PREVIEW_FRESH = 5 * 60000;
+let preview = null; // { at, body }
+function previewApi(res) {
+  const send = body => res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Encoding': 'gzip', 'Cache-Control': 'no-store' }).end(body);
+  if (preview && Date.now() - preview.at < PREVIEW_FRESH) return send(preview.body);
+  zlib.gzip(JSON.stringify(room.previewInfo()), GZIP, (err, body) => {
+    if (err) return res.writeHead(500).end();
+    preview = { at: Date.now(), body };
+    send(body);
+  });
 }
 
 // ---------- Character gallery ----------

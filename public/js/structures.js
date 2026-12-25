@@ -180,7 +180,10 @@ export class Structures {
     for (const [k, v] of this.world.blocks) {
       if (!anchors.has(blockId(v))) continue;
       const [x, y, z] = k.split(',').map(Number);
-      this.recheck(x, y, z);
+      // (The list was just emptied: nothing to take off it first, as recheck would. Since
+      // v1.24: that was most of the time this took, joining.)
+      const s = this.detect(x, y, z);
+      if (s) this.list.set(`${s.type}:${k}`, s);
     }
   }
 

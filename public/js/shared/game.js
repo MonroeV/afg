@@ -2257,6 +2257,15 @@ export class GameRoom {
     return out;
   }
 
+  // The town as it is, for the menu's backdrop (since v1.24, so the browser doesn't have to make
+  // one): what anyone joining would see (not the secret tunnels), and the parked vehicles.
+  previewInfo() {
+    return {
+      blocks: aboveGround(this.flatBlocks()),
+      cars: [...this.vehicles.values()].map(({ kind, color, x, y, z, h }) => ({ kind, color, x, y, z, h })),
+    };
+  }
+
   flatBlocks() {
     const out = new Array(this.world.size * 4);
     const coords = (this.coords ??= new Map());

@@ -52,7 +52,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   } else {
     await page.addInitScript(() => {
       localStorage.setItem('buildzone', JSON.stringify({ name: 'Smoke', quality: 'lowest', qualityMode: 'manual', fps: 60, look: { pet: 'none' } }));
-      localStorage.setItem('buildzone-last-play', JSON.stringify({ at: Date.now(), how: 'solo' }));
+      sessionStorage.setItem('buildzone-autojoin', 'solo'); // (straight into single player, as "Play again" does)
     });
     await page.goto(`http://localhost:${PORT}/?touch`);
     await page.waitForFunction(() => window.buildzone?.net?.local?.room?.world?.size > 1000 && window.buildzone.player);

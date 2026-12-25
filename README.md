@@ -326,6 +326,22 @@ customize your character, drive cars, build anything and play with friends.
   (walls hide it: you have to go looking). Each player finds each one once (`shared/secrets.js`,
   `secretsui.js`). Since v1.1 there are two more on Misty Mountain: its snowy peak, and the cave
   behind the waterfall.
+- **🎨 The menu always comes first** (since v1.24): opening the game always starts at the menu,
+  to pick or make a character, then Play. (Quick Resume, which jumped straight back into the game
+  as whoever played last, is gone: a brother or sister could end up playing as someone else.)
+  Coming back after a lost connection or a server update still goes straight back in.
+- **⚡ Quicker to open, quicker to join, less to draw** (since v1.24):
+  - **People** are about 6 things to draw each, not 15 to 25: each person's pictures and colors
+    go on one picture sheet, and each part that moves by itself (body, arms, legs, head with hair
+    and hat) is one piece. They look just the same. On the town square: 308 draws for people
+    before, 85 now (1,047 in all before, about 810 now).
+  - **The town behind the menu** comes from the server (`/api/preview`, made at most every 5
+    minutes) instead of every browser making a whole new town of its own first (without a server,
+    it still does). The menu showed up about 4.5 s sooner on the test computer.
+  - **Joining** only changes what's different from the town behind the menu, instead of taking
+    it all down and putting the whole world up again: about 2.5 s quicker on the test computer
+    (it was the slowest part of joining). Blocks buried inside others are never put up to be
+    taken down again, and looking for beds, TVs and the like after loading is quicker too.
 - **👆 No pause menu when you join** (since v1.23): joining takes a few seconds, and a browser
   only hands over the mouse right after a click or key, so the game used to open on the pause
   menu. Now it's just there, with a pulsing 👆: click anywhere (or press any key but Esc) and
@@ -1317,9 +1333,9 @@ on the docks, the pizza job is at the Pizza Palace and the Build Book things are
 New blocks that look like ones already there become another style of them.
 
 > **Careful with Ctrl:** Ctrl+W closes a browser tab, and browsers don't let games stop that.
-> **C** is the safer crouch key. But if it happens, just open the game again: **Quick Resume**
-> (since v0.74) puts you straight back where you were, no menu, as long as it's within 10
-> minutes (hold Shift while it loads for the menu instead). The old "Leave site?" box is gone.
+> **C** is the safer crouch key. But if it happens, just open the game again and press Play:
+> you're back where you were. (Quick Resume, which skipped the menu, is gone since v1.24: the
+> menu always comes first, to pick or make a character.)
 
 **Driving:** W to drive, S to brake (keep holding it once you've stopped to back up), A/D to
 steer, Space to brake, Shift for a boost, H (or click) for the horn, G for the police siren, V to

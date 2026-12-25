@@ -496,21 +496,25 @@ export class World {
   }
 
   load(flat) {
+    // Already showing a town (the one behind the menu): only what's different changes. (Since
+    // v1.24: it used to be taken down block by block and the whole world put up again, the
+    // slowest part of joining.)
+    if (this.blocks.size) return this.loadOver(flat);
     this.loading = true;
     for (const k of [...this.blocks.keys()]) {
       const [x, y, z] = k.split(',').map(Number);
       this.set(x, y, z, 0);
     }
+    // Every block first (not drawn yet), then the ones to draw: only now can each tell whether
+    // it's buried inside others. (Since v1.24: every block used to be added for drawing, and
+    // then the buried ones, most of a mountain, taken out again: over a second, joining.)
+    this.deferDrawing = true;
     for (let i = 0; i + 3 < flat.length; i += 4) this.set(flat[i], flat[i + 1], flat[i + 2], flat[i + 3]);
+    this.deferDrawing = false;
     this.loading = false;
-    // Now that every block is here, stop drawing the ones buried inside others.
-    for (const [k, v] of this.blocks) {
-      if (!opaque(v)) continue;
-      const [x, y, z] = k.split(',').map(Number);
-      if (this.isBuried(x, y, z)) {
-        this.removeInstance(k);
-        this.buried.add(k);
-      }
+    for (let i = 0; i + 3 < flat.length; i += 4) {
+      const x = flat[i], y = flat[i + 1], z = flat[i + 2], k = blockKey(x, y, z), v = this.blocks.get(k);
+      if (v && v === flat[i + 3]) this.addInstance(v, k, x, y, z); // (addInstance leaves out buried ones)
     }
     // Doors could only tell they were double or garage doors (and couches whether they join
     // up) once all their neighbors arrived.
@@ -518,6 +522,20 @@ export class World {
       if (shapeOf(v) !== 'door' && !BLOCKS[blockId(itemOf(v))]?.connects) continue;
       const [x, y, z] = k.split(',').map(Number);
       this.rerender(x, y, z);
+    }
+    this.revision++;
+    this.onLoad?.();
+  }
+
+  loadOver(flat) {
+    const onChange = this.onChange;
+    this.onChange = null; // (everything's looked over once at the end: onLoad)
+    this.quiet = true; // (no garage doors rolling up just because the menu's town had them shut)
+    try {
+      this.sync(flat);
+    } finally {
+      this.onChange = onChange;
+      this.quiet = false;
     }
     this.revision++;
     this.onLoad?.();
@@ -542,7 +560,7 @@ export class World {
     carryPaint(this.paints, k, old, v);
     if (v) {
       this.blocks.set(k, v);
-      this.addInstance(v, k, x, y, z);
+      if (!this.deferDrawing) this.addInstance(v, k, x, y, z);
       if (BLOCKS[blockId(v)]?.light) this.lamps.add(k);
       if (BLOCKS[blockId(itemOf(v))]?.lift) {
         this.lifts.add(k);
@@ -555,7 +573,7 @@ export class World {
     if (!this.loading) {
       for (const [dx, dy, dz] of SIX) this.recheckBuried(x + dx, y + dy, z + dz);
       // A garage door opening or closing rolls up (or down) instead of jumping.
-      if (shapeOf(old) === 'door' && shapeOf(v) === 'door' && (itemOf(old) ^ itemOf(v)) === DOOR_OPEN << 8) this.startRolling(x, y, z, blockMeta(itemOf(v)) & DOOR_OPEN);
+      if (!this.quiet && shapeOf(old) === 'door' && shapeOf(v) === 'door' && (itemOf(old) ^ itemOf(v)) === DOOR_OPEN << 8) this.startRolling(x, y, z, blockMeta(itemOf(v)) & DOOR_OPEN);
       if (shapeOf(old) === 'door' || shapeOf(v) === 'door') this.refreshDoorsNear(x, y, z);
       if (BLOCKS[blockId(itemOf(old))]?.connects || BLOCKS[blockId(itemOf(v))]?.connects) this.refreshCouchesNear(x, y, z);
       this.onChange?.(x, y, z);

@@ -1039,6 +1039,7 @@ export function buildCharacter(rawLook) {
   head.add(headInner);
   group.add(head);
   parts.head = head;
+  fewerDraws(parts);
 
   parts.dispose = () => {
     group.traverse(o => {
@@ -1051,6 +1052,140 @@ export function buildCharacter(rawLook) {
     });
   };
   return parts;
+}
+
+// ---------- Fewer things to draw (since v1.24) ----------
+// A person used to be 15 to 25 things for the graphics chip to draw: every side of every box
+// with its own picture or color was drawn by itself (shirt front, back and sides, sleeves,
+// hands, shoes, the face, the hair...). With 20 people about, that was over 300 draws on the
+// town square alone. Now all of a person's pictures and plain colors go on one picture sheet
+// (an atlas), and each part that moves by itself (the body, each arm and leg, the head with its
+// hair and hat) is joined into one mesh that uses it: about 6 draws a person, looking just the
+// same. Shiny, glowing, see-through and moving bits (a cape, wings, a dino tail, a propeller)
+// stay as they were.
+
+// Matte, plain materials made by `material` (a picture or a color, nothing special).
+const plain = m => m?.isMeshStandardMaterial && !m.transparent && m.side === THREE.FrontSide && m.metalness === 0 && m.roughness === 0.75 &&
+  m.emissive.getHex() === 0 && !m.alphaTest && (m.map ? m.map.image instanceof HTMLCanvasElement && m.color.getHex() === 0xffffff : true);
+const PAD = 2; // (each picture's edge pixels repeated round it, so neighbors don't bleed in from afar)
+const SWATCH = 4; // (a plain color: a little square of it)
+const SHEET_W = 256;
+
+// Lays out every picture and color on one sheet. Returns the sheet's texture and, for each
+// material, where its picture is: [x, y, w, h] in pixels (without the padding).
+function makeSheet(mats) {
+  const items = new Map(); // key -> { w, h, image | color, mats: [] }
+  for (const m of mats) {
+    const key = m.map ? m.map.uuid : `#${m.color.getHexString()}`;
+    if (!items.has(key)) items.set(key, m.map ? { w: m.map.image.width, h: m.map.image.height, image: m.map.image, mats: [] } : { w: SWATCH, h: SWATCH, color: key, mats: [] });
+    items.get(key).mats.push(m);
+  }
+  // Shelves, tallest first.
+  const list = [...items.values()].sort((a, b) => b.h - a.h);
+  let x = 0, y = 0, shelf = 0;
+  for (const it of list) {
+    const w = it.w + PAD * 2, h = it.h + PAD * 2;
+    if (x + w > SHEET_W) {
+      x = 0;
+      y += shelf;
+      shelf = 0;
+    }
+    it.x = x + PAD;
+    it.y = y + PAD;
+    x += w;
+    shelf = Math.max(shelf, h);
+  }
+  const H = Math.ceil((y + shelf) / 4) * 4;
+  const c = document.createElement('canvas');
+  c.width = SHEET_W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  const where = new Map();
+  for (const it of list) {
+    const { x: ix, y: iy, w, h } = it;
+    if (it.color) {
+      ctx.fillStyle = it.color;
+      ctx.fillRect(ix - PAD, iy - PAD, w + PAD * 2, h + PAD * 2);
+    } else {
+      const img = it.image;
+      ctx.drawImage(img, ix, iy);
+      // The edges, stretched out into the padding (and the corners).
+      ctx.drawImage(img, 0, 0, w, 1, ix, iy - PAD, w, PAD);
+      ctx.drawImage(img, 0, h - 1, w, 1, ix, iy + h, w, PAD);
+      ctx.drawImage(img, 0, 0, 1, h, ix - PAD, iy, PAD, h);
+      ctx.drawImage(img, w - 1, 0, 1, h, ix + w, iy, PAD, h);
+      for (const [sx, sy, dx, dy] of [[0, 0, -PAD, -PAD], [w - 1, 0, w, -PAD], [0, h - 1, -PAD, h], [w - 1, h - 1, w, h]]) ctx.drawImage(img, sx, sy, 1, 1, ix + dx, iy + dy, PAD, PAD);
+    }
+    for (const m of it.mats) where.set(m, it.color ? [ix + w / 2, iy + h / 2, 0, 0] : [ix, iy, w, h]);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  return { tex, where, W: SHEET_W, H };
+}
+
+// One mesh's shape, moved into its part's own space, its picture coordinates moved onto the
+// sheet. (Only what every mesh has: where, which way it faces, and the picture.)
+function onSheet(mesh, toPart, sheet) {
+  const src = mesh.geometry, geo = new THREE.BufferGeometry();
+  for (const a of ['position', 'normal', 'uv']) geo.setAttribute(a, src.attributes[a].clone());
+  const count = geo.attributes.position.count;
+  geo.setIndex(src.index ? src.index.clone() : [...Array(count).keys()]);
+  const uv = geo.attributes.uv, mats = [].concat(mesh.material);
+  // Which material each vertex has (from the groups: a box's sides can each have their own).
+  const ranges = src.groups.length && Array.isArray(mesh.material) ? src.groups : [{ start: 0, count: geo.index.count, materialIndex: 0 }];
+  const done = new Uint8Array(count);
+  for (const g of ranges) {
+    const [x, y, w, h] = sheet.where.get(mats[g.materialIndex]);
+    for (let i = g.start; i < g.start + g.count; i++) {
+      const v = geo.index.getX(i);
+      if (done[v]) continue;
+      done[v] = 1;
+      const u = uv.getX(v), t = uv.getY(v);
+      uv.setXY(v, (x + u * w) / sheet.W, 1 - (y + (1 - t) * h) / sheet.H);
+    }
+  }
+  return geo.applyMatrix4(toPart);
+}
+
+function fewerDraws(parts) {
+  const { group } = parts;
+  group.updateMatrixWorld(true);
+  const roots = [group, parts.legL, parts.legR, parts.armL, parts.armR, parts.head];
+  // (Things that move on their own: left as they are, with everything on them.)
+  const keep = new Set([...roots, parts.cape, parts.tail, parts.propeller, ...(parts.wings || [])].filter(Boolean));
+  const plan = [];
+  for (const root of roots) {
+    const meshes = [];
+    const look = node => {
+      for (const child of node.children) {
+        if (keep.has(child) || !child.visible) continue;
+        if (child.isMesh && !child.isInstancedMesh && [].concat(child.material).every(plain)) meshes.push(child);
+        look(child);
+      }
+    };
+    look(root);
+    if (meshes.length) plan.push([root, meshes]);
+  }
+  if (!plan.length) return;
+  const sheet = makeSheet([...new Set(plan.flatMap(([, meshes]) => meshes.flatMap(m => [].concat(m.material))))]);
+  const mat = new THREE.MeshStandardMaterial({ map: sheet.tex, roughness: 0.75 });
+  const inverse = new THREE.Matrix4(), toPart = new THREE.Matrix4();
+  for (const [root, meshes] of plan) {
+    inverse.copy(root.matrixWorld).invert();
+    const geos = meshes.map(m => onSheet(m, toPart.multiplyMatrices(inverse, m.matrixWorld), sheet));
+    const one = new THREE.Mesh(mergeGeometries(geos), mat);
+    for (const g of geos) g.dispose();
+    one.castShadow = true;
+    // The old pieces go (anything hanging on one stays just where it was).
+    for (const m of meshes) {
+      for (const child of [...m.children]) m.parent.attach(child);
+      m.parent.remove(m);
+    }
+    root.add(one);
+  }
 }
 
 // Poses the character. state: { walk, speed (0..1), pitch, swing (0..1, 1 = done),

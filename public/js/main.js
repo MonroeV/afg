@@ -386,7 +386,23 @@ let carView = 1;
 const carCam = { yaw: 0, pitch: -0.15 };
 let danceView = 0;
 
+// The town behind the main menu: the server's own (since v1.24), coming while the textures are
+// made. Without a server (or one that doesn't answer in time), one's made here instead, as it
+// always used to be.
+async function townPreview() {
+  try {
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 10000);
+    const res = await fetch('./api/preview', { signal: stop.signal, cache: 'no-store' });
+    const town = res.ok ? await res.json() : null;
+    clearTimeout(timer);
+    if (Array.isArray(town?.blocks) && Array.isArray(town.cars)) return town;
+  } catch { /* no server here */ }
+  const gen = generateWorld();
+  return { blocks: gen.blocks.flat(), cars: gen.cars };
+}
+
 async function load() {
+  const town = townPreview(); // (on its way while the textures are made)
   const anisotropy = renderer.capabilities.getMaxAnisotropy();
   textures = await generateTextures(anisotropy, p => ($('loading-fill').style.width = `${p * 100}%`));
   materials = createBlockMaterials(textures);
@@ -467,8 +483,8 @@ async function load() {
   ground = new Ground(scene, textures);
 
   // Show the town behind the main menu.
-  const preview = generateWorld();
-  world.load(preview.blocks.flat());
+  const preview = await town;
+  world.load(preview.blocks);
   preview.cars.forEach((c, i) => cars.add({ ...c, id: -1 - i, driver: 0, color: c.color || FIREWORK_COLORS[i % FIREWORK_COLORS.length] }));
 
   hud = new Hud({
@@ -617,41 +633,13 @@ async function load() {
     playSolo();
     return;
   }
-  // Quick Resume: back in the game a moment ago (the page reloaded, or was closed by accident)?
-  // Then straight back in. (Hold Shift while it loads for the menu instead.)
-  const last = lastPlay();
-  if (!autoJoin && last && !shiftHeld) {
-    resumed = true;
-    if (last.how === 'solo') {
-      $('play').disabled = true;
-      sounds.ensure();
-      playSolo();
-      return;
-    }
-    autoJoin = true;
-  }
+  // (Opening the game always starts at the menu, to pick or make a character: since v1.24 there's
+  // no jumping straight back in, which put a brother or sister in as whoever played last.)
   if (autoJoin) $('join-form').requestSubmit();
 }
 
-// ---------- Quick Resume ----------
-
-const LAST_PLAY = 'buildzone-last-play', RESUME_WITHIN = 10 * 60000;
-let resumed = false, shiftHeld = false, noResume = false; // (noResume: going to the menu on purpose)
-window.addEventListener('keydown', e => e.key === 'Shift' && (shiftHeld = true));
-window.addEventListener('keyup', e => e.key === 'Shift' && (shiftHeld = false));
-function lastPlay() {
-  try {
-    const last = JSON.parse(localStorage.getItem(LAST_PLAY));
-    return last && Date.now() - last.at < RESUME_WITHIN ? last : null;
-  } catch {
-    return null;
-  }
-}
-function forgetLastPlay() {
-  try {
-    localStorage.removeItem(LAST_PLAY);
-  } catch { /* storage unavailable */ }
-}
+// Going back to the menu on purpose: nothing more to tell the game when the page goes.
+let noResume = false;
 
 // ---------- Idle ----------
 // Not doing anything for a long while (see updateIdle in game.js): a "Still there?" box with a
@@ -698,7 +686,6 @@ net.on('idle_kick', () => {
   // (The server's about to hang up: that's not a lost connection, so no reconnecting.)
   idle.kicked = true;
   net.leaving = true;
-  forgetLastPlay();
   keys.clear();
   unlock();
   showIdle(true);
@@ -912,7 +899,6 @@ $('conn-menu').addEventListener('click', async () => {
   sounds.click();
   const lost = conn.kind === 'lost';
   noResume = true;
-  forgetLastPlay();
   closeConnection();
   $('play').disabled = false;
   if (!lost) return;
@@ -1071,10 +1057,6 @@ function startGame(welcome, resume = false) {
   // kids hated it): the game's just there, with a pulsing 👆, and any click or key starts.
   starting = true;
   lock();
-  if (resumed) {
-    resumed = false;
-    hud.toast('👋 Welcome back! Right where you left off.');
-  }
 }
 
 // Every shader the world needs is made now, while it's starting (since v0.86), not the first
@@ -2098,7 +2080,6 @@ $('go-home').addEventListener('click', () => {
 // Back to the main menu: get out of any vehicle, save, and start the page fresh.
 $('exit-menu').addEventListener('click', () => {
   noResume = true; // (chose the menu: no jumping straight back in)
-  forgetLastPlay();
   getOut();
   wakeUp(true);
   saveSettings();
@@ -2756,16 +2737,11 @@ window.addEventListener('keydown', e => {
   }
 });
 // Closing the browser (or the tab, or switching away on a tablet): tell the game exactly where
-// we are right now, so next time we start right here. And if the page comes back soon (a reload,
-// the tab closed by accident: Ctrl+W while crouch-walking!), it jumps straight back into the game
-// (Quick Resume, since v0.74: no "Leave site?" box any more).
+// we are right now, so next time we start right here (after picking a character on the menu).
 function leavingPage() {
   if (!inGame || idle.kicked || noResume) return;
   sendState();
   net.checkpoint();
-  try {
-    localStorage.setItem(LAST_PLAY, JSON.stringify({ at: Date.now(), how: online ? 'online' : 'solo' }));
-  } catch { /* storage unavailable */ }
 }
 window.addEventListener('pagehide', leavingPage);
 document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && leavingPage());
