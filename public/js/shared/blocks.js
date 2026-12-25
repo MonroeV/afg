@@ -24,6 +24,7 @@
 const warm = 0xffc98a;
 
 import { FOODS, foodItem } from './food.js';
+import { BLUEPRINTS, blueprintItem } from './toys.js';
 import { PREMIUM_HAIR, PREMIUM_HATS, OPTION_LABELS, WEAR, hairItem, costumeItem, wearItem } from './avatar.js';
 
 export const BLOCKS = {
@@ -316,7 +317,15 @@ export const SHOP_TOOLS = {
   // Clothes, hats, faces and things to wear (since v1.13), from all round town: see WEAR in avatar.js.
   ...Object.fromEntries(Object.entries(WEAR).flatMap(([option, styles]) => Object.entries(styles).map(([style, [price, store, icon]]) => [wearItem(option, style), { name: OPTION_LABELS[style], price, store, wear: [option, style], about: `${icon} ${OPTION_LABELS[style]}! Put it on any time: 🎨 Customize.`, got: `${icon}✨ 🎨` }]))),
   mysterybox: { name: 'Mystery Box', price: 12, again: true, about: 'A surprise from one of the stores: something you don\'t have yet!', got: '' },
+  // Blueprints (since v1.19, Architect Archie at the Build Park): hold one and click, and a whole
+  // building goes up (shared/toys.js). Yours to keep: build it as often as you like.
+  ...Object.fromEntries(Object.entries(BLUEPRINTS).map(([id, [, name, icon, price]]) => [blueprintItem(id), { name: `${name} Blueprint`, price, store: 'blueprints', icon, blueprint: id, about: `🖱️ ➡️ ${icon} A whole ${name}, again and again!`, got: 'Hold it (press E, 🧰 Tools tab) and click where it should go! 📐' }])),
   vacationflag: { name: 'Vacation Flag', price: 150, about: 'Claim a second piece of land for a vacation home! It stays where you plant it.', got: 'Hold your Land Flag and press X to switch it to vacation land.' },
+  // Superpowers (since v1.19), at Captain Comet's Hero HQ on the town square: big things to save up for.
+  teleport: { name: 'Teleport', price: 1000, store: 'heroes', icon: '✨', about: '✨ Click anywhere you can see, and ZAP: you\'re there!', got: "It's in your items (press E, 🎉 Fun tab). Hold it and click where to go! ✨" },
+  lightning: { name: 'Lightning Speed', price: 1200, store: 'heroes', icon: '⚡', gear: true, about: '⚡ Run super, SUPER fast, with lightning at your feet!', got: 'Put it on in 🎒 Gear (press E, then the 🎉 Fun tab). ⚡' },
+  webshooter: { name: 'Web Shooter', price: 1500, store: 'heroes', icon: '🕸️', about: '🕸️ Click a wall or a roof: zip! Swing across town!', got: "It's in your items (press E, 🎉 Fun tab). Hold it, click up high and hold the button! 🕸️" },
+  flightcape: { name: 'Super Flight Cape', price: 2500, store: 'heroes', icon: '🦸', gear: true, about: '🦸 Double-tap Space and FLY! Double-tap again to stop.', got: 'Put it on in 🎒 Gear (press E, then the 🎉 Fun tab), then double-tap Space! 🦸' },
 };
 // Gear you find in the world instead of buying: [name, where you get it].
 export const FOUND_GEAR = {
@@ -343,6 +352,10 @@ export const SHOP_ABOUT = {
 // store has them (`store`); anything that doesn't is at the Luxe Store.
 export const STORES = {
   luxe: { name: 'The Luxe Store', icon: '✨', color: '#ffd54f', keeper: 'Penny' },
+  // Since v1.19: blueprints (Architect Archie, at the Build Park) and superpowers (Captain Comet,
+  // on the town square).
+  blueprints: { name: "Archie's Blueprints", icon: '📐', color: '#1e88e5', keeper: 'Archie' },
+  heroes: { name: 'Hero HQ', icon: '🦸', color: '#d32f2f', keeper: 'Captain Comet' },
   garden: { name: 'Green Thumb Garden Center', icon: '🌻', color: '#66bb6a', keeper: 'Fern' },
   toys: { name: 'The Toy Box', icon: '🧸', color: '#ff8a65', keeper: 'Mr. Jingles' },
   pets: { name: 'Happy Paws Pet Shop', icon: '🐾', color: '#a1887f', keeper: 'Pip' },

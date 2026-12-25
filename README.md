@@ -326,6 +326,44 @@ customize your character, drive cars, build anything and play with friends.
   (walls hide it: you have to go looking). Each player finds each one once (`shared/secrets.js`,
   `secretsui.js`). Since v1.1 there are two more on Misty Mountain: its snowy peak, and the cave
   behind the waterfall.
+- **📐 Blueprints** (since v1.19): Architect Archie, at the Build Park, sells 15 blueprints:
+  - Cottage (60), Igloo (70), Corner Shop (90), Red Barn (110), Treehouse (130), Windmill
+    (150), Lighthouse (170), Glass Tower (200), Pagoda (230), Rocket (260), Giant Robot (280),
+    Pirate Ship (300), Castle (350), Rainbow Palace (400) and Big Wheel (450).
+  - Hold one (🧰 Tools tab): a blue outline shows where the whole building will go, its front
+    where you're looking. Click, and it's built.
+  - A blueprint is yours to keep: build it as often as you like (one every 5 seconds).
+  - It only goes into empty spots, on your own land or land nobody owns (never someone else's),
+    and not on top of people or cars. With no room, you get 📐🚫.
+  - Little Kid Mode's buildings now include the new designs too.
+- **🦸 Superpowers** (since v1.19): Captain Comet's Hero HQ, on the town square.
+  - **✨ Teleport (1000):** hold it and click to blink up to 60 blocks to where you're looking,
+    landing on top. A 1.5-second wait between blinks; not onto land guarded by bodyguards (🛡️🚫).
+  - **⚡ Lightning Speed (1200):** gear (🎒 in the Fun tab). Run 2.4× as fast, with sparks at
+    your feet.
+  - **🕸️ Web Shooter (1500):** hold it and click a block up to 40 blocks away: a web zips you
+    toward it, and you keep the swing when you let go of the mouse (or after 2.5 seconds).
+  - **🦸 Super Flight Cape (2500):** gear. Double-tap Space to fly, and double-tap again to stop.
+    Landing stops too. (Not in Little Kid Mode.)
+- **💼 Two bigger jobs** (since v1.19), on the town square. They pay far more than pizza, for
+  saving up for superpowers. One job at a time (pizza included); ✕ on the banner gives up.
+  - **📦 Express Courier (Dash):** four deliveries across town, in order. Each stop pays 12–20
+    coins straight away, and finishing the whole route inside the time limit adds +40 (about
+    100 coins in all). A vehicle helps! The banner shows `📦 2/4 · distance · ⏱ time left`.
+  - **🔍 Detective (Inspector Ivy):** solve a mystery (a lost crown, a missing cat...). Each of
+    3 clues names a town place; somewhere outdoors near it is a hidden clue spot. There's no
+    marker: once you're close to the place, the banner's meter goes 🧊 ❄️ 🌤️ 🔥 as you get
+    warmer. The third clue leads to the treasure: 150 coins if you're quick, never less than 100.
+- **🍂 Stray builds fade away** (since v1.19):
+  - On land nobody owns, a little unfinished bunch of blocks (under 40, joined up) that nobody
+    has touched for 3 days slowly fades, one block every 30 seconds from the top, back to how
+    the map was.
+  - It never happens with anyone within 24 blocks, and never on anyone's land (plant a Land
+    Flag and everything on it is safe).
+  - Bigger builds stay, and so does anything joined onto an older build.
+  - Worlds from before v1.19 (save version 62): only little bunches of plain building blocks,
+    well away from every town place, are counted. They still wait the 3 days first. The
+    town's own blocks were already mended by themselves, as before.
 - **Little Kid Mode builds things** (since v1.18):
   - A left click builds a whole building at once, chosen at random: a house with a pointy roof
     and chimney, a castle with towers and a flag, a tall glass tower, a red barn, a lighthouse,
@@ -1650,7 +1688,8 @@ public/
       fuel.js          Gas, mud, the gas stations and their car washes
       clubs.js         The clubs: their leaders, tasks and prizes
       underground.js   Under the ground: holes, and the Tunnel Diggers' secret tunnels
-      toys.js          Little Kid Mode builds: buildings (left click) and little toys (right click)
+      toys.js          Building designs: Little Kid Mode's builds (left click: buildings, right click: toys) and the blueprints
+      strays.js        Stray builds on nobody's land: little unfinished bunches fade away after a few days
       outings.js       Town folk and families out and about: going to the stores, shopping for you; families take a car
       townpath.js      Finding the way across town (on foot or by car): round buildings and other people's land
       library.js       The Bookworm Library: the building, and the books in it

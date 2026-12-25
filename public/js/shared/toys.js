@@ -7,7 +7,8 @@
 
 const STONE = 3, COBBLE = 4, BRICK = 5, PLANKS = 6, LOG = 7, LEAVES = 8, GLASS = 9, MARBLE = 12,
   CONCRETE = 13, RED = 14, BLUE = 15, YELLOW = 16, ROOF = 26, RAINBOW = 28, PINK = 29, MINT = 30,
-  SKY = 31, ORANGE = 32, PURPLE = 33, GREEN = 34, GOLD = 38, BOUNCE = 19;
+  SKY = 31, ORANGE = 32, PURPLE = 33, GREEN = 34, GOLD = 38, BOUNCE = 19, METAL = 11, BLACK = 17, SNOW = 87,
+  ICE = 88, DIAMOND = 82;
 const BRIGHT = [RED, ORANGE, YELLOW, GREEN, SKY, BLUE, PURPLE, PINK, MINT];
 const RAINBOW_ROWS = [RED, ORANGE, YELLOW, GREEN, SKY, BLUE, PURPLE];
 
@@ -142,7 +143,156 @@ const DESIGNS = [
     k.box(-1, 1, 0, 0, -2, 0, BOUNCE);
     return k.list();
   },
+  // (Since v1.19 these are blueprints too: see BLUEPRINTS below.)
+  // An igloo, with a way in and an ice window.
+  () => {
+    const k = kit();
+    for (let a = -3; a <= 3; a++) for (let y = 0; y <= 3; y++) for (let b = 0; b <= 6; b++) {
+      const d = Math.hypot(a, y * 1.1, b - 3);
+      if (d <= 3.4 && d >= 2.4) k.put(a, y, b, SNOW);
+    }
+    for (let b = -1; b <= 1; b++) for (const a of [-1, 1]) k.box(a, a, 0, 1, b, b, SNOW);
+    k.box(-1, 1, 2, 2, -1, 1, SNOW);
+    for (let b = -1; b <= 1; b++) for (let y = 0; y <= 1; y++) k.hole(0, y, b);
+    k.put(3, 1, 3, ICE);
+    k.put(-3, 1, 3, ICE);
+    return k.list();
+  },
+  // A windmill: a brick tower, a pointy roof and big sails.
+  () => {
+    const k = kit();
+    k.walls(-1, 1, 0, 7, 0, 2, BRICK);
+    k.box(0, 0, 1, 2, 0, 0, GLASS);
+    k.hole(0, 0, 0);
+    k.box(-1, 1, 8, 8, 0, 2, ROOF);
+    k.put(0, 9, 1, ROOF);
+    k.put(0, 7, -1, LOG);
+    for (let i = 1; i <= 5; i++) {
+      k.put(0, 7 + i, -1, MARBLE);
+      k.put(0, 7 - i, -1, MARBLE);
+      k.put(i, 7, -1, MARBLE);
+      k.put(-i, 7, -1, MARBLE);
+    }
+    return k.list();
+  },
+  // A rocket, ready for blast-off.
+  () => {
+    const k = kit();
+    for (let y = 0; y < 11; y++) {
+      const v = y === 3 || y === 8 ? RED : MARBLE;
+      k.box(-1, 1, y, y, 1, 3, v);
+    }
+    k.box(-1, 1, 6, 6, 1, 1, GLASS);
+    k.box(0, 0, 11, 13, 2, 2, RED);
+    k.box(-1, 1, 11, 11, 1, 3, RED);
+    for (const [a, b] of [[-2, 2], [2, 2], [0, 0], [0, 4]]) k.box(a, a, 0, 2, b, b, RED);
+    return k.list();
+  },
+  // A pirate ship, with two masts and a flag.
+  () => {
+    const k = kit();
+    k.box(-1, 1, 0, 0, 1, 9, PLANKS);
+    for (let b = 0; b <= 10; b++) for (const a of [-2, 2]) if (b > 0 && b < 10) k.box(a, a, 1, 2, b, b, PLANKS);
+    k.box(-1, 1, 1, 2, 0, 0, PLANKS);
+    k.box(-1, 1, 1, 3, 10, 10, PLANKS);
+    for (const b of [3, 7]) {
+      k.box(0, 0, 1, 9, b, b, LOG);
+      k.box(-2, 2, 4, 7, b, b, (a) => (a === 0 ? LOG : MARBLE));
+    }
+    k.box(1, 2, 8, 9, 3, 3, BLACK);
+    return k.list();
+  },
+  // A pagoda: three red floors, green roofs, a golden top.
+  () => {
+    const k = kit();
+    for (let t = 0; t < 3; t++) {
+      const s = 3 - t, y = t * 3;
+      k.walls(-s, s, y, y + 1, 4 - s, 4 + s, RED);
+      k.box(-s - 1, s + 1, y + 2, y + 2, 3 - s, 5 + s, GREEN);
+    }
+    k.box(0, 0, 9, 10, 4, 4, GOLD);
+    for (let y = 0; y <= 1; y++) k.hole(0, y, 1);
+    return k.list();
+  },
+  // A giant robot.
+  () => {
+    const k = kit();
+    for (const a of [-2, 1]) k.box(a, a + 1, 0, 3, 1, 2, METAL);
+    k.box(-2, 2, 4, 8, 0, 3, METAL);
+    k.box(-1, 1, 6, 7, 0, 0, SKY);
+    for (const a of [-3, 3]) k.box(a, a, 5, 8, 1, 2, METAL);
+    k.box(-1, 1, 9, 11, 0, 2, METAL);
+    k.put(-1, 10, 0, DIAMOND);
+    k.put(1, 10, 0, DIAMOND);
+    k.put(0, 9, 0, RED);
+    k.box(0, 0, 12, 13, 1, 1, METAL);
+    k.put(0, 14, 1, RED);
+    return k.list();
+  },
+  // A big wheel, in every color.
+  () => {
+    const k = kit(), R = 6, C = 8;
+    for (let y = 0; y <= C; y++) {
+      const a = Math.round(3 - (3 * y) / C);
+      for (const s of [-1, 1]) for (const b of [0, 2]) k.put(s * a, y, b, METAL);
+    }
+    for (let i = 0; i < 64; i++) {
+      const ang = (i / 64) * Math.PI * 2, a = Math.round(Math.cos(ang) * R), y = C + Math.round(Math.sin(ang) * R);
+      k.put(a, y, 1, RAINBOW_ROWS[Math.floor((i / 64) * RAINBOW_ROWS.length)]);
+    }
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * Math.PI * 2;
+      for (let r = 1; r < R; r++) k.put(Math.round(Math.cos(ang) * r), C + Math.round(Math.sin(ang) * r), 1, METAL);
+    }
+    k.put(0, C, 1, GOLD);
+    return k.list();
+  },
 ];
+
+// Blueprints (since v1.19): buildings you can buy (Architect Archie, at the Build Park) and build
+// with a click, as many times as you like. id -> [design, name, icon, price].
+export const BLUEPRINTS = {
+  house: [0, 'Cottage', '🏠', 60],
+  igloo: [8, 'Igloo', '⛄', 70],
+  shop: [6, 'Corner Shop', '🏪', 90],
+  barn: [3, 'Red Barn', '🐄', 110],
+  treehouse: [7, 'Treehouse', '🌳', 130],
+  windmill: [9, 'Windmill', '🌬️', 150],
+  lighthouse: [4, 'Lighthouse', '🗼', 170],
+  tower: [2, 'Glass Tower', '🏢', 200],
+  pagoda: [12, 'Pagoda', '🏯', 230],
+  rocket: [10, 'Rocket', '🚀', 260],
+  robot: [13, 'Giant Robot', '🤖', 280],
+  pirate: [11, 'Pirate Ship', '🏴‍☠️', 300],
+  castle: [1, 'Castle', '🏰', 350],
+  palace: [5, 'Rainbow Palace', '🌈', 400],
+  wheel: [14, 'Big Wheel', '🎡', 450],
+};
+export const blueprintItem = id => `bp_${id}`;
+
+// How big a design is (for the outline that shows where it'll go): its across, up and ahead
+// ranges, [a0, a1, y0, y1, b0, b1].
+const SIZES = new Map();
+export function designSize(design) {
+  if (!SIZES.has(design)) {
+    const cells = DESIGNS[design % DESIGNS.length](() => 0.5);
+    const r = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity];
+    for (const [a, y, b] of cells) {
+      r[0] = Math.min(r[0], a); r[1] = Math.max(r[1], a);
+      r[2] = Math.min(r[2], y); r[3] = Math.max(r[3], y);
+      r[4] = Math.min(r[4], b); r[5] = Math.max(r[5], b);
+    }
+    SIZES.set(design, r);
+  }
+  return SIZES.get(design);
+}
+
+// Which way "across" and "ahead" go in the world, facing along yaw: [sx, sz, ax, az].
+export function designAxes(yaw) {
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+  const alongZ = Math.abs(fz) >= Math.abs(fx);
+  return alongZ ? [1, 0, 0, Math.sign(fz) || 1] : [0, 1, Math.sign(fx) || 1, 0];
+}
 
 // The little toys (a right click).
 const TOYS = [
@@ -195,10 +345,7 @@ export const TOY_REACH = 12; // how far from the toddler a building can start
 // The cells of one building (or, little, a toy): [[x, y, z, block], ...], its front middle at (x, y, z), facing the
 // way yaw looks (its front toward the toddler).
 export function toyCells(design, x, y, z, yaw, r = Math.random, little = false) {
-  const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-  const alongZ = Math.abs(fz) >= Math.abs(fx); // (facing along z: "across" runs along x)
-  const ax = alongZ ? 0 : Math.sign(fx) || 1, az = alongZ ? Math.sign(fz) || 1 : 0; // "ahead"
-  const sx = alongZ ? 1 : 0, sz = alongZ ? 0 : 1; // "across"
+  const [sx, sz, ax, az] = designAxes(yaw);
   const list = little ? TOYS : DESIGNS;
   return list[design % list.length](r).filter(c => c[3]).map(([a, up, b, v]) => [x + a * sx + b * ax, y + up, z + a * sz + b * az, v]);
 }

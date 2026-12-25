@@ -73,6 +73,34 @@ const NPCS = [
     tips: ['⛅🌮'],
   },
   {
+    // Since v1.19: Architect Archie sells blueprints (shared/toys.js BLUEPRINTS) at the Build Park.
+    id: -94, place: 'buildpark', name: 'Archie', title: 'Architect Archie 📐', roam: 3, store: 'blueprints',
+    look: { face: 'glasses', hair: 'short', hat: 'none', shirt: 'tshirt', pants: 'jeans', extra: 'none', skin: '#c68642', hairColor: '#1b1209', shirtColor: '#1e88e5', shirtColor2: '#ffffff', pantsColor: '#37474f', shoesColor: '#111111' },
+    hello: n => [`Hi ${n}! Want to build something BIG? 📐🏰`, `${n}! One click, one castle! 🏰✨`],
+    tips: ['📐 ➡️ 🖱️ ➡️ 🏰', 'Build on your own land and it stays! 🚩', '🚀🏴‍☠️🎡🤖'],
+  },
+  {
+    // Since v1.19: Captain Comet sells superpowers on the town square.
+    id: -95, place: 'heroes', name: 'Captain Comet', title: 'Captain Comet 🦸', roam: 0, store: 'heroes',
+    look: { face: 'cool', hair: 'spiky', hat: 'none', shirt: 'superhero', pants: 'leggings', extra: 'cape', skin: '#e8b088', hairColor: '#fdd835', hatColor: '#d32f2f', shirtColor: '#1e88e5', shirtColor2: '#d32f2f', pantsColor: '#1e88e5', shoesColor: '#d32f2f', extraColor: '#d32f2f' },
+    hello: n => [`Hey ${n}! Ready to be a hero? 🦸⚡`, `${n}! Superpowers, right here! 🕸️✨`],
+    tips: ['🕸️⚡🦸✨', 'Save up: heroes work hard! 💪🪙', 'Big jobs pay big coins: 📦🔍'],
+  },
+  {
+    // Since v1.19: Dash's Express Courier: a timed route of deliveries (see startTask in game.js).
+    id: -96, place: 'courier', name: 'Dash', title: 'Dash 📦', roam: 0, job: 'courier',
+    look: { face: 'grin', hair: 'short', hat: 'cap', shirt: 'jacket', pants: 'shorts', extra: 'none', skin: '#8d5524', hairColor: '#1b1209', hatColor: '#fb8c00', shirtColor: '#fb8c00', shirtColor2: '#3e2723', pantsColor: '#3e2723', shoesColor: '#111111' },
+    hello: n => [`${n}! Got packages that need to go FAST! 📦⏱️`, `Hi ${n}! Want a big delivery job? 📦`],
+    tips: ['📦📦📦 ➡️ 🏠🏠🏠 ⏱️', 'A car is faster! 🚗💨'],
+  },
+  {
+    // Since v1.19: Inspector Ivy's mysteries: follow the clues round town (see startTask in game.js).
+    id: -97, place: 'detective', name: 'Ivy', title: 'Inspector Ivy 🔍', roam: 0, job: 'detective',
+    look: { face: 'glasses', hair: 'bob', hat: 'beret', shirt: 'jacket', pants: 'jeans', extra: 'scarf', skin: '#f1c27d', hairColor: '#6d4c41', hatColor: '#5d4037', shirtColor: '#8d6e63', shirtColor2: '#ffffff', pantsColor: '#37474f', shoesColor: '#111111', extraColor: '#c62828' },
+    hello: n => [`${n}! I have a mystery for you! 🔍`, `Psst, ${n}! Can you solve a case? 🕵️`],
+    tips: ['🔍 ➡️ 🗺️ ➡️ 💎', 'Warmer… warmer… HOT! 🔥'],
+  },
+  {
     // At the Build Park: Builder Bea's picture cards (build challenges: see challenges.js).
     id: -19, place: 'buildpark', name: 'Builder Bea', title: 'Builder Bea 🏗️', roam: 4, club: 'builder', challenges: true,
     look: { face: 'grin', hair: 'ponytail', hat: 'cap', shirt: 'jacket', pants: 'jeans', skin: '#e8b088', hairColor: '#8d4a1f', hatColor: '#fdd835', shirtColor: '#fb8c00', shirtColor2: '#fdd835', pantsColor: '#1565c0', shoesColor: '#5d4037' },
@@ -658,7 +686,10 @@ export class NpcCrew {
     this.zone = places?.base?.zone || null; // the Secret Agency's base: clearance only
     this.familySig = null; // (families come back in a moment: see syncFamilies)
     for (const def of NPCS) {
-      const place = def.place === 'plaza' ? { x: 4.5, y: 0, z: 6.5, face: 0, area: [-7, -7, 7, 7] }
+      // (Since v1.19 the town square has Captain Comet's Hero HQ, Dash the courier and Inspector Ivy.)
+      const square = { heroes: [5.5, -5.5, 2.356], courier: [6.5, 2.5, -1.571], detective: [-6.5, 2.5, 1.571] }[def.place];
+      const place = square ? { x: square[0], y: 0, z: square[1], face: square[2], area: [-7, -7, 7, 7] }
+        : def.place === 'plaza' ? { x: 4.5, y: 0, z: 6.5, face: 0, area: [-7, -7, 7, 7] }
         : def.place === 'coach' ? { x: -4.5, y: 0, z: 6.5, face: 0, area: [-7, -7, 7, 7] }
           : def.place === 'kids' ? { x: -3.5 + (def.id % 3) * 2, y: 0, z: -3.5, face: Math.PI, area: [-9, -9, 9, 9] }
             : places?.[def.place] || stallPlaces(places?.train?.stations)[def.place];
@@ -1508,6 +1539,8 @@ export class NpcCrew {
       if (!raining) c.send({ t: 'weather_open', coins: this.room.wallet(c).coins });
     } else if (n.def.place === 'pizza') {
       this.room.startJob(c);
+    } else if (n.def.job) {
+      this.room.startTask?.(c, n.def.job); // (Dash's courier routes, Inspector Ivy's mysteries)
     } else if (n.def.land) {
       const land = this.lands.find(l => l.key === n.def.land);
       if (land && land.key === nameKey(c.name)) {

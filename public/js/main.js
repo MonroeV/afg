@@ -6,6 +6,7 @@ import {
   switchable, lightOff, toggleLight, setDoorOpen, isWaterBlock, facingTowards,
   PAINT_COLORS, PAINT_NAMES, DOOR_OPEN, DOOR_TOP, BED_FOOT, NOTE_NAMES, NOTE_FREQS, PICTURES, isSnowyAt, SNOW_LINE, SIGN, SIGN_LENGTH,
   GOLD_PAINT, GOLD_HEX, ELEVATOR, isCrop, isFlower, flowerFits, cropStage, cropWet, CROP_RIPE, WATER_DEPTH,
+  SHOP_TOOLS,
 } from './shared/blocks.js';
 import { generateWorld } from './shared/worldgen.js';
 import { randomLook, sanitizeLook, cleanName, LOOK_OPTIONS, premiumOf } from './shared/avatar.js';
@@ -54,7 +55,7 @@ import { QuestHud } from './questui.js';
 import { MAX_CHARACTERS } from './shared/characters.js';
 import { Hud, renderControls, CUSTOM_PAINT } from './hud.js';
 import {
-  HAMMER, FIREWORKS, BALL, CLAIM, VACATION, BRUSH, SCRAPER, WRENCH, SKIS, GOGGLES, GOLDPAINT, SNEAKERS, LADDER, WATER_BALLOON, SNOWBALL, SLED, BUBBLES, BALLOON, FILL, COPY, CAMERA, JETPACK, TRAIL, SHOWTIME, WATERING_CAN, TREATS,
+  HAMMER, FIREWORKS, BALL, CLAIM, VACATION, BRUSH, SCRAPER, WRENCH, SKIS, GOGGLES, GOLDPAINT, SNEAKERS, WEBSHOOTER, TELEPORT, FLIGHTCAPE, LIGHTNING, LADDER, WATER_BALLOON, SNOWBALL, SLED, BUBBLES, BALLOON, FILL, COPY, CAMERA, JETPACK, TRAIL, SHOWTIME, WATERING_CAN, TREATS,
   ALL_ITEMS, ICON_ITEMS, GEAR, DEFAULT_HOTBAR, FAMILIES, itemName, makeIcon, ViewModel,
 } from './items.js';
 import { MAX_MANY, sellPrice } from './shared/game.js';
@@ -84,6 +85,7 @@ import { SignTexts } from './signs.js';
 import { Contraptions } from './contraptions.js';
 import { TouchControls, IS_TOUCH } from './touch.js';
 import { Toddler } from './toddler.js';
+import { BLUEPRINTS, designSize, designAxes } from './shared/toys.js';
 import { RVHome, RV_FLOOR } from './rvhome.js';
 import { Elevators } from './elevator.js';
 import { liftDoors } from './shared/elevator.js';
@@ -2470,6 +2472,54 @@ function toddlerFun(kind) {
     sounds.pop();
   }
 }
+// ---------- 📐 Blueprints (since v1.19) ----------
+// Hold one (bought from Architect Archie at the Build Park) and an outline shows where the whole
+// building will go: its front where you're looking (or just ahead). Click and up it goes (the
+// server builds it: blueprint in game.js, the designs are in shared/toys.js).
+const blueprintBox = new THREE.LineSegments(
+  new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1).translate(0.5, 0.5, 0.5)),
+  new THREE.LineBasicMaterial({ color: 0x40c4ff, transparent: true, opacity: 0.9, depthTest: false }),
+);
+blueprintBox.renderOrder = 11;
+blueprintBox.visible = false;
+scene.add(blueprintBox);
+const bpSpot = [0, 0, 0];
+function blueprintSpot() {
+  if (hit?.place && hit.distance > 3) {
+    bpSpot[0] = hit.place[0];
+    bpSpot[1] = hit.place[1];
+    bpSpot[2] = hit.place[2];
+  } else {
+    bpSpot[0] = Math.floor(player.pos.x - Math.sin(player.yaw) * 4);
+    bpSpot[1] = Math.floor(player.pos.y + 0.01);
+    bpSpot[2] = Math.floor(player.pos.z - Math.cos(player.yaw) * 4);
+  }
+  // (Down onto whatever's under it, like the server does.)
+  for (let i = 0; i < 8 && bpSpot[1] > 0 && !world.isSolid(bpSpot[0], bpSpot[1] - 1, bpSpot[2]); i++) bpSpot[1]--;
+  return bpSpot;
+}
+function updateBlueprint() {
+  const id = SHOP_TOOLS[hud.item]?.blueprint;
+  blueprintBox.visible = !!(id && locked && !riding() && !toddler.on && player);
+  if (!blueprintBox.visible) return;
+  const [x, y, z] = blueprintSpot(), [a0, a1, y0, y1, b0, b1] = designSize(BLUEPRINTS[id][0]), [sx, sz, ax, az] = designAxes(player.yaw);
+  // (The corners, turned the way you're facing.)
+  const xa = x + a0 * sx + b0 * ax, xb = x + a1 * sx + b1 * ax, za = z + a0 * sz + b0 * az, zb = z + a1 * sz + b1 * az;
+  blueprintBox.position.set(Math.min(xa, xb), y + y0, Math.min(za, zb));
+  blueprintBox.scale.set(Math.abs(xb - xa) + 1, y1 - y0 + 1, Math.abs(zb - za) + 1);
+}
+function useBlueprint(item) {
+  const [x, y, z] = blueprintSpot();
+  net.send({ t: 'blueprint', item, x, y, z, yaw: player.yaw });
+  sounds.swing();
+}
+net.on('blueprint_built', ({ n, at, wait }) => {
+  if (!n) return hud.toast(wait ? '📐⏳' : '📐🚫'); // (too soon, or no room there)
+  sounds.magic?.();
+  if (at) effects.sparkle(at[0] + 0.5, at[1] + 2, at[2] + 0.5, 60);
+  hud.toast('📐✨');
+});
+
 function setToddler(on, quiet = false) {
   if (on === toddler.on) return;
   toddler.set(on);
@@ -2623,6 +2673,7 @@ window.addEventListener('keydown', e => {
     minimap?.toggle(); // (the big map)
     return;
   }
+  if (e.code === 'Space') capeTap();
   keys.add(e.code);
   if (vanSleep && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].includes(e.code)) {
     keys.delete(e.code);
@@ -2790,6 +2841,7 @@ canvas.addEventListener('mousedown', e => {
 });
 window.addEventListener('mouseup', e => {
   mouse.delete(e.button);
+  if (e.button === 0) player?.letGoWeb(); // (🕸️ let go of the web: fly on!)
   toddler.release();
 });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -4538,19 +4590,23 @@ function renderLive(dt, time, viewDist, busy = false) {
 // Chef Rosa (or the oven) gives you a pizza and a house to take it to: a glowing marker shows
 // where. Get there and you're paid, with a tip if you were quick.
 
-let job = null; // { x, z, reward, par, start, sent }
+// Since v1.19 the same banner and marker do Dash's 📦 courier routes (a stop at a time, against
+// the clock) and Inspector Ivy's 🔍 mysteries (no marker: a warmer/colder meter finds the clue).
+let job = null; // { kind, x, z, reward, par, start, sent, ... }
 const jobBanner = document.createElement('div');
 jobBanner.id = 'job';
 jobBanner.className = 'hidden';
 const jobText = document.createElement('span');
 const jobQuit = document.createElement('button');
 jobQuit.textContent = '✕';
-jobQuit.title = 'Give up this delivery';
+jobQuit.title = 'Give up this job';
 jobQuit.addEventListener('click', () => {
+  const icon = jobIcon(job?.kind);
   net.send({ t: 'job_quit' });
   endJob();
-  hud.toast('🍕 Delivery cancelled.');
+  hud.toast(`${icon} ✕`);
 });
+const jobIcon = kind => (kind === 'courier' ? '📦' : kind === 'detective' ? '🔍' : '🍕');
 jobBanner.append(jobText, jobQuit);
 document.getElementById('hud').append(jobBanner);
 
@@ -4561,11 +4617,20 @@ const jobMarker = (() => {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const ctx = c.getContext('2d');
-  ctx.font = '100px system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('🍕', 64, 70);
-  const pizza = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, fog: false }));
+  const tex = new THREE.CanvasTexture(c);
+  // (What's drawn on it: 🍕 or 📦. Only redrawn when that changes.)
+  g.setIcon = icon => {
+    if (g.icon === icon) return;
+    g.icon = icon;
+    ctx.clearRect(0, 0, 128, 128);
+    ctx.font = '100px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(icon, 64, 70);
+    tex.needsUpdate = true;
+  };
+  g.setIcon('🍕');
+  const pizza = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, fog: false }));
   pizza.scale.setScalar(1.6);
   pizza.renderOrder = 12;
   g.add(beam, pizza);
@@ -4581,24 +4646,78 @@ function endJob() {
   jobBanner.classList.add('hidden');
 }
 
-net.on('job', ({ x, z, reward, par, again }) => {
-  job = { x, z, reward, par, start: performance.now(), sent: false };
-  jobBanner.classList.remove('hidden');
-  if (!again) {
-    sounds.magic();
-    hud.toast(`🍕 Take this pizza to the house with the 🍕 marker! (${reward} coins, and a tip if you're quick)`);
+net.on('job', msg => {
+  const { x, z, reward, par, again, kind } = msg;
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+  if (kind === 'courier') {
+    // 📦 The next stop on the route (and the route's clock: msg.left seconds).
+    job = { kind, x, z, reward, stop: msg.stop, of: msg.of, end: performance.now() + (msg.left || 0) * 1000, sent: false };
+    jobMarker.setIcon('📦');
+    if (msg.delivered) {
+      sounds.coin();
+      effects.sparkle(player.pos.x, player.pos.y + 1, player.pos.z, 20);
+      hud.toast(`📦✅ +${msg.delivered} 🪙 ➡️ ${msg.stop}/${msg.of}`);
+    } else if (!again) {
+      sounds.magic();
+      hud.toast(`📦 ${msg.of} 🏠 ⏱ ${Math.floor(msg.left / 60)}:${String(msg.left % 60).padStart(2, '0')} → +${msg.bonus} 🪙!`);
+    }
+  } else if (kind === 'detective') {
+    // 🔍 The next clue: which place, and (no marker) a warmer/colder meter.
+    job = { kind, x, z, place: msg.place, icon: msg.icon, name: msg.name, clue: msg.clue, of: msg.of, sent: false, glint: 0 };
+    if (msg.found) {
+      sounds.magic();
+      effects.sparkle(player.pos.x, player.pos.y + 1, player.pos.z, 30);
+      hud.toast(`🔍 ${msg.found} ➡️ ${msg.icon} ${msg.name}`);
+    } else if (!again) {
+      sounds.magic();
+      hud.toast(`${msg.storyIcon} ${msg.story} 🔍 ➡️ ${msg.icon} ${msg.name}`);
+    }
+  } else {
+    job = { x, z, reward, par, start: performance.now(), sent: false };
+    jobMarker.setIcon('🍕');
+    if (!again) {
+      sounds.magic();
+      hud.toast(`🍕 Take this pizza to the house with the 🍕 marker! (${reward} coins, and a tip if you're quick)`);
+    }
   }
+  jobBanner.classList.remove('hidden');
 });
-net.on('job_done', ({ coins, fast }) => {
+net.on('job_done', ({ coins, fast, kind, total, found }) => {
   const at = player.pos;
-  effects.sparkle(at.x, at.y + 1, at.z, 30);
+  effects.sparkle(at.x, at.y + 1, at.z, kind ? 60 : 30);
   sounds.coin();
-  hud.toast(fast ? `🍕 Delivered, and fast! +${coins} coins (with a tip)! Get another one at the Pizza Palace.` : `🍕 Delivered! +${coins} coins. Get another one at the Pizza Palace.`);
+  if (kind === 'courier') {
+    if (fast) effects.heartsAt(at.x, at.y + 2, at.z, 8);
+    hud.toast(fast ? `📦🏁 ⏱✅ +${coins} 🪙 (🎉 ${total} 🪙)` : `📦🏁 +${coins} 🪙 (${total} 🪙, ⏱❌)`);
+  } else if (kind === 'detective') {
+    sounds.party?.();
+    hud.toast(`🔍🎉 ${found} +${coins} 🪙`);
+  } else hud.toast(fast ? `🍕 Delivered, and fast! +${coins} coins (with a tip)! Get another one at the Pizza Palace.` : `🍕 Delivered! +${coins} coins. Get another one at the Pizza Palace.`);
   endJob();
 });
 
+// 🔍 How close the clue is: 🧊 cold, ❄️, 🌤️ warm, 🔥 hot.
+const caseMeter = d => (d > 30 ? '🧊' : d > 15 ? '❄️' : d > 6 ? '🌤️' : '🔥');
+
 function updateJob(dt, time) {
   if (!job) return;
+  if (job.kind === 'detective') {
+    jobMarker.visible = false;
+    const toPlace = Math.hypot(player.pos.x - job.place[0], player.pos.z - job.place[1]);
+    const d = Math.hypot(player.pos.x - job.x, player.pos.z - job.z);
+    jobText.textContent = `🔍 ${job.clue}/${job.of} · ${job.icon} ${job.name} · ${toPlace > 60 ? `🗺️ ${Math.round(toPlace)} m` : caseMeter(d)}`;
+    // (Right close: a little glint where it is.)
+    if (d < 6 && (job.glint -= dt) <= 0) {
+      job.glint = 0.6;
+      effects.sparkle(job.x, 0.3, job.z, 4);
+    }
+    if (d < 2 && !job.sent) {
+      job.sent = true;
+      net.send({ t: 'job_done' });
+      setTimeout(() => job && (job.sent = false), 2000);
+    }
+    return;
+  }
   // The spot is on the ground just outside the door (under any roof that hangs over the step):
   // the lowest open space there, from the ground up.
   let ground = 0;
@@ -4608,9 +4727,10 @@ function updateJob(dt, time) {
   jobMarker.pizza.position.y = 3.2 + Math.sin(time * 2.5) * 0.25;
   jobMarker.pizza.material.rotation = Math.sin(time * 1.5) * 0.3;
   const d = Math.hypot(player.pos.x - job.x, player.pos.z - job.z);
-  const t = (performance.now() - job.start) / 1000, left = Math.max(0, job.par - t);
+  const left = job.kind === 'courier' ? Math.max(0, (job.end - performance.now()) / 1000) : Math.max(0, job.par - (performance.now() - job.start) / 1000);
   const clock = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
-  jobText.textContent = `🍕 Deliver the pizza: ${Math.round(d)} m · ${left > 0 ? `⏱ ${clock} for a tip` : 'no tip now, but they\'re still hungry!'}`;
+  if (job.kind === 'courier') jobText.textContent = `📦 ${job.stop}/${job.of} · ${Math.round(d)} m · ${left > 0 ? `⏱ ${clock}` : '⏱❌'}`;
+  else jobText.textContent = `🍕 Deliver the pizza: ${Math.round(d)} m · ${left > 0 ? `⏱ ${clock} for a tip` : 'no tip now, but they\'re still hungry!'}`;
   if (d < 3 && Math.abs(player.pos.y - ground) < 3 && !job.sent) {
     job.sent = true;
     net.send({ t: 'job_done' });
@@ -5240,6 +5360,7 @@ function useItem() {
   if (toddler.on) return; // (Little Kid Mode: nothing gets broken or built)
   const item = hud.item;
   if (agency.click()) return; // (flying a drone: sparkles!)
+  if (SHOP_TOOLS[item]?.blueprint) return useBlueprint(item); // (📐 a whole building)
   if (agency.active || elevators.riding) return;
   if (rv.inside) return rvAct(rvSpot); // (no hammering the RV from inside)
   if (fishingStool()) return fishClick();
@@ -5251,6 +5372,8 @@ function useItem() {
   if (item === SLED) return sled();
   if (item === BUBBLES) return blowBubbles(1);
   if (item === CAMERA) return takePhoto();
+  if (item === WEBSHOOTER) return shootWeb();
+  if (item === TELEPORT) return teleport();
   if (item === SHOWTIME) return fireworkShow();
   if (item === WATERING_CAN) return waterPlants();
   if (target?.npc) return;
@@ -5700,6 +5823,8 @@ const GEAR_ON = {
   jetpack: '🚀 Jetpack on! Hold Space to blast off.',
   trail: '🌈 Rainbow Trail on! Run around to leave sparkles.',
   skis: '⛷️ Skis on! They work on snow: point downhill and go!',
+  lightning: '⚡⚡⚡',
+  flightcape: '🦸 Space Space = fly!',
 };
 function gearChanged(g, on) {
   hud.toast(on ? GEAR_ON[g] : `🎒 ${itemName(g)} off.`);
@@ -6736,6 +6861,78 @@ function updateTreats(dt, time) {
 }
 
 // Jetpack flames and rainbow trails (yours and everyone else's).
+// ---------- Superpowers (since v1.19, from Captain Comet's Hero HQ) ----------
+// 🕸️ The Web Shooter: click somewhere up to WEB_REACH away and the web pulls you there (player.js
+// does the pulling); let go of the button and you fly on. One line, drawn from your hand.
+const WEB_REACH = 40, TELEPORT_REACH = 60, TELEPORT_WAIT = 1.5;
+const webLine = (() => {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+  const line = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xffffff, fog: false }));
+  line.frustumCulled = false;
+  line.visible = false;
+  scene.add(line);
+  return line;
+})();
+function shootWeb() {
+  if (riding() || player.flying) return;
+  const h = world.raycast(eye, lookDir, WEB_REACH);
+  if (!h) {
+    sounds.click();
+    return;
+  }
+  player.shootWeb(h.point.x, h.point.y, h.point.z);
+  sounds.zoom();
+}
+function updateWeb() {
+  if (player.web && riding()) player.letGoWeb();
+  webLine.visible = !!player.web;
+  if (!player.web) return;
+  const p = webLine.geometry.attributes.position;
+  // (From your hand: a little in front of you, down and to the right.)
+  const rx = Math.cos(player.yaw) * 0.3, rz = -Math.sin(player.yaw) * 0.3;
+  p.setXYZ(0, eye.x + lookDir.x * 0.6 + rx, eye.y - 0.35, eye.z + lookDir.z * 0.6 + rz);
+  p.setXYZ(1, player.webAt.x, player.webAt.y, player.webAt.z);
+  p.needsUpdate = true;
+}
+// ✨ Teleport: ZAP to where you're looking (on top of it), every TELEPORT_WAIT seconds.
+let teleportAt = -Infinity;
+function teleport() {
+  if (riding() || performance.now() - teleportAt < TELEPORT_WAIT * 1000) return;
+  const h = world.raycast(eye, lookDir, TELEPORT_REACH);
+  if (!h) return sounds.click();
+  let [x, y, z] = h.place;
+  if (agency.keptOut(x + 0.5, z + 0.5)) return hud.toast('🛡️🚫');
+  // Down onto whatever's under it, and up out of anything in the way.
+  for (let i = 0; i < 40 && y > -1 && !world.isSolid(x, y - 1, z); i++) y--;
+  for (let i = 0; i < 8 && (world.isSolid(x, y, z) || world.isSolid(x, y + 1, z)); i++) y++;
+  if (world.isSolid(x, y, z) || world.isSolid(x, y + 1, z)) return sounds.click();
+  teleportAt = performance.now();
+  effects.sparkle(player.pos.x, player.pos.y + 1, player.pos.z, 30);
+  player.letGoWeb();
+  player.pos.set(x + 0.5, y, z + 0.5);
+  player.vel.set(0, 0, 0);
+  effects.sparkle(x + 0.5, y + 1, z + 0.5, 40);
+  sounds.magic();
+}
+// 🦸 The Super Flight Cape: double-tap Space to fly, and again to stop.
+let capeTapAt = -Infinity;
+function capeTap() {
+  if (!hud.wearing(FLIGHTCAPE) || riding() || toddler.on) return;
+  const now = performance.now();
+  if (now - capeTapAt > 450) {
+    capeTapAt = now;
+    return;
+  }
+  capeTapAt = -Infinity;
+  player.flying = !player.flying;
+  if (player.flying) {
+    player.letGoWeb();
+    effects.sparkle(player.pos.x, player.pos.y + 1, player.pos.z, 20);
+    sounds.zoom();
+  }
+}
+
 let sparkleTimer = 0, jetSoundTimer = 0;
 function updateSparkly(dt, time) {
   sparkleTimer -= dt;
@@ -6750,6 +6947,9 @@ function updateSparkly(dt, time) {
     }
   }
   if (trailNow && hud.wearing(TRAIL) && !riding() && Math.hypot(player.vel.x, player.vel.z) > 1) effects.trail(player.pos.x, player.pos.y, player.pos.z, time * 0.5);
+  // ⚡ Lightning Speed: sparks at your feet when you're running.
+  if (trailNow && hud.wearing(LIGHTNING) && !riding() && player.onGround && Math.hypot(player.vel.x, player.vel.z) > 6) effects.sparks(player.pos.x, player.pos.y + 0.1, player.pos.z, 2);
+  updateWeb();
   for (const a of avatars.list.values()) {
     if (a.seat) continue;
     if (a.jet) effects.jet(a.pos.x, a.pos.y + 0.35, a.pos.z);
@@ -7089,6 +7289,7 @@ function frame(timestamp) {
       player.sledding = sledding;
       player.winter = !!seasonLook?.winter;
       player.sneakers = hud.wearing(SNEAKERS);
+      player.lightning = hud.wearing(LIGHTNING);
       player.explorerBoots = perks.has('explorer'); // (the Explorer Club's boots: a bit faster)
       player.moonBoots = perks.has('space'); // (the Space Cadets' moon boots: jump higher)
       if (sliding) updateSlide(dt); // (whee: down a slide)
@@ -7163,6 +7364,7 @@ function frame(timestamp) {
     const railPreview = item === RAILING && hit && railSpot();
     const showHighlight = hit && !(hit.ground && (item === HAMMER || item === BALL || item === FIREWORKS)) && (item !== RAILING || railPreview);
     highlight.visible = !!showHighlight;
+    updateBlueprint();
     if (railPreview) {
       // Outline the railing that a click would build.
       const [r] = railBoxes(railPreview.edge, 1), [x, y, z] = railPreview.cell;

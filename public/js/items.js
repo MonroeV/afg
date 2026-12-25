@@ -29,6 +29,11 @@ export const TRAIL = 'trail';
 export const SHOWTIME = 'showtime';
 export const GOLDPAINT = 'goldpaint';
 export const SNEAKERS = 'sneakers';
+// Superpowers (since v1.19), from Hero HQ: two to hold, two to wear.
+export const WEBSHOOTER = 'webshooter';
+export const TELEPORT = 'teleport';
+export const FLIGHTCAPE = 'flightcape';
+export const LIGHTNING = 'lightning';
 export const SKIS = 'skis';
 export const GOGGLES = 'goggles'; // night-vision goggles (from the Secret Agency's vault)
 export const BODYGUARDS = 'bodyguards'; // (a Luxe Store thing: they guard your land)
@@ -36,13 +41,15 @@ export const VACATION = 'vacationflag';
 export const WATERING_CAN = 'wateringcan'; // (from the Garden Center)
 export const TREATS = 'treats'; // (from the Pet Shop: teach your pet tricks)
 const PET_HAT_ITEMS = ['pethat_party', 'pethat_bow', 'pethat_shades', 'pethat_cape', 'pethat_crown'];
-export const TOOLS = [HAMMER, BRUSH, SCRAPER, WRENCH, BALL, FIREWORKS, CLAIM, WATER_BALLOON, SNOWBALL, SLED, BUBBLES, BALLOON, FILL, COPY, CAMERA, SHOWTIME, VACATION, WATERING_CAN, TREATS];
+// Blueprints (since v1.19): hold one and click to build a whole building (see shared/toys.js).
+export const BLUEPRINT_ITEMS = Object.keys(SHOP_TOOLS).filter(i => SHOP_TOOLS[i].blueprint);
+export const TOOLS = [...BLUEPRINT_ITEMS, HAMMER, BRUSH, SCRAPER, WRENCH, BALL, FIREWORKS, CLAIM, WATER_BALLOON, SNOWBALL, SLED, BUBBLES, BALLOON, FILL, COPY, CAMERA, SHOWTIME, VACATION, WATERING_CAN, TREATS, WEBSHOOTER, TELEPORT];
 // Things you have to buy at the Luxe Store before you can use them.
 export const fromStore = item => (typeof item === 'number' ? !!BLOCKS[item]?.price : !!SHOP_TOOLS[item]);
 // Everything that can go in the hotbar.
 export const ALL_ITEMS = [...TOOLS, ...BLOCK_IDS];
 // Gear isn't held: you wear it (put it on and take it off in the item menu's 🎒 Gear).
-export const GEAR = [SNEAKERS, JETPACK, TRAIL, SKIS, GOGGLES];
+export const GEAR = [SNEAKERS, JETPACK, TRAIL, SKIS, GOGGLES, LIGHTNING, FLIGHTCAPE];
 // Everything that needs a little picture: the hotbar things, gear, and Gold Car Paint (for the store).
 const FOOD_ITEMS = Object.keys(SHOP_TOOLS).filter(i => SHOP_TOOLS[i].food || SHOP_TOOLS[i].hair || SHOP_TOOLS[i].hat || SHOP_TOOLS[i].wear); // (food, hairdos from the salon, and things to wear)
 export const ICON_ITEMS = [...ALL_ITEMS, ...GEAR, GOLDPAINT, BODYGUARDS, 'family', 'mysterybox', ...PET_HAT_ITEMS, ...FOOD_ITEMS];
@@ -79,11 +86,11 @@ export const familyOf = item => FAMILY_OF.get(item) || null;
 // shows up once, where its first style is.) Lamps are in Home, outdoor lights in Town.
 const HOME = [94, 60, 74, 95, 61, 62, 73, 64, 63, 65, 66, 78, 67, 68, 39, 40, 41, 42, 44, 43, 21, 53, 149, 103, 54, 25, 35, 20, 75, 76, 77, 79, 80, 81, 86, 92, 126, 127, 128, 129, 130];
 const TOWN = [22, 23, 56, 24, 58, 46, 47, 45, 48, 49, 27, 36, 152, 150, 151, 1, 7, 8, 89, 87, 88, 91, 90, 97, 98, 99, 100, 101, 102, 116, 117, 118, 119, 120, WATERING_CAN, 131, 132, 133, 134];
-const FUN = [93, SHOWTIME, 83, 84, 82, 85, BALL, TREATS, FIREWORKS, WATER_BALLOON, SNOWBALL, SLED, BUBBLES, BALLOON, 19, 70, 69, 71, 72, 28, 146, 121, 122, 123, 124, 125];
+const FUN = [WEBSHOOTER, TELEPORT, 93, SHOWTIME, 83, 84, 82, 85, BALL, TREATS, FIREWORKS, WATER_BALLOON, SNOWBALL, SLED, BUBBLES, BALLOON, 19, 70, 69, 71, 72, 28, 146, 121, 122, 123, 124, 125];
 const listed = new Set([...HOME, ...TOWN, ...FUN]);
 const visible = i => typeof i !== 'number' || !BLOCKS[i].hidden;
 export const TABS = [
-  { id: 'tools', icon: '🧰', name: 'Tools', items: [HAMMER, BRUSH, SCRAPER, WRENCH, CLAIM, VACATION, FILL, COPY, CAMERA] },
+  { id: 'tools', icon: '🧰', name: 'Tools', items: [HAMMER, BRUSH, SCRAPER, WRENCH, CLAIM, VACATION, FILL, COPY, CAMERA, ...BLUEPRINT_ITEMS] },
   { id: 'fun', icon: '🎉', name: 'Fun', items: FUN },
   { id: 'blocks', icon: '🧱', name: 'Blocks', items: BLOCK_IDS.filter(i => !listed.has(i) && !BLOCKS[i].shape && visible(i)) },
   { id: 'home', icon: '🛋️', name: 'Home', items: HOME },
@@ -176,6 +183,20 @@ export function makeIcon(item, textures, paint = 1) {
     return canvas;
   }
 
+  if (SHOP_TOOLS[item]?.icon) {
+    // Blueprints and superpowers (since v1.19): their emoji, on a little card.
+    ctx.fillStyle = SHOP_TOOLS[item].blueprint ? '#1e5fa8' : '#b71c1c';
+    roundRect(ctx, 4, 4, 56, 56, 10);
+    ctx.font = '38px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(SHOP_TOOLS[item].icon, 32, 34);
+    if (SHOP_TOOLS[item].blueprint) {
+      ctx.font = '18px sans-serif';
+      ctx.fillText('📐', 50, 52);
+    }
+    return canvas;
+  }
   if (SHOP_TOOLS[item]?.hat || SHOP_TOOLS[item]?.vehicle || SHOP_TOOLS[item]?.wear) {
     // A costume hat, or your own skateboard or bike (Costume Corner, Sporty Sam's: at the mall).
     const t = SHOP_TOOLS[item];
@@ -930,6 +951,28 @@ export class ViewModel {
         obj.add(tube);
       });
       obj.rotation.set(0.3, 0.4, -0.25);
+    } else if (SHOP_TOOLS[item]?.blueprint) {
+      // 📐 A blueprint (since v1.19): a rolled-up blue plan.
+      obj = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.4, 12).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x1e5fa8, roughness: 0.8 }));
+      obj.rotation.set(0.2, 0.5, -0.3);
+    } else if (item === WEBSHOOTER || item === TELEPORT) {
+      // Superpowers (since v1.19): the web shooter's red wristband (with its white nozzle), or
+      // teleport's glowing purple orb.
+      obj = new THREE.Group();
+      if (item === WEBSHOOTER) {
+        obj.add(new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.025, 8, 16), new THREE.MeshStandardMaterial({ color: 0xd32f2f, roughness: 0.4 })));
+        const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.06, 8).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+        nozzle.position.set(0, 0.09, -0.02);
+        obj.add(nozzle);
+        obj.rotation.set(1.2, 0.3, 0);
+      } else {
+        obj.add(new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 12), new THREE.MeshBasicMaterial({ color: 0xb388ff })));
+        obj.rotation.set(0.2, 0.4, -0.2);
+      }
+    } else if (SHOP_TOOLS[item]?.icon) {
+      // A superpower gadget (since v1.19): a little glowing wristband.
+      obj = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.025, 8, 20), new THREE.MeshStandardMaterial({ color: 0xd32f2f, emissive: 0x7f0000, roughness: 0.4 }));
+      obj.rotation.set(1.2, 0.3, 0);
     } else if (item === CLAIM || item === VACATION) {
       obj = new THREE.Group();
       obj.add(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.55, 8), new THREE.MeshStandardMaterial({ color: 0x8d6e63 })));

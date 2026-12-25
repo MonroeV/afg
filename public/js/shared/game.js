@@ -52,15 +52,33 @@ import { FOODS, FOOD_KINDS, MAX_PANTRY, HUNGER_FULL, HUNGER_MINUTES, CROP_FOOD, 
 const SNACK_FILL = 8; // (hunger, out of HUNGER_FULL, for each taco or ice cream caught from a food shower)
 import { doorAt } from './homenav.js';
 import { Structures } from '../structures.js';
-import { toyCells, TOY_DESIGNS, LITTLE_TOYS, MAX_TOYS, TOY_REACH } from './toys.js';
+import { toyCells, TOY_DESIGNS, LITTLE_TOYS, MAX_TOYS, TOY_REACH, BLUEPRINTS } from './toys.js';
+import { Strays } from './strays.js';
+import { MAP_PLACES } from './mapplaces.js';
 import { CLUBS, clubById, PIZZA_TIP, MAGNET, STREAK_MAX } from './clubs.js';
 import { normalizeRect, claimSizeOk, rectsOverlap, canBuild, claimAt, nameKey, CLAIM_EXPIRE_DAYS, CLAIM_MAX, possessive } from './claims.js';
 
 const PLANE_HOME_AFTER = 300; // seconds a town airplane sits idle away from the airport before it's taken back
-export const SAVE_VERSION = 61;
+export const SAVE_VERSION = 62;
 const MAX_FAMILY = 5; // people in a family (from the Luxe Store)
 const MAX_HOLES = 3000; // holes in the ground at once
 const JOB_TIP = 2; // extra coins for a quick pizza delivery
+// Since v1.19: bigger jobs (startTask). 📦 Dash's Express Courier: a route of stops in order, paid
+// at each one, with a bonus for the whole route on time. 🔍 Inspector Ivy's mysteries: three clues
+// round town, found with a warmer/colder meter, and treasure at the end.
+const COURIER_STOPS = 4;
+const COURIER_BONUS = 40; // the whole route on time
+const courierPay = d => Math.min(20, 12 + Math.round(d / 40)); // each stop, by how far it was
+const courierLimit = length => Math.round(length / 6 + 45); // seconds for the whole route (a car makes it easy, running is a race)
+const CASE_CLUES = 3;
+const CASE_MOST = 150, CASE_LEAST = 100; // the treasure, by how quickly it's found
+const MYSTERIES = [
+  { icon: '👑', text: "The Queen's crown is missing!", clues: ['A shiny footprint! 👣', 'A jewel was dropped here! 💎', 'Found it: the 👑 crown!'] },
+  { icon: '🐱', text: 'Mrs. Whiskers the cat ran away!', clues: ['Paw prints! 🐾', 'A ball of yarn! 🧶', 'Found her: 🐱 Mrs. Whiskers!'] },
+  { icon: '📜', text: "Chef Rosa's secret recipe was stolen!", clues: ['Flour on the ground! 🌾', 'A tomato stain! 🍅', 'Found it: the 📜 secret recipe!'] },
+  { icon: '🦖', text: "The museum's dino egg is gone!", clues: ['Big footprints! 🦶', 'Egg shell bits! 🥚', 'Found it: the 🦖 dino egg!'] },
+  { icon: '🗝️', text: 'The golden key to the treasure chest is lost!', clues: ['A trail of coins! 🪙', 'An old map piece! 🗺️', 'Found it: the 🗝️ golden key!'] },
+];
 const DOOR = 21;
 const VACATION = 'vacationflag';
 const COIN_COUNT = 26; // gold coins lying around the world at once
@@ -177,6 +195,7 @@ export class GameRoom {
     this.nextCoin = 1;
     this.npcs = new NpcCrew(this);
     this.fares = new Fares(this); // (passenger jobs: see fares.js)
+    this.strays = new Strays(this); // (stray builds fade away: see strays.js)
     this.playground = new Playground(this); // games of Tag and Hide-and-seek on the town square
     // Bodyguards: requests to come in (id -> request), when you can ask again ("you|owner" ->
     // time), visit passes (owner -> Map(guest -> until)), who was welcome a moment ago, and doors
@@ -394,7 +413,9 @@ export class GameRoom {
       this.upgradeTo59();
       this.upgradeTo60();
       this.upgradeTo61();
-      this.setOriginal(generateWorld());
+      const gen = generateWorld();
+      this.upgradeTo62(gen);
+      this.setOriginal(gen);
       this.populate();
       return true;
     }
@@ -483,6 +504,7 @@ export class GameRoom {
     for (const t of Array.isArray(data.tunnels) ? data.tunnels : []) {
       if (Array.isArray(t) && inBounds(t[0], 0, t[2]) && isTunnelY(t[1])) this.tunnels.add(tunnelKey(t[0], t[1], t[2]));
     }
+    this.strays.load(data.strays);
     this.expireClaims();
     if (data.version < 4) this.upgradeLamps();
     if (data.version < 5) this.upgradeTo5();
@@ -542,7 +564,9 @@ export class GameRoom {
     if (data.version < 59) this.upgradeTo59();
     if (data.version < 60) this.upgradeTo60();
     if (data.version < 61) this.upgradeTo61();
-    this.setOriginal(generateWorld(), data.damaged);
+    const gen = generateWorld();
+    if (data.version < 62) this.upgradeTo62(gen);
+    this.setOriginal(gen, data.damaged);
     this.populate();
     return true;
   }
@@ -1455,6 +1479,14 @@ export class GameRoom {
   // empty.
   // Worlds saved before version 61: Trendy Threads, the clothes shop upstairs at the mall
   // (mall.js). Only into empty spots in the mall (the town's own land).
+  // Worlds saved before version 62 didn't keep track of stray builds (strays.js): the little
+  // bunches of building blocks out on nobody's land, away from the town's places, count from now.
+  // (Nothing changes now: they only fade if they're left alone for days.)
+  upgradeTo62(gen) {
+    this.log(`Stray builds to keep an eye on: ${this.strays.seed(gen)} blocks`);
+    this.onDirty();
+  }
+
   upgradeTo61() {
     const set = (x, y, z, v) => {
       if (inBounds(x, y, z) && v && !this.world.has(blockKey(x, y, z))) this.world.set(blockKey(x, y, z), v);
@@ -2200,6 +2232,7 @@ export class GameRoom {
       tunnels: [...this.tunnels].map(k => k.split(',').map(Number)),
       signs: this.signList(),
       // The town's own things that have been changed, to mend (see setOriginal).
+      strays: this.strays.save(),
       damaged: [...(this.damaged || [])].map(([k, since]) => [...k.split(',').map(Number), this.original.get(k), since]),
     };
   }
@@ -2405,6 +2438,35 @@ export class GameRoom {
     this.broadcast({ t: 'leave', id: client.id });
     if (!back) this.broadcast({ t: 'chat', system: true, text: `${client.name} left` });
     this.log(`${client.name} left (${this.clients.size} online)`);
+  }
+
+  // Where a design (shared/toys.js) can go, its front middle at (x, y, z), facing along yaw: only
+  // into empty spots, on land they may build on (all on their own land, or all on nobody's), not
+  // on top of people or vehicles. Not enough room (85% of it)? A bit further on. { cells, mine }
+  // (mine: on their own land), or null.
+  designSpot(client, design, x, y, z, yaw, little = false) {
+    const key = nameKey(client.name);
+    const near = (cx, cy, cz) => {
+      for (const c of this.clients.values()) if (c.pos && Math.abs(cx + 0.5 - c.pos[0]) < 1 && Math.abs(cz + 0.5 - c.pos[2]) < 1 && cy > c.pos[1] - 1 && cy < c.pos[1] + 2) return true;
+      for (const v of this.vehicles.values()) if (Math.hypot(cx + 0.5 - v.x, cz + 0.5 - v.z) < 3 && cy > v.y - 2 && cy < v.y + 4) return true;
+      return false;
+    };
+    const seed = Math.random(), fx = Math.round(-Math.sin(yaw)), fz = Math.round(-Math.cos(yaw));
+    for (let tries = 0; tries < 4; tries++) {
+      const bx = x + fx * tries * 2, bz = z + fz * tries * 2;
+      let by = Math.max(0, y);
+      if (!inBounds(bx, by, bz)) break;
+      for (let i = 0; i < 8 && by > 0 && !this.get(bx, by - 1, bz); i++) by--; // (down onto whatever's under it)
+      for (let i = 0; i < 3 && this.get(bx, by, bz); i++) by++; // (or up onto it)
+      if (this.get(bx, by, bz)) continue;
+      const mine = claimAt(this.claims, bx, bz)?.key === key;
+      let n = 0;
+      const all = toyCells(design, bx, by, bz, yaw, () => (n = (n * 9301 + 49297 + seed * 233280) % 233280) / 233280, little);
+      const ok = all.filter(([cx, cy, cz]) => cy >= 0 && inBounds(cx, cy, cz) && !this.get(cx, cy, cz) && canBuild(this.claims, client.name, cx, cz)
+        && (claimAt(this.claims, cx, cz)?.key === key) === mine && !near(cx, cy, cz));
+      if (ok.length && ok.length >= all.length * 0.85) return { cells: ok, mine };
+    }
+    return null;
   }
 
   // 🧸 Toy builds (shared/toys.js), by name: [{ cells: [[x, y, z, b], ...], keep }]. keep: on the
@@ -3183,6 +3245,7 @@ export class GameRoom {
       carryPaint(this.paints, k, old, b);
       this.carrySign(k, b);
       this.touched(x, y, z);
+      this.strays.note(x, y, z, b);
       if (y < -1) this.tellDiggers({ t: 'set', x, y, z, b }, client); // (secret!)
       else this.broadcast({ t: 'set', x, y, z, b }, client);
       if (isDoorToggle(old, b) && itemOf(b) & (DOOR_OPEN << 8)) {
@@ -3312,6 +3375,7 @@ export class GameRoom {
         carryPaint(this.paints, k, old, b);
         this.carrySign(k, b);
         this.touched(x, y, z);
+        this.strays.note(x, y, z, b);
         applied.push(x, y, z, b);
       }
       if (applied.length) {
@@ -4205,7 +4269,9 @@ export class GameRoom {
     // Got there with the pizza.
     job_done(client) {
       const job = this.jobs.get(client.id);
-      if (!job || !this.allow(client, 'job', 1, 3)) return;
+      if (!job || !this.allow(client, 'job', 1, 3) || !client.pos) return;
+      if (job.kind === 'courier') return this.courierStop(client, job);
+      if (job.kind === 'detective') return this.caseClue(client, job);
       if (Math.hypot(client.pos[0] - job.x, client.pos[2] - job.z) > 4.5) return;
       this.jobs.delete(client.id);
       const fast = (Date.now() - job.at) / 1000 <= job.par;
@@ -4456,28 +4522,9 @@ export class GameRoom {
       const [px, py, pz] = client.pos;
       if (Math.hypot(x + 0.5 - px, z + 0.5 - pz) > TOY_REACH || Math.abs(y - py) > 6 || !this.allow(client, 'toy', 1.5, 3)) return;
       const key = nameKey(client.name);
-      const near = (cx, cy, cz) => {
-        for (const c of this.clients.values()) if (c.pos && Math.abs(cx + 0.5 - c.pos[0]) < 1 && Math.abs(cz + 0.5 - c.pos[2]) < 1 && cy > c.pos[1] - 1 && cy < c.pos[1] + 2) return true;
-        for (const v of this.vehicles.values()) if (Math.hypot(cx + 0.5 - v.x, cz + 0.5 - v.z) < 3 && cy > v.y - 2 && cy < v.y + 4) return true;
-        return false;
-      };
-      const design = Math.floor(Math.random() * (little ? LITTLE_TOYS : TOY_DESIGNS)), seed = Math.random();
-      const fx = Math.round(-Math.sin(yaw)), fz = Math.round(-Math.cos(yaw));
-      let cells = null, mine = false;
-      for (let tries = 0; tries < 4 && !cells; tries++) {
-        let bx = x + fx * tries * 2, by = Math.max(0, y), bz = z + fz * tries * 2;
-        if (!inBounds(bx, by, bz)) break;
-        for (let i = 0; i < 8 && by > 0 && !this.get(bx, by - 1, bz); i++) by--; // (down onto whatever's under it)
-        for (let i = 0; i < 3 && this.get(bx, by, bz); i++) by++; // (or up onto it)
-        if (this.get(bx, by, bz)) continue;
-        mine = claimAt(this.claims, bx, bz)?.key === key;
-        let n = 0;
-        const all = toyCells(design, bx, by, bz, yaw, () => (n = (n * 9301 + 49297 + seed * 233280) % 233280) / 233280, !!little);
-        const ok = all.filter(([cx, cy, cz]) => cy >= 0 && inBounds(cx, cy, cz) && !this.get(cx, cy, cz) && canBuild(this.claims, client.name, cx, cz)
-          && (claimAt(this.claims, cx, cz)?.key === key) === mine && !near(cx, cy, cz));
-        if (ok.length >= all.length * 0.85) cells = ok;
-      }
-      if (!cells?.length) return client.send({ t: 'toy', cells: [] }); // (no room: they get a puff)
+      const spot = this.designSpot(client, Math.floor(Math.random() * (little ? LITTLE_TOYS : TOY_DESIGNS)), x, y, z, yaw, !!little);
+      if (!spot) return client.send({ t: 'toy', cells: [] }); // (no room: they get a puff)
+      const { cells, mine } = spot;
       const flat = [];
       for (const [cx, cy, cz, b] of cells) {
         this.world.set(blockKey(cx, cy, cz), b);
@@ -4492,6 +4539,29 @@ export class GameRoom {
       if (list.length > MAX_TOYS * 4) list.splice(list.findIndex(t => t.keep), 1);
       client.send({ t: 'toy', cells: cells.map(c => c.slice(0, 3)) });
       if (mine) this.onDirty();
+    },
+
+    // 📐 A blueprint (since v1.19): a whole building, for keeps (like anything else anyone builds:
+    // on nobody's land it's a big build, so it doesn't fade away: see strays.js).
+    blueprint(client, { item, x, y, z, yaw }) {
+      const id = SHOP_TOOLS[item]?.blueprint;
+      if (!id || !BLUEPRINTS[id] || ![x, y, z].every(Number.isInteger) || !Number.isFinite(yaw) || !client.pos || !inBounds(x, Math.max(0, y), z)) return;
+      if (!this.wallet(client).owned.includes(item)) return;
+      const [px, py, pz] = client.pos;
+      if (Math.hypot(x + 0.5 - px, z + 0.5 - pz) > 20 || Math.abs(y - py) > 8 || !this.allow(client, 'blueprint', 0.2, 1)) return client.send({ t: 'blueprint_built', n: 0, wait: true });
+      const spot = this.designSpot(client, BLUEPRINTS[id][0], x, y, z, yaw);
+      if (!spot) return client.send({ t: 'blueprint_built', n: 0 });
+      const flat = [];
+      for (const [cx, cy, cz, b] of spot.cells) {
+        this.world.set(blockKey(cx, cy, cz), b);
+        this.touched(cx, cy, cz);
+        this.strays.note(cx, cy, cz, b);
+        flat.push(cx, cy, cz, b);
+      }
+      this.broadcast({ t: 'many', cells: flat });
+      client.send({ t: 'blueprint_built', n: spot.cells.length, item, at: spot.cells[Math.floor(spot.cells.length / 2)].slice(0, 3) });
+      this.log(`${client.name} built a ${BLUEPRINTS[id][1]} from a blueprint`);
+      this.onDirty();
     },
 
     // Clicking one of your toys again: pop! (The whole toy goes.)
@@ -4623,6 +4693,7 @@ export class GameRoom {
     const pizza = this.places?.pizza;
     if (!pizza) return;
     const job = this.jobs.get(client.id);
+    if (job?.kind) return this.busyWith(client, job);
     if (job) {
       client.send({ t: 'job', ...job, again: true });
       this.npcs.chefSays(`That pizza's getting cold, ${client.name}! Follow the 🍕 marker!`);
@@ -4639,6 +4710,141 @@ export class GameRoom {
     this.jobs.set(client.id, next);
     client.send({ t: 'job', ...next });
     this.npcs.chefSays(`Hot pizza, ${client.name}! Take it to the house with the 🍕 marker. Quick, for a tip!`);
+  }
+
+  // Already on another job: finish it (or give it up) first.
+  busyWith(client, job) {
+    client.send({ t: 'chat', system: true, text: `${job.kind === 'courier' ? '📦' : job.kind === 'detective' ? '🔍' : '🍕'} ⏳ ➡️ ✅ / ✕` });
+    if (job.kind) client.send({ t: 'job', ...this.jobView(job), again: true });
+  }
+
+  // 📦 and 🔍 (since v1.19): Dash's courier routes and Inspector Ivy's mysteries (from npcs.js).
+  startTask(client, kind) {
+    if (!client?.joined || !client.pos || (kind !== 'courier' && kind !== 'detective')) return;
+    const job = this.jobs.get(client.id);
+    if (job) return this.busyWith(client, job);
+    const next = kind === 'courier' ? this.courierRoute(client) : this.mystery(client);
+    if (!next) return client.send({ t: 'chat', system: true, text: kind === 'courier' ? '📦 No packages right now. Come back soon!' : '🔍 No mysteries right now. Come back soon!' });
+    this.jobs.set(client.id, next);
+    client.send({ t: 'job', ...this.jobView(next) });
+    this.log(`${client.name} started a ${kind} job`);
+  }
+
+  // What the player's screen needs to know about a courier or detective job.
+  jobView(job) {
+    if (job.kind === 'courier') {
+      const left = Math.max(0, job.limit - (Date.now() - job.at) / 1000);
+      return { kind: 'courier', x: job.stops[job.i][0], z: job.stops[job.i][1], stop: job.i + 1, of: job.stops.length, reward: job.pays[job.i], left: Math.round(left), bonus: COURIER_BONUS };
+    }
+    const c = job.clues[job.i];
+    return { kind: 'detective', x: c.spot[0], z: c.spot[1], place: [c.px, c.pz], icon: c.icon, name: c.name, clue: job.i + 1, of: job.clues.length, story: job.story.text, storyIcon: job.story.icon, found: job.i ? job.story.clues[job.i - 1] : '' };
+  }
+
+  // A route of houses (the pizza's doorsteps), each well away from the one before, starting from
+  // where the player is.
+  courierRoute(client) {
+    const spots = this.deliverySpots().filter(([x, z]) => !claimAt(this.claims, x, z)?.permanent);
+    if (spots.length < COURIER_STOPS * 2) return null;
+    const stops = [], pays = [];
+    let [cx, , cz] = client.pos, length = 0;
+    for (let n = 0; n < COURIER_STOPS; n++) {
+      const ok = spots.filter(([x, z]) => {
+        const d = Math.hypot(x - cx, z - cz);
+        return d > 60 && d < 220 && stops.every(s => Math.hypot(s[0] - x, s[1] - z) > 50);
+      });
+      if (!ok.length) return null;
+      const s = ok[Math.floor(Math.random() * ok.length)], d = Math.hypot(s[0] - cx, s[1] - cz);
+      stops.push(s);
+      pays.push(courierPay(d));
+      length += d;
+      [cx, cz] = s;
+    }
+    return { kind: 'courier', stops, pays, i: 0, earned: 0, limit: courierLimit(length), at: Date.now() };
+  }
+
+  courierStop(client, job) {
+    const [x, z] = job.stops[job.i];
+    if (Math.hypot(client.pos[0] - x, client.pos[2] - z) > 4.5) return;
+    const pay = job.pays[job.i], w = this.wallet(client);
+    w.coins += pay;
+    job.earned += pay;
+    job.i++;
+    if (job.i < job.stops.length) {
+      this.sendWallet(client);
+      client.send({ t: 'job', ...this.jobView(job), delivered: pay });
+      this.onDirty();
+      return;
+    }
+    // The last one: on time for the bonus?
+    this.jobs.delete(client.id);
+    const onTime = Date.now() - job.at <= job.limit * 1000;
+    if (onTime) {
+      w.coins += COURIER_BONUS;
+      job.earned += COURIER_BONUS;
+    }
+    this.sendWallet(client);
+    client.send({ t: 'job_done', kind: 'courier', coins: pay + (onTime ? COURIER_BONUS : 0), total: job.earned, fast: onTime });
+    this.log(`${client.name} finished a courier route (+${job.earned} coins${onTime ? ', on time' : ''})`);
+    client.routes = (client.routeDay === this.day ? client.routes || 0 : 0) + 1;
+    client.routeDay = this.day;
+    if (onTime && client.routes % 3 === 0) this.npcs.headline(`${client.name} has raced ${client.routes} express routes today! Dash says they're the fastest courier in town! 📦💨`);
+    this.onDirty();
+  }
+
+  // A mystery: three clues, at three of the town's places (on the map), well apart.
+  mystery(client) {
+    const places = Object.entries(this.places || {}).filter(([k, p]) => MAP_PLACES[k] && k !== 'plaza' && p && Number.isFinite(p.x) && Number.isFinite(p.z));
+    const story = MYSTERIES[Math.floor(Math.random() * MYSTERIES.length)];
+    const clues = [];
+    let [cx, , cz] = client.pos, length = 0;
+    for (let tries = 0; tries < 80 && clues.length < CASE_CLUES; tries++) {
+      const [k, p] = places[Math.floor(Math.random() * places.length)] || [];
+      if (!p || clues.some(c => c.key === k || Math.hypot(c.px - p.x, c.pz - p.z) < 80)) continue;
+      const d = Math.hypot(p.x - cx, p.z - cz);
+      if (d < 60 || d > 450) continue;
+      const spot = this.clueSpot(p);
+      if (!spot) continue;
+      clues.push({ key: k, px: p.x, pz: p.z, icon: MAP_PLACES[k][0], name: MAP_PLACES[k][1], spot });
+      length += d;
+      [cx, cz] = [p.x, p.z];
+    }
+    if (clues.length < CASE_CLUES) return null;
+    return { kind: 'detective', story, clues, i: 0, par: Math.round(length / 6 + 90 * CASE_CLUES), at: Date.now() };
+  }
+
+  // A hidden spot outdoors near a place: somewhere to stand, with room above.
+  clueSpot(p) {
+    for (let tries = 0; tries < 60; tries++) {
+      const a = Math.random() * Math.PI * 2, r = 6 + Math.random() * 19;
+      const x = Math.floor(p.x + Math.cos(a) * r), z = Math.floor(p.z + Math.sin(a) * r);
+      if (!inBounds(x, 0, z) || !this.npcs.standable(x, 0, z)) continue;
+      let open = true;
+      for (let y = 0; y < 6 && open; y++) if (isSolidBlock(this.get(x, y, z))) open = false;
+      if (open) return [x + 0.5, z + 0.5];
+    }
+    return null;
+  }
+
+  caseClue(client, job) {
+    const c = job.clues[job.i];
+    if (Math.hypot(client.pos[0] - c.spot[0], client.pos[2] - c.spot[1]) > 3) return;
+    job.i++;
+    if (job.i < job.clues.length) {
+      client.send({ t: 'job', ...this.jobView(job), next: true });
+      return;
+    }
+    this.jobs.delete(client.id);
+    const secs = (Date.now() - job.at) / 1000;
+    const coins = Math.max(CASE_LEAST, CASE_MOST - Math.max(0, Math.round((secs - job.par) / 6)));
+    const w = this.wallet(client);
+    w.coins += coins;
+    this.sendWallet(client);
+    client.send({ t: 'job_done', kind: 'detective', coins, fast: coins === CASE_MOST, found: job.story.clues[job.clues.length - 1] });
+    this.log(`${client.name} solved a mystery (+${coins} coins)`);
+    client.cases = (client.caseDay === this.day ? client.cases || 0 : 0) + 1;
+    client.caseDay = this.day;
+    if (client.cases === 1 || client.cases % 3 === 0) this.npcs.headline(`Mystery solved! ${client.name} found ${job.story.clues[job.clues.length - 1].replace(/^Found (it|her): /, '')} Inspector Ivy is amazed! 🔍`);
+    this.onDirty();
   }
 
   // ---------- Holes in the ground ----------
@@ -4932,6 +5138,7 @@ export class GameRoom {
       t.mend = MEND_EVERY;
       this.mend();
     }
+    this.strays.update(dt);
     if (t.holes <= 0) {
       t.holes = 5;
       if (this.holes.size) this.healHoles();

@@ -22,6 +22,10 @@ const BOOST_TIME = 0.7;
 const BALLOON_FALL = 2.4; // holding a balloon, you float down this fast
 const SKI_MAX = 24; // the fastest you can go on skis
 const SNEAKER_SPEED = 1.7, SNEAKER_JUMP = 11.5; // Super Sneakers
+const LIGHTNING_SPEED = 2.4; // ⚡ Lightning Speed (a superpower, since v1.19)
+// 🕸️ The Web Shooter (a superpower, since v1.19): the web pulls you toward where it stuck, this
+// hard (it beats gravity), up to this fast, for this long at most.
+const WEB_PULL = 46, WEB_MAX = 26, WEB_TIME = 2.5;
 const MOON_JUMP = 10.8; // the Space Cadets' moon boots
 const AXES = { x: 0, y: 1, z: 2 };
 const HARD_LANDING = -32; // landing this fast (falling about 18 blocks) hurts
@@ -51,6 +55,25 @@ export class Player {
     this.jetting = false;
     this.boost = new THREE.Vector3(); // a speed pad's push
     this.boostT = 0;
+    this.lightning = false; // ⚡ Lightning Speed on
+    this.web = false; // 🕸️ swinging on a web, stuck at webAt
+    this.webAt = new THREE.Vector3();
+    this.webT = 0;
+    this.webbed = false; // (came off a web: no "ouch" on landing, heroes land just fine)
+  }
+
+  // 🕸️ A web stuck at (x, y, z): off you go!
+  shootWeb(x, y, z) {
+    this.webAt.set(x, y, z);
+    this.web = true;
+    this.webbed = true;
+    this.webT = 0;
+    if (this.onGround) this.vel.y = Math.max(this.vel.y, 6);
+    this.onGround = false;
+  }
+
+  letGoWeb() {
+    this.web = false;
   }
 
   respawn() {
@@ -84,6 +107,7 @@ export class Player {
     if (wish.lengthSq() > (analog ? 1 : 0)) wish.normalize();
 
     this.climbing = !this.flying && this.onLadder();
+    if (this.web && (this.flying || this.climbing || this.inWater())) this.web = false;
     const wasSwimming = this.swimming;
     this.swimming = !this.flying && !this.climbing && this.inWater();
     if (this.swimming && !wasSwimming) {
@@ -138,11 +162,12 @@ export class Player {
     } else if (this.skiOn(wish, keys, dt)) {
       // (Skiing: see skiOn.)
     } else {
-      const speed = (this.crouching ? CROUCH_SPEED : this.sprinting ? SPRINT_SPEED : WALK_SPEED) * (this.sneakers ? SNEAKER_SPEED : 1) * (this.hungerMul ?? 1) * (this.hurtMul ?? 1) * (this.explorerBoots ? 1.1 : 1) * (this.size < 1 ? 0.6 : 1); // (tiny: little steps; hungry: a bit slower; explorer's boots: a bit faster)
+      const speed = (this.crouching ? CROUCH_SPEED : this.sprinting ? SPRINT_SPEED : WALK_SPEED) * (this.lightning ? LIGHTNING_SPEED : this.sneakers ? SNEAKER_SPEED : 1) * (this.hungerMul ?? 1) * (this.hurtMul ?? 1) * (this.explorerBoots ? 1.1 : 1) * (this.size < 1 ? 0.6 : 1); // (tiny: little steps; hungry: a bit slower; explorer's boots: a bit faster)
       // Less control in the air, and almost none while flying out of a cannon (a jetpack
       // steers better).
       // (Ice is slippery: you slide about on it.)
-      const accel = this.onGround ? (this.surface() === 'ice' ? 1.6 : 14) : this.launched ? 0.4 : this.jetting ? 6 : 3;
+      // (On a web: hardly any, the web's doing the pulling.)
+      const accel = this.web ? 0.4 : this.onGround ? (this.surface() === 'ice' ? 1.6 : 14) : this.launched ? 0.4 : this.jetting ? 6 : 3;
       const k = 1 - Math.exp(-accel * dt);
       // A speed pad's push fades away over a moment.
       const push = this.boostT > 0 ? this.boostT / BOOST_TIME : 0;
@@ -151,6 +176,22 @@ export class Player {
       if (keys.has('Space') && this.onGround) {
         this.vel.y = this.sneakers ? SNEAKER_JUMP : this.moonBoots ? MOON_JUMP : JUMP_SPEED;
         this.onGround = false;
+      }
+    }
+    // 🕸️ On a web: pulled toward where it stuck (from about your middle). Close enough, or long
+    // enough, and it lets go: you keep your speed and fly on.
+    if (this.web) {
+      this.webT += dt;
+      const dx = this.webAt.x - this.pos.x, dy = this.webAt.y - (this.pos.y + 1), dz = this.webAt.z - this.pos.z;
+      const d = Math.hypot(dx, dy, dz);
+      if (d < 1.8 || this.webT > WEB_TIME) this.web = false;
+      else {
+        const k = (WEB_PULL * dt) / d;
+        this.vel.x += dx * k;
+        this.vel.y += dy * k + GRAVITY * 0.6 * dt;
+        this.vel.z += dz * k;
+        const speed = this.vel.length();
+        if (speed > WEB_MAX) this.vel.multiplyScalar(WEB_MAX / speed);
       }
     }
     // The jetpack: hold Space to blast upward (harder than gravity pulls you down).
@@ -404,7 +445,8 @@ export class Player {
         }
     // A big fall: ouch! (Not with a parachute, a balloon or the jetpack, of course.)
     // (Since v0.74.1 only a really big fall, about 18 blocks or more: little drops are fine.)
-    if (impact < HARD_LANDING && !this.parachute && !this.balloon && !this.flying && !this.swimming && !this.inWater()) this.onHardLanding?.(impact);
+    if (impact < HARD_LANDING && !this.parachute && !this.balloon && !this.flying && !this.swimming && !this.webbed && !this.inWater()) this.onHardLanding?.(impact);
+    this.webbed = this.web;
   }
 
   overlapsSomething() {

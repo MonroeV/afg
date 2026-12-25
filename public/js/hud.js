@@ -1,7 +1,7 @@
 // The on-screen parts of the game: hotbar, item menu, chat and info panels.
 import { bookById } from './shared/library.js';
 import { ALL_ITEMS, HAMMER, BRUSH, SCRAPER, GOLDPAINT, TABS, SEARCH_WORDS, GEAR, itemName, fromStore, familyOf } from './items.js';
-import { BLOCKS, PAINT_COLORS, PAINT_NAMES, SHOP_TOOLS, FOUND_GEAR, GOLD_PAINT } from './shared/blocks.js';
+import { BLOCKS, PAINT_COLORS, PAINT_NAMES, SHOP_TOOLS, FOUND_GEAR, GOLD_PAINT, STORES, storeOf } from './shared/blocks.js';
 import { RECIPES } from './structures.js';
 
 export const CUSTOM_PAINT = 16; // the paint number for "your own color"
@@ -356,11 +356,11 @@ export class Hud {
       const state = document.createElement('span');
       state.className = 'gear-state';
       state.textContent = on ? 'ON' : have ? 'OFF' : SHOP_TOOLS[g] ? `🪙 ${SHOP_TOOLS[g].price}` : '🔍 Find it';
-      card.title = have ? SHOP_TOOLS[g]?.about || '' : SHOP_TOOLS[g] ? `${SHOP_TOOLS[g].about} (At the Luxe Store)` : FOUND_GEAR[g].where;
+      card.title = have ? SHOP_TOOLS[g]?.about || '' : SHOP_TOOLS[g] ? `${SHOP_TOOLS[g].about} (${STORES[storeOf(g)].icon} ${STORES[storeOf(g)].name})` : FOUND_GEAR[g].where;
       card.append(this.iconCanvas(g), name, state);
       card.addEventListener('click', () => {
         if (!have) {
-          this.toast(SHOP_TOOLS[g] ? `🛍️ ${itemName(g)}: 🪙 ${SHOP_TOOLS[g].price} at the Luxe Store.` : `🔍 ${FOUND_GEAR[g].where}`);
+          this.toast(SHOP_TOOLS[g] ? `${STORES[storeOf(g)].icon} ${itemName(g)}: 🪙 ${SHOP_TOOLS[g].price}` : `🔍 ${FOUND_GEAR[g].where}`);
           return;
         }
         this.toggleGear(g);
@@ -401,7 +401,7 @@ export class Hud {
     if (!el) return;
     const on = GEAR.filter(g => this.wearing(g));
     el.classList.toggle('hidden', !on.length);
-    el.textContent = on.map(g => ({ sneakers: '👟', jetpack: '🚀', trail: '🌈', skis: '🎿' })[g]).join(' ');
+    el.textContent = on.map(g => ({ sneakers: '👟', jetpack: '🚀', trail: '🌈', skis: '🎿', goggles: '🥽', lightning: '⚡', flightcape: '🦸' })[g] || '').join(' ');
     el.title = on.map(itemName).join(', ');
   }
 
