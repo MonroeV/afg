@@ -594,7 +594,9 @@ customize your character, drive cars, build anything and play with friends.
   - 🍎 **Apple Orchard & Pumpkin Patch** (south-east): rows of apple trees, pumpkins and
     strawberries, a farm stand with fruit stands, hay bales and picnic tables.
   - 🏊 **Splash Pool** (east): a big pool on a sandy beach, with a diving board, a lifeguard
-    tower, umbrellas, hot tubs, rubber ducks and beach balls.
+    tower, umbrellas, hot tubs, rubber ducks and beach balls. (Since v1.25 it has water in it in
+    saved worlds too: before, the beach's sand filled the pool, and the umbrellas, hot tubs and
+    torches were missing.)
   - In saved worlds they're added on empty, unclaimed land only (nothing anyone built is touched).
 - **Landing gear that folds up** 🛞 (since v0.94): flying an airplane, Sky Cub or jet, press
   **G** (or tap 🛫) and the wheels fold up into the belly (a little less drag, so a little

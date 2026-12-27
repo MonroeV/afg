@@ -26,7 +26,7 @@ import { buildMiniGolf, HOLES, ROUND_COINS, BEST_COINS, GOLF_BOARD } from './min
 import { buildSkatePark, TRICK_COINS } from './skatepark.js';
 import { buildHospital, HEAL_COINS, RESCUE_COINS } from './hospital.js';
 import { Fares } from './fares.js';
-import { MEADOW_BUILDERS, MAZE_COINS, buildMeadowPaths, pavePath } from './meadows.js';
+import { MEADOW_BUILDERS, MAZE_COINS, buildMeadowPaths, pavePath, layPool, POOL_SAND } from './meadows.js';
 import { buildLibrary, BOOK_IDS, MAX_BOOKS } from './library.js';
 import { pickGift, ERRAND_COINS, ERRAND_LATE } from './outings.js';
 import { buildMountain } from './mountain.js';
@@ -59,7 +59,7 @@ import { CLUBS, clubById, PIZZA_TIP, MAGNET, STREAK_MAX } from './clubs.js';
 import { normalizeRect, claimSizeOk, rectsOverlap, canBuild, claimAt, nameKey, CLAIM_EXPIRE_DAYS, CLAIM_MAX, possessive } from './claims.js';
 
 const PLANE_HOME_AFTER = 300; // seconds a town airplane sits idle away from the airport before it's taken back
-export const SAVE_VERSION = 62;
+export const SAVE_VERSION = 63;
 const MAX_FAMILY = 5; // people in a family (from the Luxe Store)
 const MAX_HOLES = 3000; // holes in the ground at once
 const JOB_TIP = 2; // extra coins for a quick pizza delivery
@@ -415,6 +415,7 @@ export class GameRoom {
       this.upgradeTo61();
       const gen = generateWorld();
       this.upgradeTo62(gen);
+      this.upgradeTo63();
       this.setOriginal(gen);
       this.populate();
       return true;
@@ -566,6 +567,7 @@ export class GameRoom {
     if (data.version < 61) this.upgradeTo61();
     const gen = generateWorld();
     if (data.version < 62) this.upgradeTo62(gen);
+    if (data.version < 63) this.upgradeTo63();
     this.setOriginal(gen, data.damaged);
     this.populate();
     return true;
@@ -1485,6 +1487,27 @@ export class GameRoom {
   // Worlds saved before version 62 didn't keep track of stray builds (strays.js): the little
   // bunches of building blocks out on nobody's land, away from the town's places, count from now.
   // (Nothing changes now: they only fade if they're left alone for days.)
+  // Worlds saved before version 63: the Splash Pool had no water. When upgradeTo54 added it, the
+  // beach's sand went down first over the whole site, so everything else at ground level (the
+  // water, the pool's edge, the bottoms of the diving board and the lifeguard tower, the
+  // umbrellas, hot tubs and tiki torches) could only go into empty spots, and there were none.
+  // Now it's laid again: into empty spots, and over the beach's own sand where something else
+  // goes. Only on the pool's own land, so nothing anyone built is touched.
+  upgradeTo63() {
+    const rect = this.places?.pool?.rect;
+    let n = 0;
+    if (Array.isArray(rect) && this.claims.some(c => c.key === 'pool'))
+      layPool((x, y, z, v) => {
+        const wx = rect[0] + x, wz = rect[1] + z, k = blockKey(wx, y, wz), was = this.world.get(k) || 0;
+        if (!v || !inBounds(wx, y, wz) || claimAt(this.claims, wx, wz)?.key !== 'pool' || was === v) return;
+        if (was && !(y === 0 && was === POOL_SAND)) return;
+        this.world.set(k, v);
+        n++;
+      });
+    this.log(`Mended the Splash Pool (${n} blocks)`);
+    this.onDirty();
+  }
+
   upgradeTo62(gen) {
     this.log(`Stray builds to keep an eye on: ${this.strays.seed(gen)} blocks`);
     this.onDirty();

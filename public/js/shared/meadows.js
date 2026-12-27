@@ -261,15 +261,36 @@ export function buildOrchard({ get, set, canUse, near = [290, 260] }) {
 }
 
 // ---------- 🏊 Splash Pool ----------
-export function buildPool({ get, set, canUse, near = [300, 90] }) {
-  const W = 46, D = 34, at = findOpenSite({ W, D, near, get, canUse });
-  if (!at) return null;
-  const s = makeSpot(at[0], at[1], W, D, set), put = s.put;
-  // A sandy beach all round, with the pool in the middle (a deep end with a diving board).
-  for (let x = 0; x < W; x++) for (let z = 0; z < D; z++) put(x, 0, z, B.sand);
-  const px0 = 10, px1 = W - 11, pz0 = 8, pz1 = D - 9;
+// The pool itself, inside the site (46 by 34): the water, and a stone edge round it.
+const POOL = { W: 46, D: 34, px0: 10, px1: 46 - 11, pz0: 8, pz1: 34 - 9 };
+// Every cell of the pool and its edge: [x, z, block], from the site's corner.
+function poolCells() {
+  const { px0, px1, pz0, pz1 } = POOL, out = [];
   for (let x = px0 - 1; x <= px1 + 1; x++)
-    for (let z = pz0 - 1; z <= pz1 + 1; z++) put(x, 0, z, x < px0 || x > px1 || z < pz0 || z > pz1 ? B.sidewalk : B.water);
+    for (let z = pz0 - 1; z <= pz1 + 1; z++) out.push([x, z, x < px0 || x > px1 || z < pz0 || z > pz1 ? B.sidewalk : B.water]);
+  return out;
+}
+export const POOL_SAND = B.sand;
+
+export function buildPool({ get, set, canUse, near = [300, 90] }) {
+  const { W, D } = POOL, at = findOpenSite({ W, D, near, get, canUse });
+  if (!at) return null;
+  const s = makeSpot(at[0], at[1], W, D, set);
+  layPool(s.put);
+  frontSign(s, '🏊 SPLASH POOL · Jump off the diving board! 💦');
+  return result(s, 'pool', 'Splash Pool', {});
+}
+
+// Everything at the Splash Pool, put(x, y, z, block) from the site's corner. (Also how a saved
+// world's pool is mended: see upgradeTo63 in game.js.)
+export function layPool(put) {
+  const { W, D } = POOL;
+  // A sandy beach all round, with the pool in the middle (a deep end with a diving board). (The
+  // water and its edge go down first, and the sand only round them: before v1.25 the sand went
+  // everywhere first, and a saved world, which only fills empty spots, got a pool full of sand.)
+  const { px0, px1, pz0, pz1 } = POOL;
+  for (const [x, z, b] of poolCells()) put(x, 0, z, b);
+  for (let x = 0; x < W; x++) for (let z = 0; z < D; z++) if (x < px0 - 1 || x > px1 + 1 || z < pz0 - 1 || z > pz1 + 1) put(x, 0, z, B.sand);
   // The diving board, at one end.
   const bz = Math.floor((pz0 + pz1) / 2);
   for (let y = 0; y < 2; y++) put(px0 - 2, y, bz, B.log);
@@ -290,8 +311,6 @@ export function buildPool({ get, set, canUse, near = [300, 90] }) {
   for (const [x, z] of [[px0 + 6, pz0 + 2], [px1 - 5, pz1 - 3], [px0 + 12, pz1 - 1]]) put(x, 1, z, B.duck);
   for (const [x, z] of [[6, 6], [W - 7, D - 7]]) put(x, 1, z, B.beachBall);
   for (const [x, z] of [[0, 0], [W - 1, 0], [0, D - 1], [W - 1, D - 1]]) put(x, 0, z, B.tiki);
-  frontSign(s, '🏊 SPLASH POOL · Jump off the diving board! 💦');
-  return result(s, 'pool', 'Splash Pool', {});
 }
 
 // All five (in this order: the same in a new world and an upgraded one).
