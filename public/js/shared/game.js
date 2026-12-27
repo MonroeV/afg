@@ -60,7 +60,7 @@ import { CLUBS, clubById, PIZZA_TIP, MAGNET, STREAK_MAX } from './clubs.js';
 import { normalizeRect, claimSizeOk, rectsOverlap, canBuild, claimAt, nameKey, CLAIM_EXPIRE_DAYS, CLAIM_MAX, possessive } from './claims.js';
 
 const PLANE_HOME_AFTER = 300; // seconds a town airplane sits idle away from the airport before it's taken back
-export const SAVE_VERSION = 63;
+export const SAVE_VERSION = 64;
 const MAX_FAMILY = 5; // people in a family (from the Luxe Store)
 const MAX_HOLES = 3000; // holes in the ground at once
 const JOB_TIP = 2; // extra coins for a quick pizza delivery
@@ -116,6 +116,8 @@ const SKYE_AWAY = 3;
 // what their game sends by itself (that doesn't count as doing anything).
 const IDLE_WARNING = 60000;
 const PASSIVE = new Set(['state', 'ping', 'car_state', 'fx', 'snack', 'splashed', 'intrude', 'intrude_off', 'hurt', 'flight', 'douse', 'shower', 'slid']);
+// (upgradeTo64: who gets coins back for an aircraft that never showed up, by name key.)
+const AIRCRAFT_REFUNDS = { bash: 175 };
 const AIRCRAFT_SPOTS = [116.5, 124.5, 102.5, 90.5, 30.5, 16.5, 8.5, 66.5, 42.5]; // (u, along the airport's apron: where a bought aircraft waits) // (how far round guarded land Skye keeps away)
 export const MAX_OWNED_VEHICLES = 5; // vehicles one person can have of their own
 // Selling a vehicle you bought back to BuildZone Motors: half what you paid. (atDealer: parked
@@ -412,6 +414,7 @@ export class GameRoom {
       const gen = generateWorld();
       this.upgradeTo62(gen);
       this.upgradeTo63();
+      this.upgradeTo64();
       this.setOriginal(gen);
       this.populate();
       return true;
@@ -565,6 +568,7 @@ export class GameRoom {
     const gen = generateWorld();
     if (data.version < 62) this.upgradeTo62(gen);
     if (data.version < 63) this.upgradeTo63();
+    if (data.version < 64) this.upgradeTo64();
     this.setOriginal(gen, data.damaged);
     this.populate();
     return true;
@@ -1400,16 +1404,22 @@ export class GameRoom {
     const size = sp => Math.max(sp.length, sp.width);
     const clear = ([sx, sz]) => [...this.vehicles.values()].every(v => !VEHICLES[v.kind] || Math.abs(v.y) > 3 || Math.hypot(v.x - sx, v.z - sz) > (size(spec) + size(VEHICLES[v.kind])) / 2);
     spots.sort((a, b) => clear(b) - clear(a));
-    let home = null;
+    let home = null, v = null;
     for (const [sx, sz, h] of spots) {
       home = this.addHome({ kind, color, x: sx, y: frame ? 0 : Math.max(0, Math.floor(y)), z: sz, h, owner: client.name, key, paid: price });
-      if (this.spawn(home)) break;
+      if ((v = this.spawn(home))) break;
       this.homes.delete(home.id);
       home = null;
     }
     if (!home) return reply(frame ? '✈️ The apron is full right now! Try again in a little while.' : '🛹 No room here! Step somewhere roomier and try again.');
     w.coins -= price;
     this.sendWallet(client);
+    // (Everybody sees it roll out. Before v1.31 nobody did, not even its owner, till they joined
+    // again: it was there all along, but it looked like they'd paid for nothing.) And the buyer
+    // gets an arrow to it (main.js: 🔑 Find your new …).
+    this.broadcast({ t: 'car', car: publicVehicle(v) });
+    this.broadcast({ t: 'fx', kind: 'sparkle', x: v.x, y: v.y + 2, z: v.z });
+    client.send({ t: 'car_find', id: v.id, bought: true });
     reply(frame ? `${spec.plane ? '✈️' : '🚁'} Your ${spec.name} is waiting for you out on the apron, by the runway! Only you can fly it. 🛫` : `${kind === 'bmx' ? '🚲' : '🛹'} It's yours! Hop on (E) and hit the ramps!`);
     this.log(`${client.name} bought a ${spec.name}`);
     if (frame) this.npcs.headline(`${client.name} just bought their very own ${spec.name}! Look up in the sky! ${spec.plane ? '✈️' : '🚁'}`);
@@ -1502,6 +1512,23 @@ export class GameRoom {
         n++;
       });
     this.log(`Mended the Splash Pool (${n} blocks)`);
+    this.onDirty();
+  }
+
+  // Worlds saved before version 64: an aircraft (or skateboard, or BMX) bought from the hangar
+  // (or Sporty Sam's) never showed up for anyone till they joined again (buyRide didn't tell
+  // anybody it was there). On the town's own server, one player who bought a Sky Cub that way
+  // sold it back for half: they get the other half back. (Everyone else who bought one still has
+  // it: it's there now, and 🔑 My vehicles points the way.) Only coins: nothing in the world.
+  upgradeTo64() {
+    let n = 0;
+    for (const [key, coins] of Object.entries(AIRCRAFT_REFUNDS)) {
+      const w = this.wallets[key];
+      if (!w) continue;
+      w.coins += coins;
+      n++;
+    }
+    this.log(`Paid back ${n} aircraft that never showed up`);
     this.onDirty();
   }
 

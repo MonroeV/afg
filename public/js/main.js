@@ -2092,7 +2092,7 @@ function pauseTodo() {
 }
 $('pause-todo-list').addEventListener('click', e => {
   if (!e.target.closest('.todo-quit')) return;
-  jobBanner.querySelector('.todo-quit').click();
+  (e.target.closest('.todo-row')?.dataset.row === 'find' ? findRow : jobBanner).querySelector('.todo-quit').click();
   pauseTodo();
 });
 
@@ -3080,6 +3080,10 @@ garage = new Garage({
   list: () => myVehicles().map(c => ({ id: c.id, name: c.spec.name, color: c.color, where: whereVehicle(c), sell: sellPrice(c.paid), busy: !!c.driver || c.passengers?.length > 0 })),
   sell: id => net.send({ t: 'car_sell', id }),
   giveBack: id => net.send({ t: 'car_unclaim', id }),
+  find: id => {
+    garage.close();
+    findVehicle(id);
+  },
   onClose: () => {
     updateOverlays();
     if (inGame) lock();
@@ -3103,6 +3107,52 @@ function whereVehicle(c) {
 function whereMyVehicles() {
   return myVehicles().map(c => `${c.spec.name} ${whereVehicle(c)}`).join(' · ');
 }
+
+// 🔑 Find your vehicle (since v1.31): a row in the 📋 To do list with an arrow and how far, and a
+// beam of light over it, till you get there. It comes up when you buy one (an airplane waits out
+// on the airport's apron, a long way from the hangar's counter), or from 🧭 in 🔑 My vehicles.
+let finding = null; // (the vehicle's id)
+const findRow = document.createElement('div');
+findRow.className = 'todo-row hidden';
+findRow.dataset.row = 'find';
+findRow.innerHTML = '<span class="todo-icon">🔑</span><span class="todo-body"><span class="todo-what"></span>'
+  + '<span class="todo-sub"><span class="todo-arrow">⬆</span><span class="todo-far"></span></span></span>'
+  + '<button class="todo-quit" title="Stop showing the way">✕</button>';
+const [findArrow, findFar] = ['.todo-arrow', '.todo-far'].map(sel => findRow.querySelector(sel));
+findRow.querySelector('.todo-quit').addEventListener('click', () => stopFinding());
+$('todo').append(findRow);
+const findBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 60, 12, 1, true).translate(0, 30, 0),
+  new THREE.MeshBasicMaterial({ color: 0x66e0ff, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+findBeam.visible = false;
+scene.add(findBeam);
+function findVehicle(id, bought = false) {
+  const car = cars.list.get(id);
+  if (!car) return;
+  finding = id;
+  findRow.querySelector('.todo-what').textContent = `Find your ${bought ? 'new ' : ''}${car.spec.name}`;
+  findRow.classList.remove('hidden');
+  showTodo();
+}
+function stopFinding() {
+  finding = null;
+  findBeam.visible = false;
+  findRow.classList.add('hidden');
+  showTodo();
+}
+function updateFinding() {
+  if (finding === null) return;
+  const car = cars.list.get(finding);
+  if (!car || myCar === car) return stopFinding();
+  const d = pointTo(findArrow, findFar, car.pos.x, car.pos.z, player, camera, 5);
+  findBeam.visible = d > 8;
+  findBeam.position.copy(car.pos);
+  if (d < 5) {
+    effects.sparkle(car.pos.x, car.pos.y + car.spec.height, car.pos.z, 30);
+    sounds.coin();
+    stopFinding();
+  }
+}
+net.on('car_find', ({ id, bought }) => findVehicle(id, !!bought));
 
 net.on('car_owner', ({ id, owner, price, paid }) => {
   const car = cars.list.get(id);
@@ -7662,6 +7712,7 @@ function frame(timestamp) {
     seasonLook.update(dt, worldDay, sky.time, player.pos);
     weatherMast?.update(dt, time);
     updateJob(dt, time);
+    updateFinding();
     mystery.update(dt, time, player);
     updateFishing(dt, time);
     updateDumpTruck(dt);

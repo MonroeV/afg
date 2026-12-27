@@ -237,14 +237,18 @@ export function findVehicleSpot(isSolid, spec, home, others = [], isWater = null
     !vehicleBlocked(isSolid, spec, x, y, z, home.h, dense) &&
     (spec.boat ? !!isWater && afloat(isWater, spec, x, y, z, home.h) : supported(isSolid, spec, x, y, z, home.h)) &&
     others.every(o => Math.hypot(o.x - x, o.z - z) > 4 || Math.abs(o.y - y) > 2.5);
-  // Prefer the ground near home; failing that, anywhere (even on top of buildings).
-  for (const [maxR, maxY] of spec.boat ? [[12, home.y]] : [[8, home.y], [14, 20]]) {
+  // Prefer the ground near home; failing that, anywhere (even on top of buildings). Last of all,
+  // anywhere lower down: before v1.31 a vehicle left up high (a helicopter parked on a roof that's
+  // gone now, or left hovering), with its spot taken, never came back at all, because nothing
+  // looked below where it was or above 20.
+  const top = Math.max(20, Math.ceil(home.y));
+  for (const [maxR, minY, maxY] of spec.boat ? [[12, home.y, home.y]] : [[8, home.y, home.y], [14, home.y, top], [14, 0, top]]) {
     for (let r = 0; r <= maxR; r++) {
       for (let dx = -r; dx <= r; dx++)
         for (let dz = -r; dz <= r; dz++) {
           if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
           const x = home.x + dx, z = home.z + dz;
-          for (let y = home.y; y <= maxY; y++) if (free(x, y, z)) return { x, y, z, h: home.h };
+          for (let y = minY; y <= maxY; y++) if (free(x, y, z)) return { x, y, z, h: home.h };
         }
     }
   }

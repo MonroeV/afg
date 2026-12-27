@@ -2,12 +2,13 @@
 // vehicles that are yours, where they are, and a button to sell each one back to BuildZone Motors
 // from wherever you are (half what you paid: they come and tow it away). One claimed back when
 // the town's vehicles could be claimed (before v0.95) was free, so it can only be given back.
+// 🧭 shows the way to one.
 const $ = id => document.getElementById(id);
 
 export class Garage {
   // list(): [{ id, name, where, sell (coins, 0: given back instead), busy (someone's in it) }]
-  constructor({ list, sell, giveBack, onClose, click }) {
-    Object.assign(this, { list, sell, giveBack, onClose, click });
+  constructor({ list, sell, giveBack, find, onClose, click }) {
+    Object.assign(this, { list, sell, giveBack, find, onClose, click });
     this.isOpen = false;
     this.timer = 0;
     this.confirm = null; // (the id of the one whose button was pressed once: press again to be sure)
@@ -70,7 +71,16 @@ export class Garage {
         else this.giveBack(v.id);
         this.click();
       });
-      row.append(name, b);
+      // (🧭: an arrow to it in the 📋 To do list, and a beam of light over it. Since v1.31.)
+      const go = document.createElement('button');
+      go.className = 'secondary';
+      go.title = 'Show me the way';
+      go.textContent = '🧭';
+      go.addEventListener('click', () => {
+        this.click();
+        this.find(v.id);
+      });
+      row.append(name, go, b);
       el.append(row);
     }
   }

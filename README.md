@@ -377,6 +377,18 @@ customize your character, drive cars, build anything and play with friends.
     the bottom.
     - A click, a tap or Space goes on to the next line; ⏭ (or Esc) skips the scene. You stand
       still while it's on, and only you see it.
+- **✈️ Bought aircraft show up right away, and you can find them** (since v1.31):
+  - A helicopter, Sky Cub, airplane or jet bought at the hangar (or a skateboard or BMX from
+    Sporty Sam's) now rolls out for everybody to see as soon as you buy it. Before, nobody saw it,
+    not even you, till you joined the game again, so it looked like you'd paid for nothing.
+  - **🔑 Find your new Jet:** a row in the 📋 To do list points the way (with how far), and a
+    beam of light stands over it, till you get there. An aircraft waits out on the apron by the
+    runway, a long way from the hangar's counter.
+  - **🧭 in 🔑 My vehicles** points the way to any of yours, any time.
+  - A vehicle left up high (a helicopter on a roof, or left hovering) whose spot is taken now
+    comes back lower down. Before, it never came back at all.
+  - Paid back (save version 64): one player who bought a Sky Cub that never showed up, then sold
+    it back for half, gets the other half back.
 - **📋 The To do list on the pause screen too** (since v1.29): the same rows as on the left, under
   KEEP PLAYING (the ✕ still gives a job up). With nothing to do, it says where to find a job.
 - **📋 A To do list for your jobs** (since v1.28):
@@ -1476,8 +1488,8 @@ v0.95 they can't be claimed with the Land Flag any more (ones claimed before the
 ride along with you), nobody else can bash it with the hammer or paint it, and it stays wherever
 you park it, even when you leave the game. If it ever blows up, it comes back where you last
 parked it. A little sign over it says whose it is. **🔑 My vehicles** (since v0.95, in the pause
-menu, or click one of yours with the Land Flag): your vehicles, how far away each one is, and a
-**💰 Sell** button (tap it twice: "✔️ Sure?"). Sell from anywhere: BuildZone Motors tows it away
+menu, or click one of yours with the Land Flag): your vehicles, how far away each one is, a
+**🧭** that points the way to it (since v1.31), and a **💰 Sell** button (tap it twice: "✔️ Sure?"). Sell from anywhere: BuildZone Motors tows it away
 and gives you **half what you paid** (before v0.95 you had to park it on their lot and click it
 with the Land Flag). Free ones claimed before v0.95 have a **👋 Give back** button instead, and so
 do ones bought before v0.70 (the game didn't note what was paid back then). Like land,
@@ -1789,7 +1801,7 @@ public/
     secretsui.js       The ✨ over secret spots you haven't found
     libraryui.js       The library's books: the shelf, checking out, and reading them
     passengers.js      Passenger jobs on screen: 🤒/🙋 markers, the 📍 where to go, the map marks
-    garage.js          🔑 My vehicles (pause menu): where yours are, and selling them
+    garage.js          🔑 My vehicles (pause menu): where yours are, 🧭 the way there, and selling them
     models.js          3D models for the lamps and furniture
     pictures.js        The paintings, posters and whiteboards (drawn in code)
     petmove.js         How pets find their way around and move (jumps, ladders, no walls)
