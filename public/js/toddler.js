@@ -4,9 +4,10 @@
 // - The camera stays level: it eases back to looking straight ahead, so you can't end up staring
 //   at the sky or the ground. Mouse up and down does nothing; side to side turns, gently.
 // - Hold the mouse button (or W, or an arrow) and you walk.
-// - A left click builds a whole building all at once (a house, a castle, a tower, a barn...), a
-//   right click a little toy (a rainbow tower, a tree, a heart, a trampoline...). Click one of
-//   yours and it pops. (shared/toys.js: on land that isn't theirs they go when they leave.)
+// - A left click builds a whole building all at once (a house, a castle, a tower, a barn...,
+//   with doors and furniture inside), or now and then a little toy (a rainbow tower, a tree, a
+//   heart, a trampoline...). A right click on one of yours pops it. (shared/toys.js: on land
+//   that isn't theirs they go when they leave.)
 // - Walk into a step and you hop up it. Stuck against a wall (or anything)? You turn, gently,
 //   until you can walk again.
 // - Any other key: a wave, a dance, a hop, hearts. Nothing that opens a menu, breaks anyone's
@@ -22,7 +23,7 @@ const LEVEL = -0.12; // (looking a little down: the ground just ahead, and the w
 const SPIN = 1.4; // how fast you turn when you're stuck (radians a second: gently)
 
 export class Toddler {
-  // game: { player, keys, solid(x, y, z), fun(kind), build(), riding() }
+  // game: { player, keys, solid(x, y, z), fun(kind), build(), pop(), riding() }
   constructor(game) {
     this.game = game;
     this.on = false;
@@ -68,8 +69,8 @@ export class Toddler {
     if (this.on && to) this.game.keys.delete(to);
   }
 
-  // The mouse: any button, hold it and you walk. A left click builds a building, a right click a
-  // little toy (either pops one of yours, if you're looking at it); the middle one, a hop.
+  // The mouse: any button, hold it and you walk. A left click builds something, a right click
+  // pops one of yours (if you're looking at it); the middle one, a hop.
   click(button = 0) {
     if (!this.on) return false;
     const keys = this.game.keys;
@@ -80,8 +81,8 @@ export class Toddler {
     const now = performance.now();
     if (now - this.funAt > 300) {
       this.funAt = now;
-      if (button === 0) this.game.build(false); // a building
-      else if (button === 2) this.game.build(true); // a little toy
+      if (button === 0) this.game.build(); // a building (or a little toy)
+      else if (button === 2) this.game.pop(); // pop one of yours
       else this.game.fun(Math.random() < 0.7 ? 'hop' : 'sparkle');
     }
     return true;

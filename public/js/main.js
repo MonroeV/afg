@@ -2416,8 +2416,9 @@ const toddler = new Toddler({
   riding: () => riding() || !!seated || sleeping,
   fun: toddlerFun,
   build: toddlerBuild,
+  pop: toddlerPop,
 });
-// 🧸 Toy builds (shared/toys.js): a click builds one, a click on one of yours pops it.
+// 🧸 Toy builds (shared/toys.js): a left click builds one, a right click on one of yours pops it.
 net.on('toy', ({ cells }) => {
   if (!cells?.length) return toddlerFun('hop'); // (no room there)
   for (const c of cells) myToys.add(c.join(','));
@@ -2425,10 +2426,12 @@ net.on('toy', ({ cells }) => {
   effects.sparkle(c[0] + 0.5, c[1] + 1, c[2] + 0.5, 50);
   sounds.magic?.();
 });
-function toddlerBuild(little = false) {
+// A right click: pop the build of yours they're looking at (since v1.25: before, a click on one of
+// yours popped it, whichever button). Nothing of theirs there? A hop.
+function toddlerPop() {
   if (!player || riding()) return;
   if (target) return toddlerFun('wave'); // (a person, a pet or a car: hello!)
-  // Looking at one of yours (anywhere along the way, through a doorway too)? Pop!
+  // Looking at one of yours (anywhere along the way, through a doorway too)?
   let mine = hit && !hit.ground && myToys.has(hit.block.join(',')) ? hit.block : null;
   for (let d = 0.5; !mine && myToys.size && d < 14; d += 0.35) {
     const cell = [Math.floor(eye.x + lookDir.x * d), Math.floor(eye.y + lookDir.y * d), Math.floor(eye.z + lookDir.z * d)];
@@ -2441,6 +2444,13 @@ function toddlerBuild(little = false) {
     sounds.pop();
     return;
   }
+  toddlerFun('hop');
+}
+// A left click: build something. Mostly a whole building; now and then a little toy.
+function toddlerBuild() {
+  if (!player || riding()) return;
+  if (target) return toddlerFun('wave'); // (a person, a pet or a car: hello!)
+  const little = Math.random() < 0.25;
   // Where it goes: where they're looking (if it's not right on top of them), or just ahead.
   let x, y, z;
   if (hit?.place && hit.distance > 2.5) [x, y, z] = hit.place;

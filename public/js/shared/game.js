@@ -2494,9 +2494,16 @@ export class GameRoom {
       const mine = claimAt(this.claims, bx, bz)?.key === key;
       let n = 0;
       const all = toyCells(design, bx, by, bz, yaw, () => (n = (n * 9301 + 49297 + seed * 233280) % 233280) / 233280, little);
-      const ok = all.filter(([cx, cy, cz]) => cy >= 0 && inBounds(cx, cy, cz) && !this.get(cx, cy, cz) && canBuild(this.claims, client.name, cx, cz)
+      let ok = all.filter(([cx, cy, cz]) => cy >= 0 && inBounds(cx, cy, cz) && !this.get(cx, cy, cz) && canBuild(this.claims, client.name, cx, cz)
         && (claimAt(this.claims, cx, cz)?.key === key) === mine && !near(cx, cy, cz));
-      if (ok.length && ok.length >= all.length * 0.85) return { cells: ok, mine };
+      // (A door's two halves, or a bed's two ends, go in together or not at all.)
+      if (ok.length < all.length) {
+        const want = new Map(), got = new Map();
+        for (const c of all) if (c[4]) want.set(c[4], (want.get(c[4]) || 0) + 1);
+        for (const c of ok) if (c[4]) got.set(c[4], (got.get(c[4]) || 0) + 1);
+        ok = ok.filter(c => !c[4] || got.get(c[4]) === want.get(c[4]));
+      }
+      if (ok.length && ok.length >= all.length * 0.85) return { cells: ok.map(c => c.slice(0, 4)), mine };
     }
     return null;
   }
@@ -2511,12 +2518,13 @@ export class GameRoom {
     return list;
   }
 
-  // Take a toy away (only the blocks that are still what it put there).
+  // Take a toy away (only the blocks that are still what it put there: a door opened or shut
+  // since still counts).
   popToy(toy) {
     const flat = [];
     for (const [x, y, z, b] of toy.cells) {
-      const k = blockKey(x, y, z);
-      if (this.world.get(k) !== b) continue;
+      const k = blockKey(x, y, z), now = this.world.get(k);
+      if (now !== b && !(shapeOf(b) === 'door' && (now ^ b) === DOOR_OPEN << 8)) continue;
       this.world.delete(k);
       this.touched(x, y, z);
       flat.push(x, y, z, 0);
@@ -4548,7 +4556,7 @@ export class GameRoom {
       this.onDirty();
     },
 
-    // 🧸 Little Kid Mode: a click builds a whole building (little: a toy) at (x, y, z), its front
+    // 🧸 Little Kid Mode: a left click builds a whole building (little: a toy) at (x, y, z), its front
     // there, facing along yaw (shared/toys.js). Only where there's room: into empty spots, on land
     // they may build on, not on top of people or vehicles. Not enough room? A bit further on.
     toy_build(client, { x, y, z, yaw, little }) {
@@ -4598,7 +4606,7 @@ export class GameRoom {
       this.onDirty();
     },
 
-    // Clicking one of your toys again: pop! (The whole toy goes.)
+    // A right click on one of your builds: pop! (The whole thing goes, furniture and all.)
     toy_pop(client, { x, y, z }) {
       if (![x, y, z].every(Number.isInteger) || !this.allow(client, 'toy_pop', 4, 8)) return;
       const list = this.toys?.get(nameKey(client.name));

@@ -326,6 +326,17 @@ customize your character, drive cars, build anything and play with friends.
   (walls hide it: you have to go looking). Each player finds each one once (`shared/secrets.js`,
   `secretsui.js`). Since v1.1 there are two more on Misty Mountain: its snowy peak, and the cave
   behind the waterfall.
+- **🧸 Little Kid Mode: left click builds, right click pops** (since v1.26):
+  - A left click builds: mostly a whole building, and now and then a little toy (a picnic table
+    is a new one).
+  - A right click on one of your builds pops it, all of it at once.
+  - The buildings have real doors, built standing open so a toddler can walk straight in (a
+    bigger kid can still shut one), and furniture inside: the house has a
+    bed, a table and chair, a bookshelf, a lamp and a teddy; the castle a throne and a feast
+    table; the tower an office; the barn hay bales; the palace a throne, a piano and a couch;
+    the shop is a café; the treehouse, igloo and pagoda have lamps, teddies and cushions; the
+    pirate ship has treasure. Blueprints build them the same way.
+  - A door's two halves and a bed's two ends always go in together.
 - **🎨 The menu always comes first** (since v1.24): opening the game always starts at the menu,
   to pick or make a character, then Play. (Quick Resume, which jumped straight back into the game
   as whoever played last, is gone: a brother or sister could end up playing as someone else.)
@@ -418,6 +429,7 @@ customize your character, drive cars, build anything and play with friends.
   - A right click builds a little toy: a rainbow tower, a tree, an arch, a heart, a pyramid or a
     trampoline.
   - Click one of your own builds again and it pops, all of it at once (through the doorway too).
+    (Since v1.26: a right click pops, and a left click only ever builds.)
   - Builds only go where there's room: in empty spots, never on anyone else's land or on top of
     people or vehicles. With not enough room, they try a bit further on.
   - On land nobody owns they're only for now: they're never saved, and they go when the toddler
