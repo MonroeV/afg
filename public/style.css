@@ -959,7 +959,7 @@ body.touch .hunger-bar:not(.big) { width: 38px; }
   display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 10px;
   background: rgba(255, 255, 255, 0.08); border-left: 5px solid var(--c, #ffa030);
 }
-#quest-card { --c: #ec407a; }
+.todo-quest { --c: #ec407a; }
 .todo-icon { font-size: 28px; line-height: 1; }
 .todo-body { flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .todo-what { font-size: 16px; font-weight: 800; line-height: 1.2; }
@@ -974,6 +974,15 @@ body.touch .hunger-bar:not(.big) { width: 38px; }
   color: #fff; font: 900 14px/1 inherit; letter-spacing: 0;
 }
 .todo-quit:active { transform: scale(0.9); box-shadow: none; }
+/* The same list on the pause screen (since v1.29). */
+#pause-todo {
+  display: flex; flex-direction: column; gap: 6px; margin-top: 14px; padding: 8px 10px 10px; border-radius: 14px;
+  background: rgba(0, 0, 0, 0.25); border: 2px solid rgba(255, 255, 255, 0.2); color: #fff; text-align: left;
+}
+#pause-todo-list { display: flex; flex-direction: column; gap: 6px; }
+#pause-todo-list:empty { display: none; }
+#pause-todo-none { font-size: 14px; font-weight: 700; line-height: 1.35; opacity: 0.9; }
+#pause-todo-none.hidden { display: none; }
 body.touch #left-stack { top: 92px; left: 8px; max-width: 62vw; }
 body.touch #todo { padding: 6px 8px 8px; }
 body.touch .todo-icon { font-size: 22px; }

@@ -1,8 +1,10 @@
 // 🧸 Little Kid Mode (since v1.16): for toddlers who've watched their big brothers and sisters
 // play and want a go. They can press W and wiggle and click the mouse, and everything they do
 // is something fun, never something that goes wrong:
-// - The camera stays level: it eases back to looking straight ahead, so you can't end up staring
-//   at the sky or the ground. Mouse up and down does nothing; side to side turns, gently.
+// - The camera stays nearly level: mouse up and down tilts it a little (since v1.29: a peek up at
+//   a tower, or down at your feet), never far, and a moment after you stop it eases back to
+//   looking straight ahead, so you can't end up staring at the sky or the ground. Side to side
+//   turns, gently.
 // - Hold the mouse button (or W, or an arrow) and you walk.
 // - A left click builds a whole building all at once (a house, a castle, a tower, a barn...,
 //   with doors and furniture inside), or now and then a little toy (a rainbow tower, a tree, a
@@ -10,6 +12,9 @@
 //   that isn't theirs they go when they leave.)
 // - Walk into a step and you hop up it. Stuck against a wall (or anything)? You turn, gently,
 //   until you can walk again.
+// - Space (or the ✋ on a touch screen) uses what you're looking at, since v1.29: opens and shuts
+//   a door, sits on a chair, hugs a teddy, plays a piano, pets a pet... (only the safe things:
+//   main.js toddlerUse). Looking at nothing like that, it's a hop, as before.
 // - Any other key: a wave, a dance, a hop, hearts. Nothing that opens a menu, breaks anyone's
 //   builds, gets in a car, or types in the chat.
 // - The busy bits of the screen are hidden. (You still see through your own eyes: V changes it.)
@@ -20,10 +25,12 @@
 const PASS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'Escape', 'KeyG', 'KeyB']);
 const ARROWS = { ArrowUp: 'KeyW', ArrowDown: 'KeyS', ArrowLeft: 'KeyA', ArrowRight: 'KeyD' };
 const LEVEL = -0.12; // (looking a little down: the ground just ahead, and the world)
+const TILT_UP = 0.5, TILT_DOWN = 0.45; // how far up and down the mouse can tilt it, from there
+const TILT_HOLD = 1.2; // seconds after the last tilt before it eases back
 const SPIN = 1.4; // how fast you turn when you're stuck (radians a second: gently)
 
 export class Toddler {
-  // game: { player, keys, solid(x, y, z), fun(kind), build(), pop(), riding() }
+  // game: { player, keys, solid(x, y, z), fun(kind), build(), pop(), use(), riding() }
   constructor(game) {
     this.game = game;
     this.on = false;
@@ -36,6 +43,8 @@ export class Toddler {
     this.lastSpin = 0;
     this.funAt = 0;
     this.sens = 0.55; // how fast the mouse turns you (settings.toddlerSens)
+    this.tilted = 0; // seconds since the mouse last tilted the camera up or down
+    this.usedSpace = false; // Space went down on something to use (so holding it isn't a hop too)
   }
 
   set(on) {
@@ -47,6 +56,12 @@ export class Toddler {
   // A key went down: true if it's been dealt with (don't do anything else with it).
   key(e) {
     if (!this.on) return false;
+    // Space: use what you're looking at (a door, a chair...), or else hop.
+    if (e.code === 'Space' && (this.usedSpace || (!e.repeat && this.game.use()))) {
+      e.preventDefault();
+      this.usedSpace = true;
+      return true;
+    }
     if (PASS.has(e.code)) return false;
     e.preventDefault();
     if (e.repeat) return true;
@@ -65,6 +80,7 @@ export class Toddler {
   }
 
   keyUp(e) {
+    if (e.code === 'Space') this.usedSpace = false;
     const to = ARROWS[e.code];
     if (this.on && to) this.game.keys.delete(to);
   }
@@ -93,17 +109,27 @@ export class Toddler {
     this.mouseW = false;
   }
 
-  // Turning with the mouse: side to side only, gently, never a wild spin.
+  // Turning with the mouse: side to side, gently, never a wild spin.
   look(dx) {
     return Math.max(-30, Math.min(30, dx)) * this.sens;
   }
 
+  // And up and down: a little tilt, gently (update keeps it near level).
+  tilt(dy) {
+    if (dy) this.tilted = 0;
+    return Math.max(-20, Math.min(20, dy)) * this.sens * 0.8;
+  }
+
   // Every frame (walking about, not in a vehicle).
   update(dt) {
-    if (!this.on || this.game.riding()) return;
+    if (!this.on) return;
     const { player, keys } = this.game;
-    // Ease back to looking straight ahead.
-    player.pitch += (LEVEL - player.pitch) * (1 - Math.exp(-4 * dt));
+    // Never far from level, and a moment after the last tilt, easing back to straight ahead (sitting
+    // down too; in a vehicle it's the vehicle's camera, and this does no harm).
+    player.pitch = Math.max(LEVEL - TILT_DOWN, Math.min(LEVEL + TILT_UP, player.pitch));
+    this.tilted += dt;
+    if (this.tilted > TILT_HOLD) player.pitch += (LEVEL - player.pitch) * (1 - Math.exp(-2.5 * dt));
+    if (this.game.riding()) return;
     if (player.flying) player.flying = false;
     // A pretend hop (from a click, a key, or a step in the way): Space is let go again after the
     // walking's seen it (a couple of frames, however slow they are).

@@ -337,6 +337,21 @@ customize your character, drive cars, build anything and play with friends.
     the shop is a café; the treehouse, igloo and pagoda have lamps, teddies and cushions; the
     pirate ship has treasure. Blueprints build them the same way.
   - A door's two halves and a bed's two ends always go in together.
+- **🧸 Little Kid Mode: Space opens doors, and a peek up and down** (since v1.29):
+  - Space (or the ✋ on a touch screen) uses whatever you're looking at, but only the safe things:
+    - opens and shuts a door (even an open one you're looking straight through);
+    - sits on a chair or couch (W or Space gets you up);
+    - hugs a teddy, plays a piano;
+    - pets a pet or a farm animal;
+    - plays with the Build Park's toys (not the rocket);
+    - goes down a slide;
+    - on your own land, flicks a light switch, changes a picture or a music block's note.
+  - Looking at nothing like that, Space is a hop, as before. Nothing opens a menu, talks to anyone,
+    spends coins or takes you anywhere.
+  - Moving the mouse up and down now tilts the camera a little: about 30° up and 25° down. A
+    moment after you stop, it eases back to straight ahead.
+- **📋 The To do list on the pause screen too** (since v1.29): the same rows as on the left, under
+  KEEP PLAYING (the ✕ still gives a job up). With nothing to do, it says where to find a job.
 - **📋 A To do list for your jobs** (since v1.28):
   - Every job you're doing is listed in one panel on the left, under your coins:
     - the residents' quests;

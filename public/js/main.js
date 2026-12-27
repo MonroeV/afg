@@ -2049,9 +2049,30 @@ function goFullscreen() {
 function updateOverlays() {
   if (locked || !inGame) starting = false;
   $('tap-to-play').classList.toggle('hidden', !starting || idle.kicked || !!conn);
+  const wasPaused = !$('pause').classList.contains('hidden');
   $('pause').classList.toggle('hidden', starting || !inGame || locked || inventoryOpen || hud?.chatOpen || editorOpen || galleryOpen || shopOpen || book?.open || !!familyEdit || !!signOpen || !!askOpen || !!elevators?.panel || !!guestPanel || !!petMenu?.open || !!cards?.open || !!gameUI?.pickerOpen || !!weatherPicker?.open || !!library?.open || !!lunchbox?.open || !!hopper?.open || !!palAsk?.open || !!guardAsk?.open || !!garage?.isOpen || !!conn || idle.kicked);
   $('inventory').classList.toggle('hidden', !inventoryOpen);
+  if (!wasPaused && !$('pause').classList.contains('hidden')) pauseTodo();
 }
+
+// The 📋 To do list on the pause screen too (since v1.29): a copy of the one on the left (its ✕
+// still gives the job up), or, with nothing to do, where to find something.
+function pauseTodo() {
+  const list = $('pause-todo-list');
+  list.textContent = '';
+  for (const row of $('todo').querySelectorAll('.todo-row:not(.hidden)')) {
+    const copy = row.cloneNode(true);
+    copy.removeAttribute('id');
+    for (const el of copy.querySelectorAll('[id]')) el.removeAttribute('id');
+    list.append(copy);
+  }
+  $('pause-todo-none').classList.toggle('hidden', !!list.childElementCount);
+}
+$('pause-todo-list').addEventListener('click', e => {
+  if (!e.target.closest('.todo-quit')) return;
+  jobBanner.querySelector('.todo-quit').click();
+  pauseTodo();
+});
 
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
@@ -2417,6 +2438,7 @@ const toddler = new Toddler({
   fun: toddlerFun,
   build: toddlerBuild,
   pop: toddlerPop,
+  use: () => toddlerUse(),
 });
 // 🧸 Toy builds (shared/toys.js): a left click builds one, a right click on one of yours pops it.
 net.on('toy', ({ cells }) => {
@@ -2445,6 +2467,39 @@ function toddlerPop() {
     return;
   }
   toddlerFun('hop');
+}
+// Space (or the ✋ on a touch screen, since v1.29): use what they're looking at, but only the safe
+// things: doors, seats, teddies, pianos, music blocks, light switches and pictures (on land you
+// can build on), pets, farm animals, the Build Park's toys and slides. Nothing that opens a menu,
+// talks to anyone, spends anything or goes anywhere. True if it did something (else it's a hop).
+function toddlerUse() {
+  if (!player || riding() || seated || sleeping || sliding) return false;
+  if (target?.pet) return petThePet(target), true;
+  const farmAnimal = farmAnimals.aimed(camera);
+  if (farmAnimal) return net.send({ t: 'farm_pet', kind: farmAnimal.kind, i: farmAnimal.i }), true;
+  if (target) return false;
+  const toy = contraptions.pick(camera.position, lookDir, hit && !hit.ground ? camera.position.distanceTo(new THREE.Vector3(hit.block[0] + 0.5, hit.block[1] + 0.5, hit.block[2] + 0.5)) + 0.5 : 7);
+  if (toy && toy.type !== 'rocket') return playWith(toy), true;
+  // A door: the nearest one along the way (an open one has swung aside, so you're looking straight
+  // through the doorway, not at it), before whatever's behind it.
+  const upTo = Math.min(4, hit && !hit.ground ? hit.distance + 0.3 : 4);
+  for (let d = 0.4; d < upTo; d += 0.3) {
+    const dx = Math.floor(eye.x + lookDir.x * d), dy = Math.floor(eye.y + lookDir.y * d), dz = Math.floor(eye.z + lookDir.z * d);
+    if (shapeOf(world.get(dx, dy, dz)) !== 'door' || agency.lockedDoor(dx, dy, dz)) continue;
+    toggleDoor(dx, dy, dz);
+    return true;
+  }
+  if (!hit || hit.ground || hit.part === 'floor') return false;
+  const [x, y, z] = hit.block, v = hit.value, def = BLOCKS[blockId(itemOf(v))];
+  const mine = canBuildAt(x, z);
+  if (switchable(v) && mine) return setBlock(x, y, z, toggleLight(v)) && sounds.click(), true;
+  if (def?.seat) return sitOn(x, y, z, itemOf(v)), true;
+  if (def?.hug) return hugTeddy(x, y, z), true;
+  if (def?.piano) return playPiano(x, y, z), true;
+  if (def?.music && mine) return changeNote(x, y, z, v), true;
+  if (def?.shape === 'picture' && mine) return nextPicture(x, y, z, v), true;
+  if (BLOCKS[blockId(v)]?.slide) return startSlide(x, y, z), true;
+  return false;
 }
 // A left click: build something. Mostly a whole building; now and then a little toy.
 function toddlerBuild() {
@@ -2767,7 +2822,7 @@ window.addEventListener('blur', () => {
 // Turning your head (or the camera, in a vehicle) with the mouse or a finger.
 function lookBy(dx, dy) {
   const sens = 0.0022 * settings.sensitivity;
-  if (toddler.on && !riding()) return player.look(toddler.look(dx), 0, sens); // (side to side only, gently)
+  if (toddler.on && !riding()) return player.look(toddler.look(dx), toddler.tilt(dy), sens); // (gently, and only a little up and down)
   if (riding()) {
     carCam.yaw -= dx * sens;
     carCam.pitch = Math.max(-1.2, Math.min(0.5, carCam.pitch - dy * sens));
@@ -5445,7 +5500,7 @@ function useItem() {
 
 // Right click: interact with things (never breaks anything).
 function interact() {
-  if (toddler.on) return toddlerFun('wave'); // (no shops, cars or menus: a wave instead)
+  if (toddler.on) return toddlerUse() || toddlerFun('wave'); // (doors, chairs, teddies...: no shops, cars or menus)
   if (agency.active) return agency.stop();
   if (elevators.riding) return;
   // On a train: sit down on a bench.

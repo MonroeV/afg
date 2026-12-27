@@ -46,7 +46,7 @@
     <div id="left-stack">
       <div id="todo" class="hidden">
         <div class="todo-title">📋 To do</div>
-        <div id="quest-card" class="todo-row hidden"><span class="todo-icon"></span><span class="todo-body"><span class="todo-what"></span><span class="todo-sub"><span id="quest-arrow" class="todo-arrow">⬆</span><span id="quest-far" class="todo-far"></span><span class="todo-how"></span></span></span><span class="todo-pay"></span></div>
+        <div id="quest-card" class="todo-row todo-quest hidden"><span class="todo-icon"></span><span class="todo-body"><span class="todo-what"></span><span class="todo-sub"><span id="quest-arrow" class="todo-arrow">⬆</span><span id="quest-far" class="todo-far"></span><span class="todo-how"></span></span></span><span class="todo-pay"></span></div>
       </div>
       <div id="badge-pops"></div>
     </div>
@@ -79,6 +79,12 @@
     <div class="panel wide">
       <h2>⏸️ Paused</h2>
       <button id="resume">▶️ KEEP PLAYING</button>
+      <!-- What you're doing (since v1.29): the same list as on the left of the screen -->
+      <div id="pause-todo">
+        <div class="todo-title">📋 To do</div>
+        <div id="pause-todo-list"></div>
+        <div id="pause-todo-none" class="hidden">Nothing yet! Talk to people with a 💬 over their head for a job. 🍕 Chef Rosa, 📦 Dash and 🔍 Inspector Ivy have jobs too.</div>
+      </div>
       <!-- Big picture buttons (since v1.16), and the settings tucked away below -->
       <div class="pause-tiles">
         <button id="pause-customize" class="tile"><span>🎨</span>ME</button>
