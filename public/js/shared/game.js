@@ -3254,6 +3254,7 @@ export class GameRoom {
       client.pet = numbers(msg.pet, 5);
       client.ball = numbers(msg.ball, 3);
       client.flags = num(msg.flags) | 0;
+      client.size = Math.min(2.5, Math.max(0.3, num(msg.size) || 1)); // (teeny-weeny or ginormous: main.js)
       // When they were there, on their own clock: other players replay their moves at that pace.
       client.ts = Number.isFinite(msg.ts) ? msg.ts : null;
       client.fresh = true;
@@ -5393,7 +5394,7 @@ export class GameRoom {
     for (const c of this.clients.values()) if (c.joined) joined++;
     const list = [], cars = [], secret = [];
     for (const c of this.clients.values()) {
-      if (c.joined && c.fresh && joined > 1) list.push([c.id, ...c.pos, ...c.rot, c.pet, c.ball, c.flags, c.ts, c.drone || 0]);
+      if (c.joined && c.fresh && joined > 1) list.push([c.id, ...c.pos, ...c.rot, c.pet, c.ball, c.flags, c.ts, c.drone || 0, c.size || 1]);
       c.fresh = false;
     }
     for (const v of this.vehicles.values()) {

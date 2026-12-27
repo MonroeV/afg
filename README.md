@@ -377,6 +377,10 @@ customize your character, drive cars, build anything and play with friends.
     the bottom.
     - A click, a tap or Space goes on to the next line; ⏭ (or Esc) skips the scene. You stand
       still while it's on, and only you see it.
+- **👀 Everybody sees you tiny or giant** (since v1.33): teeny-weeny and ginormous used to show
+  only on your own screen. Now other players see you shrink or grow too, with your name tag the
+  usual size over your head. Giants can't get into any vehicle, not even a plane (🗻🙅🚗): say
+  the words again to shrink back first. Tiny players can still drive.
 - **🗻 A new secret code: ginormous** (since v1.32): the opposite of teeny-weeny. Say the magic
   words in the chat and you grow two and a half times as big: big strides, big jumps, a longer
   reach for building, and you step right over a block. Doors and tunnels are too small for you
@@ -1367,11 +1371,12 @@ customize your character, drive cars, build anything and play with friends.
   `public/js/main.js`. Typing them again switches flying off.)
 - **Another secret code: teeny-weeny** 🐜 (since v1.0): more magic words, harder to find. Type
   them in the chat and you shrink to a third of your size: small enough to walk under a table or
-  through a one-block gap, and the whole world looks enormous. Only for you (nobody else sees any
-  difference). The words again: back to your size, once there's room. (For grown-ups: they're
+  through a one-block gap, and the whole world looks enormous. Since v1.33 everybody else sees
+  you tiny too (before that, only you did). The words again: back to your size, once there's room. (For grown-ups: they're
   `TINY_CODE` in `public/js/main.js`.)
 - **And its opposite: ginormous** 🗻 (since v1.32): 2.5 times your size, with big strides, big
-  jumps, a longer reach, and one-block steps. Only for you, like teeny-weeny. If there's no room
+  jumps, a longer reach, and one-block steps. Everybody sees you giant (since v1.33). Giants
+  are too big for any vehicle, even a plane (🗻🙅🚗); tiny players drive fine. If there's no room
   to grow, a 🧱🙅 toast says so. Read *The Littlest Giant* in the library to find the words. (For
   grown-ups: they're `GIANT_CODE` in `public/js/main.js`.)
 - **Plays on phones and tablets** (held sideways): a joystick under your left thumb, drag to look,

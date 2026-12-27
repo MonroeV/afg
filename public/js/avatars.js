@@ -528,11 +528,16 @@ export class Avatar {
     this.lieK = (this.lieK ?? 0) + ((this.lying ? 1 : 0) - (this.lieK ?? 0)) * Math.min(1, dt * 3.2);
     this.sitK = (this.sitK ?? 0) + ((this.sitting || this.sledding ? 1 : 0) - (this.sitK ?? 0)) * Math.min(1, dt * 7);
     this.root.rotation.x = this.lieK * Math.PI / 2; // asleep in bed, on our back
-    this.root.scale.setScalar((this.seat && !this.seat.stand ? SEAT_SCALE : 1) * (this.size ?? 1)); // (size: the teeny-weeny cheat, for yourself; standing on a skateboard or a bike: full size)
+    // (Size: the teeny-weeny and ginormous cheats, which grow or shrink you in a moment. The name
+    // tag and speech bubble stay the size they always are, up over the head.)
+    const size = this.shownSize = (this.shownSize ?? this.size ?? 1) + ((this.size ?? 1) - (this.shownSize ?? this.size ?? 1)) * Math.min(1, dt * 5);
+    this.root.scale.setScalar((this.seat && !this.seat.stand ? SEAT_SCALE : 1) * size); // (standing on a skateboard or a bike: full size)
     if (this.tag) {
       this.tag.visible = this.lieK < 0.5;
       this.tag.position.y = this.crouching ? 2.05 : 2.35;
+      this.tag.scale.set(1.6 / size, 0.4 / size, 1);
     }
+    this.bubble?.scale.set(2.4 / size, 0.75 / size, 1);
     this.updateRemoteBall(dt);
     this.updatePizzaBox();
     if (this.hotair && !this.hotairModel) {
@@ -854,9 +859,10 @@ export class Avatars {
   }
 
   applyStates(list, myId) {
-    for (const [id, x, y, z, yaw, pitch, pet, ball, flags, ts, drone] of list) {
+    for (const [id, x, y, z, yaw, pitch, pet, ball, flags, ts, drone, size] of list) {
       const a = this.list.get(id);
       if (id === myId || !a) continue;
+      a.size = Number.isFinite(size) ? Math.min(2.5, Math.max(0.3, size)) : 1; // (teeny-weeny or ginormous)
       a.drone = Array.isArray(drone) ? drone : 0; // a Secret Agency drone they're flying
       const when = Number.isFinite(ts) ? ts : null;
       a.setState(x, y, z, yaw, pitch, when, flags);

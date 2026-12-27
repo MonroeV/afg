@@ -2415,8 +2415,9 @@ let canFly = false;
 const TINY_CODE = 'teenyweenyme';
 const TINY = 0.34;
 // Ginormous (since v1.32): the other way, two and a half times your size. Big strides, big
-// jumps, a longer reach, and you step right over a block like it's a curb, but doors and
-// tunnels are too small for you now. Again: back to your size. Just for you, like teeny-weeny.
+// jumps, a longer reach, and you step right over a block like it's a curb, but doors, tunnels
+// and every vehicle's seat are too small for you now. Again: back to your size. (Since v1.33
+// everyone else sees you tiny or giant too: your size goes with your state, sendState.)
 // Its words are in a library book too: the one about the littlest giant (library.js).
 const GIANT_CODE = 'ginormousme';
 const GIANT = 2.5;
@@ -2429,6 +2430,7 @@ for (const dy of [0, 1, 2]) for (let dx = -1.5; dx <= 1.5; dx += 0.5) for (let d
 GROW_NUDGES.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
 function resize(size) {
   const was = player.size ?? 1;
+  if (size > 1 && riding()) return hud.toast('🗻🙅🚗'); // (no growing giant in a vehicle: out first)
   player.size = size;
   if (size <= was || !player.overlapsSomething()) return;
   const p = player.pos, x0 = p.x, y0 = p.y, z0 = p.z;
@@ -3461,6 +3463,10 @@ function requestEnter(car) {
     ask(`🚗 ${name}`, `Buy this ${name} for ${car.price} 🪙? It'll be yours: only you can drive it, and it stays where you park it. (You have ${wallet.coins} 🪙.)`, `💰 Buy it! (${car.price} 🪙)`, 'Not now', () => net.send({ t: 'car_buy', id: car.id }));
     return;
   }
+  if ((player.size ?? 1) > 1) {
+    hud.toast('🗻🙅🚗'); // (ginormous: far too big for any seat; teeny-weeny drives fine)
+    return;
+  }
   if (car.spec.borer && !world.digger) {
     hud.toast('⛏️🔒 Digger Dot 🚚'); // (Tunnel Diggers only: see the club at Big Rock Quarry)
     return;
@@ -4480,6 +4486,10 @@ function resumeAt([x, y, z, yaw]) {
   return true;
 }
 
+// How big we look (teeny-weeny, ginormous), here and to everyone else: in a seat, never bigger
+// than usual.
+const bodySize = () => (riding() ? Math.min(1, player.size ?? 1) : player.size ?? 1);
+
 // Where we are and what we're doing, for everyone else (and for picking up here next time).
 function sendState() {
   const r = v => Math.round(v * 100) / 100;
@@ -4491,7 +4501,7 @@ function sendState() {
     (balloon ? FLAG.balloon | (hexToRgb(paintHex()) << 8) : 0);
   const act = idle.lastInput > idle.sent ? 1 : 0; // (pressed a key, moved the mouse, touched the screen since last time: see updateIdle in game.js)
   idle.sent = performance.now();
-  net.send({ t: 'state', ts: Math.round(performance.now()), pos: [r(player.pos.x), r(player.pos.y), r(player.pos.z)], rot, pet: myBody.petState(), ball: ballPos, flags, hold: riding() ? '' : hud.item, drone: agency.droneState(player.yaw), act });
+  net.send({ t: 'state', ts: Math.round(performance.now()), pos: [r(player.pos.x), r(player.pos.y), r(player.pos.z)], rot, pet: myBody.petState(), ball: ballPos, flags, hold: riding() ? '' : hud.item, drone: agency.droneState(player.yaw), act, size: bodySize() });
 }
 
 // The blue look under the water (see the render loop).
@@ -7794,7 +7804,7 @@ function frame(timestamp) {
     // (Getting into bed, you see yourself once the camera has pulled back out of your head.)
     myBody.root.visible = mystery.busy ? false : riding() ? carView !== 0 : agency.active === 'drone' || agency.active === 'cams' || (viewMode !== 0 && !elevators.riding) || camSleepK > 0.3;
     myBody.seat = riding() ? cars.seat(riding(), mySeat()) : null;
-    myBody.size = riding() ? Math.min(1, player.size ?? 1) : player.size ?? 1; // (a giant squeezes into the seat like anyone else)
+    myBody.size = bodySize();
     myBody.petAboard = (rv.inside && !!rv.car.driver) || elevators.riding; // (your pet comes along in the RV while it's driven, and in elevators)
     myBody.target.copy(player.pos);
     myBody.targetYaw = inBed() ? sleeping.yaw : player.yaw;
