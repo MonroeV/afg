@@ -26,7 +26,7 @@ export const NPC_POSE = { none: 0, sit: 1, lie: 2, read: 3, readStanding: 4 };
 const pickOne = list => list[Math.floor(Math.random() * list.length)];
 const nameKey = name => String(name || '').trim().toLowerCase();
 
-const NPCS = [
+export const NPCS = [
   {
     id: -1, place: 'store', name: 'Penny', title: 'Penny 🛍️', roam: 2.5, store: 'luxe',
     look: { face: 'grin', hair: 'ponytail', shirt: 'dress', pants: 'skirt', skin: '#f5c9a0', hairColor: '#c23b22', shirtColor: '#ec407a', shirtColor2: '#ffffff', pantsColor: '#ec407a', shoesColor: '#111111' },

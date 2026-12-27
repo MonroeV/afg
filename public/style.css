@@ -1185,3 +1185,55 @@ body.toddler #resume::before { content: '🧸 '; }
   animation: tap-pulse 1.1s ease-in-out infinite;
 }
 @keyframes tap-pulse { 50% { transform: translate(-50%, -50%) scale(1.25); } }
+
+/* ---------- 🔍 Mystery scenes (since v1.30: mysteryui.js) ---------- */
+/* Bars like a movie's, the words at the bottom, ⏭ to skip. The game's own buttons are hidden. */
+body.cutscene #hud, body.cutscene #touch { display: none; }
+#cutscene { position: fixed; inset: 0; z-index: 40; cursor: pointer; -webkit-user-select: none; user-select: none; }
+#cutscene.hidden { display: none; }
+.cs-bar { position: absolute; left: 0; right: 0; height: 12vh; background: #000; animation: cs-bars 0.5s ease-out; }
+.cs-top { top: 0; }
+.cs-bottom { bottom: 0; height: 17vh; display: flex; align-items: center; justify-content: center; padding: 0 5vw; }
+@keyframes cs-bars { from { transform: scaleY(0); } }
+.cs-line { max-width: 900px; text-align: center; color: #fff; text-shadow: 0 2px 4px #000; }
+.cs-line.hidden { display: none; }
+.cs-who { display: block; font-size: clamp(13px, 2vh, 18px); font-weight: 900; color: #ffd54f; letter-spacing: 0.04em; margin-bottom: 4px; }
+.cs-text { display: block; font-size: clamp(16px, 3vh, 26px); font-weight: 800; line-height: 1.3; }
+.cs-title {
+  position: absolute; left: 50%; top: 22vh; transform: translate(-50%, -20px); opacity: 0; transition: opacity 0.4s, transform 0.4s;
+  padding: 10px 26px; border-radius: 18px; background: rgba(20, 10, 40, 0.75); border: 3px solid #ffd54f; color: #fff;
+  font-size: clamp(22px, 5vh, 44px); font-weight: 900; text-shadow: 0 3px 6px #000; white-space: nowrap; pointer-events: none;
+}
+.cs-title.show { opacity: 1; transform: translate(-50%, 0); }
+.cs-skip {
+  position: absolute; top: calc(12vh + 12px); right: 16px; width: auto; margin: 0; padding: 8px 16px; border-radius: 12px;
+  background: rgba(0, 0, 0, 0.55); box-shadow: none; border: 2px solid rgba(255, 255, 255, 0.6); color: #fff; font-size: 24px; letter-spacing: 0;
+}
+.cs-skip:active { transform: scale(0.92); box-shadow: none; }
+
+/* Who did it? Three big cards, and the clues so far. */
+#case-pick { position: fixed; left: 0; right: 0; bottom: 17vh; z-index: 45; display: flex; justify-content: center; padding: 0 12px 12px; pointer-events: none; }
+#case-pick.hidden { display: none; }
+.pick-panel {
+  pointer-events: auto; width: min(760px, 100%); padding: 12px 14px 14px; border-radius: 18px; background: rgba(18, 22, 30, 0.88);
+  border: 3px solid #ffd54f; color: #fff; text-align: center; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5); animation: pick-in 0.35s ease-out;
+}
+@keyframes pick-in { from { transform: translateY(30px); opacity: 0; } }
+.pick-panel h2 { margin: 0 0 10px; font-size: 26px; }
+.pick-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.pick-card {
+  position: relative; width: auto; margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px 12px;
+  border-radius: 14px; background: #fff8e1; color: #3e2723; box-shadow: 0 5px 0 #c8a24a; letter-spacing: 0; font: inherit;
+}
+.pick-card:hover { filter: brightness(1.05); transform: translateY(-3px); }
+.pick-face { font-size: 44px; line-height: 1; }
+.pick-card b { font-size: 17px; }
+.pick-trait { font-size: 30px; line-height: 1; }
+.pick-card small { font-size: 13px; font-weight: 700; opacity: 0.8; }
+.pick-card kbd { position: absolute; top: 6px; left: 9px; padding: 0; border: 0; background: none; color: #8d6e63; font-family: inherit; font-size: 13px; font-weight: 900; line-height: 1; }
+body.touch .pick-card kbd { display: none; }
+.pick-notes { margin-top: 10px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; font-size: 14px; font-weight: 700; }
+.pick-notes-title { width: 100%; font-size: 12px; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.7; }
+.pick-note { padding: 3px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.1); }
+body.touch .pick-face { font-size: 32px; }
+body.touch .pick-panel h2 { font-size: 20px; }

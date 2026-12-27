@@ -350,6 +350,33 @@ customize your character, drive cars, build anything and play with friends.
     spends coins or takes you anywhere.
   - Moving the mouse up and down now tilts the camera a little: about 30° up and 25° down. A
     moment after you stop, it eases back to straight ahead.
+- **🔍 Inspector Ivy's cases** (since v1.30): the mysteries are real stories now, that a kid
+  can solve on their own. There are five cases: the Missing Crown, the Missing Puppy, the
+  Vanishing Apples, the Missing Dragon Book and the Mystery of the Dragon Egg.
+  - **Who might have done it:** Ivy tells you about three suspects, all town folk you can meet.
+  - **Three clues at real places**, the places the story names (the Pizza Palace, the park,
+    the stadium...).
+    - Each clue is a big glowing thing on the spot, under a bobbing ❓ with a beam of light:
+      tiny tippy-toe footprints, a trail of glitter, a fishing bucket with a fish in it,
+      skateboard tracks, a trail of pink yarn...
+    - The 📋 To do arrow points to the place, then straight to the clue.
+    - Somebody who lives there tells you about it, and has a little story of their own going on
+      (Gus's orange pyramid keeps falling down, Ranger Rae can't roast a marshmallow without
+      setting it on fire).
+    - The first two clues each clear one suspect. The third matches the last suspect's thing:
+      who loves glitter, who rides on four little wheels...
+  - **Who did it?** Everybody gathers at the last clue, and you pick from three big cards, with
+    your clues listed underneath (keys 1 to 3 work too).
+    - A wrong guess: they tell you why it can't have been them, and you try again.
+    - The right one: they own up. There's always a kind (or silly) reason, and you see what was
+      missing: two crowns, a fluffy puppy, a baby dragon hatched from the egg...
+    - The pay is 150 🪙, 25 less for each wrong guess. The next case is never the one you just did.
+  - **Scenes, like a little movie**, when a case starts, at each clue, at the lineup and at the
+    end. The town's own people act them out, each with their own voice (made with VoiceStudio).
+    The music is made with ACE-Step. There are movie bars top and bottom, and the words along
+    the bottom.
+    - A click, a tap or Space goes on to the next line; ⏭ (or Esc) skips the scene. You stand
+      still while it's on, and only you see it.
 - **📋 The To do list on the pause screen too** (since v1.29): the same rows as on the left, under
   KEEP PLAYING (the ✕ still gives a job up). With nothing to do, it says where to find a job.
 - **📋 A To do list for your jobs** (since v1.28):
@@ -452,10 +479,8 @@ customize your character, drive cars, build anything and play with friends.
   - **📦 Express Courier (Dash):** four deliveries across town, in order. Each stop pays 12–20
     coins straight away, and finishing the whole route inside the time limit adds +40 (about
     100 coins in all). A vehicle helps! The banner shows `📦 2/4 · distance · ⏱ time left`.
-  - **🔍 Detective (Inspector Ivy):** solve a mystery (a lost crown, a missing cat...). Each of
-    3 clues names a town place; somewhere outdoors near it is a hidden clue spot. There's no
-    marker: once you're close to the place, the banner's meter goes 🧊 ❄️ 🌤️ 🔥 as you get
-    warmer. The third clue leads to the treasure: 150 coins if you're quick, never less than 100.
+  - **🔍 Detective (Inspector Ivy):** solve a mystery. Since v1.30 each one is a whole little
+    story (see "Inspector Ivy's cases" below).
 - **🍂 Stray builds fade away** (since v1.19):
   - On land nobody owns, a little unfinished bunch of blocks (under 40, joined up) that nobody
     has touched for 3 days slowly fades, one block every 30 seconds from the top, back to how
@@ -1770,6 +1795,9 @@ public/
     petmove.js         How pets find their way around and move (jumps, ladders, no walls)
     elevator.js        Riding elevators: the cab, the ride, and the panel of floor buttons
     questui.js         The 📋 To do list's quest row, its arrows, and the markers over heads
+    mysteryui.js       Inspector Ivy's cases: the clue to find (models made of boxes), the scenes
+                       (stand-ins for the town's people, the camera, voices and music), the cards
+                       to say who did it
     badges.js          The badge book (the clubs), the task pops and the badge celebration
     spy.js             The Secret Agency on your screen: spy cameras, radar, drones, lasers, goggles
     shop.js            The Luxe Store's window
@@ -1805,6 +1833,8 @@ public/
       shops.js         The Garden Center, the Toy Box, the Pet Shop, and out on the Outer Loop FreshMart Grocery, Casa Fiesta and Snip & Style (what they sell is in blocks.js)
       residents.js     The residents and the houses they live in
       quests.js        The residents' quests
+      mysteries.js     Inspector Ivy's cases: the stories, every spoken line (and how long its
+                       recording is), who's who and their voices, the music
       weather.js       The weather station, and its showers (prices, how long, songs)
       seasons.js       Which season it is (from the server's day count and the time of day)
       tricks.js        Pet tricks and pet hats
@@ -1842,6 +1872,12 @@ tools/
   record-voices.py     Records Now Showing's lines with VoiceStudio (running on this computer, at
                        localhost:3900) and writes their lengths into nowshowing-lines.js. Re-record
                        one line with `python3 tools/record-voices.py l05` (macOS: uses afconvert)
+  record-mystery.py    Records the cases' lines with VoiceStudio, checks each take with a local
+                       Whisper (sherpa-onnx; model in tools/.whisper/, needs a Python with
+                       sherpa-onnx and numpy), and writes their lengths into shared/mysteries.js
+                       (`--case crown`, line names, or `--check` to only listen again)
+  make-mystery-music.py  Makes the cases' music with ACE-Step (on this computer, port 8001): two
+                       takes of each, keeps the steadier. Music first, then stop ACE, then voices.
   lint.sh              Checks the code for mistakes (ESLint, installed once into tools/.lint)
   check.mjs            Quick check of the game's rules without a browser: a new world, saving and
                        loading, junk sent to every kind of message (`node tools/check.mjs`)

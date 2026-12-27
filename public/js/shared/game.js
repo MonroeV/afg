@@ -55,6 +55,7 @@ import { Structures } from '../structures.js';
 import { toyCells, TOY_DESIGNS, LITTLE_TOYS, MAX_TOYS, TOY_REACH, BLUEPRINTS } from './toys.js';
 import { Strays } from './strays.js';
 import { MAP_PLACES } from './mapplaces.js';
+import { CASES, CASE } from './mysteries.js';
 import { CLUBS, clubById, PIZZA_TIP, MAGNET, STREAK_MAX } from './clubs.js';
 import { normalizeRect, claimSizeOk, rectsOverlap, canBuild, claimAt, nameKey, CLAIM_EXPIRE_DAYS, CLAIM_MAX, possessive } from './claims.js';
 
@@ -65,20 +66,15 @@ const MAX_HOLES = 3000; // holes in the ground at once
 const JOB_TIP = 2; // extra coins for a quick pizza delivery
 // Since v1.19: bigger jobs (startTask). 📦 Dash's Express Courier: a route of stops in order, paid
 // at each one, with a bonus for the whole route on time. 🔍 Inspector Ivy's mysteries: three clues
-// round town, found with a warmer/colder meter, and treasure at the end.
+// round town (since v1.30, a whole story: shared/mysteries.js), and treasure at the end.
 const COURIER_STOPS = 4;
 const COURIER_BONUS = 40; // the whole route on time
 const courierPay = d => Math.min(20, 12 + Math.round(d / 40)); // each stop, by how far it was
 const courierLimit = length => Math.round(length / 6 + 45); // seconds for the whole route (a car makes it easy, running is a race)
-const CASE_CLUES = 3;
-const CASE_MOST = 150, CASE_LEAST = 100; // the treasure, by how quickly it's found
-const MYSTERIES = [
-  { icon: '👑', text: "The Queen's crown is missing!", clues: ['A shiny footprint! 👣', 'A jewel was dropped here! 💎', 'Found it: the 👑 crown!'] },
-  { icon: '🐱', text: 'Mrs. Whiskers the cat ran away!', clues: ['Paw prints! 🐾', 'A ball of yarn! 🧶', 'Found her: 🐱 Mrs. Whiskers!'] },
-  { icon: '📜', text: "Chef Rosa's secret recipe was stolen!", clues: ['Flour on the ground! 🌾', 'A tomato stain! 🍅', 'Found it: the 📜 secret recipe!'] },
-  { icon: '🦖', text: "The museum's dino egg is gone!", clues: ['Big footprints! 🦶', 'Egg shell bits! 🥚', 'Found it: the 🦖 dino egg!'] },
-  { icon: '🗝️', text: 'The golden key to the treasure chest is lost!', clues: ['A trail of coins! 🪙', 'An old map piece! 🗺️', 'Found it: the 🗝️ golden key!'] },
-];
+// 🔍 Since v1.30 each mystery is a case with a story (shared/mysteries.js): its three clues are at
+// the places the story names, and at the end you say who did it (case_guess). The treasure is
+// less for each wrong guess.
+const CASE_MOST = 150, CASE_LEAST = 75, CASE_WRONG = 25;
 const DOOR = 21;
 const VACATION = 'vacationflag';
 const COIN_COUNT = 26; // gold coins lying around the world at once
@@ -487,6 +483,7 @@ export class GameRoom {
         quest: cleanQuest(w.quest), // a resident's job they're doing (quests.js)
         questAt: w.questAt && typeof w.questAt === 'object' ? w.questAt : {},
         pilotJobs: Number.isInteger(w.pilotJobs) && w.pilotJobs > 0 ? Math.min(w.pilotJobs, 999) : 0, // jobs done for Captain Leo (he has a secret)
+        lastCase: CASE[w.lastCase] ? w.lastCase : undefined, // Inspector Ivy's last case for them (so the next one is another)
         family: cleanFamily(w.family), // their family (from the Luxe Store), if they have one
       };
     }
@@ -4331,6 +4328,11 @@ export class GameRoom {
       this.onDirty();
     },
 
+    // 🔍 Who did it? (After a case's last clue.)
+    case_guess(client, { who } = {}) {
+      this.caseGuess(client, who);
+    },
+
     job_quit(client) {
       this.jobs.delete(client.id);
     },
@@ -4778,8 +4780,9 @@ export class GameRoom {
       const left = Math.max(0, job.limit - (Date.now() - job.at) / 1000);
       return { kind: 'courier', x: job.stops[job.i][0], z: job.stops[job.i][1], stop: job.i + 1, of: job.stops.length, reward: job.pays[job.i], left: Math.round(left), bonus: COURIER_BONUS };
     }
-    const c = job.clues[job.i];
-    return { kind: 'detective', x: c.spot[0], z: c.spot[1], place: [c.px, c.pz], icon: c.icon, name: c.name, clue: job.i + 1, of: job.clues.length, story: job.story.text, storyIcon: job.story.icon, found: job.i ? job.story.clues[job.i - 1] : '' };
+    // (After the last clue: where everybody gathered, to say who did it.)
+    const c = job.clues[Math.min(job.i, job.clues.length - 1)];
+    return { kind: 'detective', case: job.case, x: c.spot[0], z: c.spot[1], place: [c.px, c.pz], icon: c.icon, name: c.name, clue: Math.min(job.i + 1, job.clues.length), of: job.clues.length, found: job.i, accuse: job.i >= job.clues.length, wrong: job.wrong };
   }
 
   // A route of houses (the pizza's doorsteps), each well away from the one before, starting from
@@ -4833,25 +4836,28 @@ export class GameRoom {
     this.onDirty();
   }
 
-  // A mystery: three clues, at three of the town's places (on the map), well apart.
+  // A mystery: one of the cases (not the one they did last), its clues at the places its story
+  // names. (A world without one of those places: somewhere else on the map instead.)
   mystery(client) {
+    const w = this.wallet(client);
+    const open = CASES.filter(c => c.id !== w.lastCase);
+    const story = open[Math.floor(Math.random() * open.length)];
     const places = Object.entries(this.places || {}).filter(([k, p]) => MAP_PLACES[k] && k !== 'plaza' && p && Number.isFinite(p.x) && Number.isFinite(p.z));
-    const story = MYSTERIES[Math.floor(Math.random() * MYSTERIES.length)];
     const clues = [];
-    let [cx, , cz] = client.pos, length = 0;
-    for (let tries = 0; tries < 80 && clues.length < CASE_CLUES; tries++) {
-      const [k, p] = places[Math.floor(Math.random() * places.length)] || [];
-      if (!p || clues.some(c => c.key === k || Math.hypot(c.px - p.x, c.pz - p.z) < 80)) continue;
-      const d = Math.hypot(p.x - cx, p.z - cz);
-      if (d < 60 || d > 450) continue;
-      const spot = this.clueSpot(p);
-      if (!spot) continue;
-      clues.push({ key: k, px: p.x, pz: p.z, icon: MAP_PLACES[k][0], name: MAP_PLACES[k][1], spot });
-      length += d;
-      [cx, cz] = [p.x, p.z];
+    for (const clue of story.clues) {
+      const named = places.find(([k]) => k === clue.place);
+      const tries = named ? [named, ...places] : places.slice().sort(() => Math.random() - 0.5);
+      for (const [k, p] of tries) {
+        if (clues.some(c => c.key === k)) continue;
+        const spot = this.clueSpot(p);
+        if (!spot) continue;
+        clues.push({ key: k, px: p.x, pz: p.z, icon: MAP_PLACES[k][0], name: MAP_PLACES[k][1], spot });
+        break;
+      }
     }
-    if (clues.length < CASE_CLUES) return null;
-    return { kind: 'detective', story, clues, i: 0, par: Math.round(length / 6 + 90 * CASE_CLUES), at: Date.now() };
+    if (clues.length < story.clues.length) return null;
+    w.lastCase = story.id;
+    return { kind: 'detective', case: story.id, clues, i: 0, wrong: 0, at: Date.now() };
   }
 
   // A hidden spot outdoors near a place: somewhere to stand, with room above.
@@ -4867,25 +4873,34 @@ export class GameRoom {
     return null;
   }
 
+  // Standing on the next clue: found it! After the last one, everybody gathers there and they
+  // say who did it (case_guess).
   caseClue(client, job) {
+    if (job.i >= job.clues.length) return;
     const c = job.clues[job.i];
     if (Math.hypot(client.pos[0] - c.spot[0], client.pos[2] - c.spot[1]) > 3) return;
     job.i++;
-    if (job.i < job.clues.length) {
-      client.send({ t: 'job', ...this.jobView(job), next: true });
-      return;
+    client.send({ t: 'job', ...this.jobView(job), next: true });
+  }
+
+  caseGuess(client, who) {
+    const job = this.jobs.get(client.id), story = CASE[job?.case];
+    if (job?.kind !== 'detective' || !story || job.i < job.clues.length || typeof who !== 'string') return;
+    if (!story.suspects.some(s => s.who === who) || !this.allow(client, 'guess', 1, 3)) return;
+    if (who !== story.culprit) {
+      job.wrong++;
+      return client.send({ t: 'case_wrong', who, case: story.id });
     }
     this.jobs.delete(client.id);
-    const secs = (Date.now() - job.at) / 1000;
-    const coins = Math.max(CASE_LEAST, CASE_MOST - Math.max(0, Math.round((secs - job.par) / 6)));
+    const coins = Math.max(CASE_LEAST, CASE_MOST - CASE_WRONG * job.wrong);
     const w = this.wallet(client);
     w.coins += coins;
     this.sendWallet(client);
-    client.send({ t: 'job_done', kind: 'detective', coins, fast: coins === CASE_MOST, found: job.story.clues[job.clues.length - 1] });
-    this.log(`${client.name} solved a mystery (+${coins} coins)`);
+    client.send({ t: 'job_done', kind: 'detective', case: story.id, coins, fast: !job.wrong });
+    this.log(`${client.name} solved ${story.title} (+${coins} coins)`);
     client.cases = (client.caseDay === this.day ? client.cases || 0 : 0) + 1;
     client.caseDay = this.day;
-    if (client.cases === 1 || client.cases % 3 === 0) this.npcs.headline(`Mystery solved! ${client.name} found ${job.story.clues[job.clues.length - 1].replace(/^Found (it|her): /, '')} Inspector Ivy is amazed! 🔍`);
+    if (client.cases === 1 || client.cases % 3 === 0) this.npcs.headline(`Mystery solved! ${client.name} cracked the case of ${story.title}! Inspector Ivy is amazed! 🔍`);
     this.onDirty();
   }
 

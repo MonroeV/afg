@@ -52,6 +52,7 @@ import { DayNight } from './daynight.js';
 import { Editor } from './editor.js';
 import { CharacterClient, Gallery, Thumbnails } from './gallery.js';
 import { QuestHud, showTodo, pointTo } from './questui.js';
+import { MysteryUI } from './mysteryui.js';
 import { MAX_CHARACTERS } from './shared/characters.js';
 import { Hud, renderControls, CUSTOM_PAINT } from './hud.js';
 import {
@@ -1595,6 +1596,27 @@ net.on('car_hp', ({ id, hp, impact, fixer }) => {
 });
 // ---------- Residents' quests ----------
 const questHud = new QuestHud(scene);
+// 🔍 Inspector Ivy's cases (since v1.30): the clue to find, and the scenes (mysteryui.js).
+const mystery = new MysteryUI({
+  scene, camera, sounds, effects,
+  get world() { return world; },
+  send: msg => net.send(msg),
+  myLook: () => settings.look,
+  // A scene started (you stand still, and the screen's just the scene), or it's all over.
+  onBusy: busy => {
+    keys.clear();
+    document.body.classList.toggle('cutscene', busy);
+    if (!busy && inGame && !locked) starting = true; // (a click or a key carries on playing)
+    updateOverlays();
+  },
+  // Solved! (After the last scene.)
+  coins: ({ coins }) => {
+    sounds.coin();
+    effects.sparkle(player.pos.x, player.pos.y + 1, player.pos.z, 60);
+    effects.heartsAt(player.pos.x, player.pos.y + 2, player.pos.z, 8);
+    hud.toast(`🔍🎉 Case closed! +${coins} 🪙`);
+  },
+});
 net.on('quest', info => questHud.set(info));
 net.on('quest_done', ({ coins, type }) => {
   sounds.coin();
@@ -2048,9 +2070,9 @@ function goFullscreen() {
 
 function updateOverlays() {
   if (locked || !inGame) starting = false;
-  $('tap-to-play').classList.toggle('hidden', !starting || idle.kicked || !!conn);
+  $('tap-to-play').classList.toggle('hidden', !starting || idle.kicked || !!conn || mystery.busy);
   const wasPaused = !$('pause').classList.contains('hidden');
-  $('pause').classList.toggle('hidden', starting || !inGame || locked || inventoryOpen || hud?.chatOpen || editorOpen || galleryOpen || shopOpen || book?.open || !!familyEdit || !!signOpen || !!askOpen || !!elevators?.panel || !!guestPanel || !!petMenu?.open || !!cards?.open || !!gameUI?.pickerOpen || !!weatherPicker?.open || !!library?.open || !!lunchbox?.open || !!hopper?.open || !!palAsk?.open || !!guardAsk?.open || !!garage?.isOpen || !!conn || idle.kicked);
+  $('pause').classList.toggle('hidden', starting || !inGame || locked || mystery.busy || inventoryOpen || hud?.chatOpen || editorOpen || galleryOpen || shopOpen || book?.open || !!familyEdit || !!signOpen || !!askOpen || !!elevators?.panel || !!guestPanel || !!petMenu?.open || !!cards?.open || !!gameUI?.pickerOpen || !!weatherPicker?.open || !!library?.open || !!lunchbox?.open || !!hopper?.open || !!palAsk?.open || !!guardAsk?.open || !!garage?.isOpen || !!conn || idle.kicked);
   $('inventory').classList.toggle('hidden', !inventoryOpen);
   if (!wasPaused && !$('pause').classList.contains('hidden')) pauseTodo();
 }
@@ -2644,6 +2666,7 @@ let useCooldown = 0;
 
 window.addEventListener('keydown', e => {
   if (!inGame || hud.chatOpen || editorOpen || galleryOpen || signOpen || askOpen) return;
+  if (mystery.key(e)) return; // (a mystery's scene: on to the next line, or skip it)
   if (toddler.key(e)) return; // (Little Kid Mode: only walking, hopping and fun: no menus)
   if (guestPanel) {
     if (e.code === 'Escape') closeGuestList(false);
@@ -2821,6 +2844,7 @@ window.addEventListener('blur', () => {
 
 // Turning your head (or the camera, in a vehicle) with the mouse or a finger.
 function lookBy(dx, dy) {
+  if (mystery.busy) return; // (a scene: the camera's the scene's)
   const sens = 0.0022 * settings.sensitivity;
   if (toddler.on && !riding()) return player.look(toddler.look(dx), toddler.tilt(dy), sens); // (gently, and only a little up and down)
   if (riding()) {
@@ -2883,6 +2907,7 @@ if (touch) {
 }
 canvas.addEventListener('mousedown', e => {
   if (!locked) return;
+  if (mystery.next()) return; // (a mystery's scene: on to the next line)
   if (myCar) {
     if (!myCar.spec.flying) honk();
     return;
@@ -4668,6 +4693,7 @@ const setText = (el, text) => el.textContent !== text && (el.textContent = text)
 jobRow('.todo-quit').addEventListener('click', () => {
   const icon = jobIcon(job?.kind);
   net.send({ t: 'job_quit' });
+  if (job?.kind === 'detective') mystery.quit();
   endJob();
   hud.toast(`${icon} Job given up`);
 });
@@ -4677,7 +4703,7 @@ document.getElementById('todo').append(jobBanner);
 function showJobRow() {
   jobRow('.todo-icon').textContent = jobIcon(job.kind);
   jobRow('.todo-what').textContent = job.kind === 'courier' ? `Deliver package ${job.stop} of ${job.of} to the 📦 house`
-    : job.kind === 'detective' ? `Find clue ${job.clue} of ${job.of} near ${job.icon} ${job.name}`
+    : job.kind === 'detective' ? (job.accuse ? 'Go back to the ❓ and say who did it!' : `Find clue ${job.clue} of ${job.of} near ${job.icon} ${job.name}`)
       : 'Take the pizza to the 🍕 house';
   jobRow('.todo-pay').textContent = job.reward ? `🪙 ${job.reward}` : '';
   jobBanner.classList.remove('hidden');
@@ -4737,15 +4763,16 @@ net.on('job', msg => {
       hud.toast(`📦 ${msg.of} packages to deliver! All in ${Math.floor(msg.left / 60)}:${String(msg.left % 60).padStart(2, '0')} for +${msg.bonus} 🪙 extra`);
     }
   } else if (kind === 'detective') {
-    // 🔍 The next clue: which place, and (no marker) a warmer/colder meter.
-    job = { kind, x, z, place: msg.place, icon: msg.icon, name: msg.name, clue: msg.clue, of: msg.of, sent: false, glint: 0 };
-    if (msg.found) {
+    // 🔍 A case (since v1.30, a whole story: mysteryui.js plays its scenes and shows the clue).
+    job = { kind, x, z, place: msg.place, icon: msg.icon, name: msg.name, clue: msg.clue, of: msg.of, accuse: !!msg.accuse, sent: false };
+    if (msg.next) {
       sounds.magic();
       effects.sparkle(player.pos.x, player.pos.y + 1, player.pos.z, 30);
-      hud.toast(`🔍 ${msg.found}  Next clue: near ${msg.icon} ${msg.name}`);
-    } else if (!again) {
+      mystery.found(msg, player);
+    } else if (again) mystery.resume(msg);
+    else {
       sounds.magic();
-      hud.toast(`${msg.storyIcon} ${msg.story} 🔍 First clue: near ${msg.icon} ${msg.name}`);
+      mystery.start(msg, player);
     }
   } else {
     job = { x, z, reward, par, start: performance.now(), sent: false };
@@ -4757,7 +4784,8 @@ net.on('job', msg => {
   }
   showJobRow();
 });
-net.on('job_done', ({ coins, fast, kind, total, found }) => {
+net.on('job_done', msg => {
+  const { coins, fast, kind, total } = msg;
   const at = player.pos;
   effects.sparkle(at.x, at.y + 1, at.z, kind ? 60 : 30);
   sounds.coin();
@@ -4765,14 +4793,15 @@ net.on('job_done', ({ coins, fast, kind, total, found }) => {
     if (fast) effects.heartsAt(at.x, at.y + 2, at.z, 8);
     hud.toast(fast ? `📦🏁 All delivered, in time! +${coins} 🪙 (${total} 🪙 in all) 🎉` : `📦🏁 All delivered! +${coins} 🪙 (${total} 🪙 in all)`);
   } else if (kind === 'detective') {
+    // (After they own up: mysteryui.js plays that, then says how many coins.)
     sounds.party?.();
-    hud.toast(`🔍🎉 Mystery solved! ${found} +${coins} 🪙`);
+    mystery.solved(msg, player);
   } else hud.toast(fast ? `🍕 Delivered, and fast! +${coins} coins (with a tip)! Get another one at the Pizza Palace.` : `🍕 Delivered! +${coins} coins. Get another one at the Pizza Palace.`);
   endJob();
 });
 
-// 🔍 How close the clue is: 🧊 cold, ❄️, 🌤️ warm, 🔥 hot.
-const caseMeter = d => (d > 30 ? '🧊 cold: look around' : d > 15 ? '❄️ cool' : d > 6 ? '🌤️ warm!' : '🔥 hot! It\'s right here');
+// 🔍 Not that one! They say why (and you can guess again).
+net.on('case_wrong', msg => mystery.wrong(msg));
 
 function updateJob(dt, time) {
   if (!job) return;
@@ -4780,15 +4809,18 @@ function updateJob(dt, time) {
     jobMarker.visible = false;
     const toPlace = Math.hypot(player.pos.x - job.place[0], player.pos.z - job.place[1]);
     const d = Math.hypot(player.pos.x - job.x, player.pos.z - job.z);
-    // (Far away, the arrow points to the place; close by, it's warmer and colder.)
-    pointTo(jobArrow, jobFar, toPlace > 60 ? job.place[0] : null, job.place[1], player, camera);
-    setText(jobHow, toPlace > 60 ? '' : caseMeter(d));
-    // (Right close: a little glint where it is.)
-    if (d < 6 && (job.glint -= dt) <= 0) {
-      job.glint = 0.6;
-      effects.sparkle(job.x, 0.3, job.z, 4);
+    // (Far away, the arrow points to the place; close by, straight to the clue: a big glowing
+    // thing under a ❓, with a beam of light.)
+    const far = toPlace > 60 && d > 40;
+    pointTo(jobArrow, jobFar, far ? job.place[0] : job.x, far ? job.place[1] : job.z, player, camera, 2);
+    setText(jobHow, far ? '' : job.accuse ? '🔍 Everybody\'s waiting!' : '🔍 Look for the ❓');
+    if (mystery.busy) return;
+    // (Back after the scenes were cut short: everybody gathers again.)
+    if (job.accuse) {
+      if (d < 6) mystery.lineup(undefined, player);
+      return;
     }
-    if (d < 2 && !job.sent) {
+    if (d < 2.5 && !job.sent) {
       job.sent = true;
       net.send({ t: 'job_done' });
       setTimeout(() => job && (job.sent = false), 2000);
@@ -7159,6 +7191,12 @@ function vanSleepView(car) {
 }
 
 function updateCamera(dt) {
+  // A mystery's scene: its own camera.
+  if (mystery.view(camera, dt)) {
+    camera.fov += (fov() - camera.fov) * Math.min(1, dt * 8);
+    camera.updateProjectionMatrix();
+    return;
+  }
   // Watching through a spy camera, or flying a drone.
   if (agency.view(camera, dt, player.pitch, player.yaw)) {
     camera.fov += (fov() - camera.fov) * Math.min(1, dt * 8);
@@ -7299,7 +7337,7 @@ function frame(timestamp) {
   timer.update(timestamp);
   const dt = Math.min(timer.getDelta(), 0.05);
   const time = timer.getElapsed();
-  const active = locked && !hud.chatOpen;
+  const active = locked && !hud.chatOpen && !mystery.busy;
   // Keys held on the keyboard, plus the ones the touch joystick and pads are pressing.
   const held = touch?.enabled ? new Set([...keys, ...touch.keys]) : keys;
   if (touch) {
@@ -7624,6 +7662,7 @@ function frame(timestamp) {
     seasonLook.update(dt, worldDay, sky.time, player.pos);
     weatherMast?.update(dt, time);
     updateJob(dt, time);
+    mystery.update(dt, time, player);
     updateFishing(dt, time);
     updateDumpTruck(dt);
     touch?.showSleep(!!bedVehicle());
@@ -7675,7 +7714,7 @@ function frame(timestamp) {
 
     // Our own body, seen in the third-person views.
     // (Getting into bed, you see yourself once the camera has pulled back out of your head.)
-    myBody.root.visible = riding() ? carView !== 0 : agency.active === 'drone' || agency.active === 'cams' || (viewMode !== 0 && !elevators.riding) || camSleepK > 0.3;
+    myBody.root.visible = mystery.busy ? false : riding() ? carView !== 0 : agency.active === 'drone' || agency.active === 'cams' || (viewMode !== 0 && !elevators.riding) || camSleepK > 0.3;
     myBody.seat = riding() ? cars.seat(riding(), mySeat()) : null;
     myBody.size = player.size ?? 1;
     myBody.petAboard = (rv.inside && !!rv.car.driver) || elevators.riding; // (your pet comes along in the RV while it's driven, and in elevators)
@@ -7838,6 +7877,10 @@ function frame(timestamp) {
   // (On the lower settings, people far off aren't drawn: each is a lot of little parts.)
   const peopleView = (quality().people || Infinity) ** 2;
   for (const a of npcs.values()) showPerson(a, peopleView);
+  for (const id of mystery.hiddenIds) { // (acting in a scene: their stand-in is)
+    const a = npcs.get(id);
+    if (a) a.root.visible = false;
+  }
   for (const a of avatars.list.values()) showPerson(a, peopleView);
   gameUI.update(); // (the game's countdown)
   if (inGame) {
@@ -7941,7 +7984,7 @@ function frame(timestamp) {
     renderer.clear();
     renderer.render(scene, camera);
   }
-  if (firstPerson && !photoPending) {
+  if (firstPerson && !photoPending && !mystery.busy) {
     renderer.clearDepth();
     renderer.render(view.scene, view.camera);
   }
@@ -7959,7 +8002,7 @@ load();
 
 // Handy for poking at the game from the browser console.
 window.buildzone = {
-  toddler, setToddler, lookBy,
+  toddler, setToddler, lookBy, mystery,
   tvs, news, newsCam, farCull, keys, getOut, playHopper, startSlide, slideChain, trainTimes,
   get loopExpress() { return loopExpress; },
   get minimap() { return minimap; },
