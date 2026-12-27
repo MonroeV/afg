@@ -51,7 +51,7 @@ import { PetNav } from './petmove.js';
 import { DayNight } from './daynight.js';
 import { Editor } from './editor.js';
 import { CharacterClient, Gallery, Thumbnails } from './gallery.js';
-import { QuestHud } from './questui.js';
+import { QuestHud, showTodo, pointTo } from './questui.js';
 import { MAX_CHARACTERS } from './shared/characters.js';
 import { Hud, renderControls, CUSTOM_PAINT } from './hud.js';
 import {
@@ -1599,12 +1599,12 @@ net.on('quest', info => questHud.set(info));
 net.on('quest_done', ({ coins, type }) => {
   sounds.coin();
   sounds.magic();
-  hud.toast(`${{ deliver: '📦', fetch: '🎁', visit: '📍' }[type] || '💌'} ✓   🪙 +${coins}`);
+  hud.toast(`${{ deliver: '📦', fetch: '🎁', visit: '📍' }[type] || '💌'} Job done! +${coins} 🪙`);
   effects.heartsAt(player.pos.x, player.pos.y + 1.6, player.pos.z);
 });
 net.on('quest_visited', () => {
   sounds.magic();
-  hud.toast('📍 ✓');
+  hud.toast('📍 Seen it! Now go back and tell them 💬');
   effects.sparkle(player.pos.x, player.pos.y + 1, player.pos.z, 30);
 });
 
@@ -4598,23 +4598,36 @@ function renderLive(dt, time, viewDist, busy = false) {
 
 // Since v1.19 the same banner and marker do Dash's 📦 courier routes (a stop at a time, against
 // the clock) and Inspector Ivy's 🔍 mysteries (no marker: a warmer/colder meter finds the clue).
+// Since v1.28 it's a row in the 📋 To do list, in words (what to do, which way, how long, the pay)
+// instead of a strip of pictures that sat on top of the residents' quest card.
 let job = null; // { kind, x, z, reward, par, start, sent, ... }
 const jobBanner = document.createElement('div');
 jobBanner.id = 'job';
-jobBanner.className = 'hidden';
-const jobText = document.createElement('span');
-const jobQuit = document.createElement('button');
-jobQuit.textContent = '✕';
-jobQuit.title = 'Give up this job';
-jobQuit.addEventListener('click', () => {
+jobBanner.className = 'todo-row hidden';
+jobBanner.innerHTML = '<span class="todo-icon"></span><span class="todo-body"><span class="todo-what"></span>'
+  + '<span class="todo-sub"><span class="todo-arrow">⬆</span><span class="todo-far"></span><span class="todo-how"></span></span></span>'
+  + '<span class="todo-pay"></span><button class="todo-quit" title="Give up this job">✕</button>';
+const jobRow = sel => jobBanner.querySelector(sel);
+const [jobArrow, jobFar, jobHow] = ['.todo-arrow', '.todo-far', '.todo-how'].map(jobRow);
+const setText = (el, text) => el.textContent !== text && (el.textContent = text);
+jobRow('.todo-quit').addEventListener('click', () => {
   const icon = jobIcon(job?.kind);
   net.send({ t: 'job_quit' });
   endJob();
-  hud.toast(`${icon} ✕`);
+  hud.toast(`${icon} Job given up`);
 });
 const jobIcon = kind => (kind === 'courier' ? '📦' : kind === 'detective' ? '🔍' : '🍕');
-jobBanner.append(jobText, jobQuit);
-document.getElementById('hud').append(jobBanner);
+document.getElementById('todo').append(jobBanner);
+// What the row says (not every frame: updateJob does the arrow, distance and clock).
+function showJobRow() {
+  jobRow('.todo-icon').textContent = jobIcon(job.kind);
+  jobRow('.todo-what').textContent = job.kind === 'courier' ? `Deliver package ${job.stop} of ${job.of} to the 📦 house`
+    : job.kind === 'detective' ? `Find clue ${job.clue} of ${job.of} near ${job.icon} ${job.name}`
+      : 'Take the pizza to the 🍕 house';
+  jobRow('.todo-pay').textContent = job.reward ? `🪙 ${job.reward}` : '';
+  jobBanner.classList.remove('hidden');
+  showTodo();
+}
 
 const jobMarker = (() => {
   const g = new THREE.Group();
@@ -4650,6 +4663,7 @@ function endJob() {
   job = null;
   jobMarker.visible = false;
   jobBanner.classList.add('hidden');
+  showTodo();
 }
 
 net.on('job', msg => {
@@ -4657,15 +4671,15 @@ net.on('job', msg => {
   if (!Number.isFinite(x) || !Number.isFinite(z)) return;
   if (kind === 'courier') {
     // 📦 The next stop on the route (and the route's clock: msg.left seconds).
-    job = { kind, x, z, reward, stop: msg.stop, of: msg.of, end: performance.now() + (msg.left || 0) * 1000, sent: false };
+    job = { kind, x, z, reward, bonus: msg.bonus, stop: msg.stop, of: msg.of, end: performance.now() + (msg.left || 0) * 1000, sent: false };
     jobMarker.setIcon('📦');
     if (msg.delivered) {
       sounds.coin();
       effects.sparkle(player.pos.x, player.pos.y + 1, player.pos.z, 20);
-      hud.toast(`📦✅ +${msg.delivered} 🪙 ➡️ ${msg.stop}/${msg.of}`);
+      hud.toast(`📦 Delivered! +${msg.delivered} 🪙  Next: package ${msg.stop} of ${msg.of}`);
     } else if (!again) {
       sounds.magic();
-      hud.toast(`📦 ${msg.of} 🏠 ⏱ ${Math.floor(msg.left / 60)}:${String(msg.left % 60).padStart(2, '0')} → +${msg.bonus} 🪙!`);
+      hud.toast(`📦 ${msg.of} packages to deliver! All in ${Math.floor(msg.left / 60)}:${String(msg.left % 60).padStart(2, '0')} for +${msg.bonus} 🪙 extra`);
     }
   } else if (kind === 'detective') {
     // 🔍 The next clue: which place, and (no marker) a warmer/colder meter.
@@ -4673,10 +4687,10 @@ net.on('job', msg => {
     if (msg.found) {
       sounds.magic();
       effects.sparkle(player.pos.x, player.pos.y + 1, player.pos.z, 30);
-      hud.toast(`🔍 ${msg.found} ➡️ ${msg.icon} ${msg.name}`);
+      hud.toast(`🔍 ${msg.found}  Next clue: near ${msg.icon} ${msg.name}`);
     } else if (!again) {
       sounds.magic();
-      hud.toast(`${msg.storyIcon} ${msg.story} 🔍 ➡️ ${msg.icon} ${msg.name}`);
+      hud.toast(`${msg.storyIcon} ${msg.story} 🔍 First clue: near ${msg.icon} ${msg.name}`);
     }
   } else {
     job = { x, z, reward, par, start: performance.now(), sent: false };
@@ -4686,7 +4700,7 @@ net.on('job', msg => {
       hud.toast(`🍕 Take this pizza to the house with the 🍕 marker! (${reward} coins, and a tip if you're quick)`);
     }
   }
-  jobBanner.classList.remove('hidden');
+  showJobRow();
 });
 net.on('job_done', ({ coins, fast, kind, total, found }) => {
   const at = player.pos;
@@ -4694,16 +4708,16 @@ net.on('job_done', ({ coins, fast, kind, total, found }) => {
   sounds.coin();
   if (kind === 'courier') {
     if (fast) effects.heartsAt(at.x, at.y + 2, at.z, 8);
-    hud.toast(fast ? `📦🏁 ⏱✅ +${coins} 🪙 (🎉 ${total} 🪙)` : `📦🏁 +${coins} 🪙 (${total} 🪙, ⏱❌)`);
+    hud.toast(fast ? `📦🏁 All delivered, in time! +${coins} 🪙 (${total} 🪙 in all) 🎉` : `📦🏁 All delivered! +${coins} 🪙 (${total} 🪙 in all)`);
   } else if (kind === 'detective') {
     sounds.party?.();
-    hud.toast(`🔍🎉 ${found} +${coins} 🪙`);
+    hud.toast(`🔍🎉 Mystery solved! ${found} +${coins} 🪙`);
   } else hud.toast(fast ? `🍕 Delivered, and fast! +${coins} coins (with a tip)! Get another one at the Pizza Palace.` : `🍕 Delivered! +${coins} coins. Get another one at the Pizza Palace.`);
   endJob();
 });
 
 // 🔍 How close the clue is: 🧊 cold, ❄️, 🌤️ warm, 🔥 hot.
-const caseMeter = d => (d > 30 ? '🧊' : d > 15 ? '❄️' : d > 6 ? '🌤️' : '🔥');
+const caseMeter = d => (d > 30 ? '🧊 cold: look around' : d > 15 ? '❄️ cool' : d > 6 ? '🌤️ warm!' : '🔥 hot! It\'s right here');
 
 function updateJob(dt, time) {
   if (!job) return;
@@ -4711,7 +4725,9 @@ function updateJob(dt, time) {
     jobMarker.visible = false;
     const toPlace = Math.hypot(player.pos.x - job.place[0], player.pos.z - job.place[1]);
     const d = Math.hypot(player.pos.x - job.x, player.pos.z - job.z);
-    jobText.textContent = `🔍 ${job.clue}/${job.of} · ${job.icon} ${job.name} · ${toPlace > 60 ? `🗺️ ${Math.round(toPlace)} m` : caseMeter(d)}`;
+    // (Far away, the arrow points to the place; close by, it's warmer and colder.)
+    pointTo(jobArrow, jobFar, toPlace > 60 ? job.place[0] : null, job.place[1], player, camera);
+    setText(jobHow, toPlace > 60 ? '' : caseMeter(d));
     // (Right close: a little glint where it is.)
     if (d < 6 && (job.glint -= dt) <= 0) {
       job.glint = 0.6;
@@ -4735,8 +4751,9 @@ function updateJob(dt, time) {
   const d = Math.hypot(player.pos.x - job.x, player.pos.z - job.z);
   const left = job.kind === 'courier' ? Math.max(0, (job.end - performance.now()) / 1000) : Math.max(0, job.par - (performance.now() - job.start) / 1000);
   const clock = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
-  if (job.kind === 'courier') jobText.textContent = `📦 ${job.stop}/${job.of} · ${Math.round(d)} m · ${left > 0 ? `⏱ ${clock}` : '⏱❌'}`;
-  else jobText.textContent = `🍕 Deliver the pizza: ${Math.round(d)} m · ${left > 0 ? `⏱ ${clock} for a tip` : 'no tip now, but they\'re still hungry!'}`;
+  pointTo(jobArrow, jobFar, job.x, job.z, player, camera, 3);
+  if (job.kind === 'courier') setText(jobHow, left > 0 ? `⏱ ${clock} left for +${job.bonus || 0} 🪙 extra` : '⏱ too late for the extra');
+  else setText(jobHow, left > 0 ? `⏱ ${clock} for a tip` : 'no tip now, but they\'re still hungry!');
   if (d < 3 && Math.abs(player.pos.y - ground) < 3 && !job.sent) {
     job.sent = true;
     net.send({ t: 'job_done' });

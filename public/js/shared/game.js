@@ -4756,7 +4756,7 @@ export class GameRoom {
 
   // Already on another job: finish it (or give it up) first.
   busyWith(client, job) {
-    client.send({ t: 'chat', system: true, text: `${job.kind === 'courier' ? '📦' : job.kind === 'detective' ? '🔍' : '🍕'} ⏳ ➡️ ✅ / ✕` });
+    client.send({ t: 'chat', system: true, text: `${job.kind === 'courier' ? '📦' : job.kind === 'detective' ? '🔍' : '🍕'} Finish the job on your 📋 To do list first (or ✕ to give up)` });
     if (job.kind) client.send({ t: 'job', ...this.jobView(job), again: true });
   }
 

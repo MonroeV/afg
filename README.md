@@ -337,6 +337,20 @@ customize your character, drive cars, build anything and play with friends.
     the shop is a café; the treehouse, igloo and pagoda have lamps, teddies and cushions; the
     pirate ship has treasure. Blueprints build them the same way.
   - A door's two halves and a bed's two ends always go in together.
+- **📋 A To do list for your jobs** (since v1.28):
+  - Every job you're doing is listed in one panel on the left, under your coins:
+    - the residents' quests;
+    - Chef Rosa's pizza;
+    - Dash's courier routes;
+    - Inspector Ivy's mysteries.
+  - Each row has a big picture, what to do in plain words (for example "Take this package to
+    👵 Grandma Rose", or "Bring 👴 Grandpa Joe a Sunflower: buy one at 🌻 Green Thumb Garden
+    Center"), an arrow pointing the way with how far it is, the clock, and the pay.
+  - Jobs have a ✕ to give up.
+  - The pizza banner and the quest card used to sit on top of each other. Badge pops now line up
+    under the list.
+  - The job messages (starting, each delivery, each clue, finishing) say what happened in words.
+  - Hidden in Little Kid Mode.
 - **🧸 Bigger Little Kid Mode builds, full of furniture** (since v1.27):
   - Every building is about twice the size and has more rooms:
     - the house has two floors with stairs, a living room, a kitchen table for four and a bedroom
@@ -1740,7 +1754,7 @@ public/
     pictures.js        The paintings, posters and whiteboards (drawn in code)
     petmove.js         How pets find their way around and move (jumps, ladders, no walls)
     elevator.js        Riding elevators: the cab, the ride, and the panel of floor buttons
-    questui.js         The quest card, its arrow, and the markers over people's heads
+    questui.js         The 📋 To do list's quest row, its arrows, and the markers over heads
     badges.js          The badge book (the clubs), the task pops and the badge celebration
     spy.js             The Secret Agency on your screen: spy cameras, radar, drones, lasers, goggles
     shop.js            The Luxe Store's window

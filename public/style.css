@@ -567,13 +567,6 @@ button.secondary {
   transition: transform 0.15s;
 }
 #coins.bump { transform: scale(1.25); }
-#job {
-  position: absolute; top: 132px; left: 14px; display: flex; align-items: center; gap: 8px; padding: 5px 6px 5px 12px;
-  border-radius: 12px; background: rgba(120, 40, 0, 0.7); border: 2px solid #ffa030; font-size: 15px; font-weight: 800;
-  color: #fff3d6; text-shadow: 0 1px 2px #000; pointer-events: auto; white-space: nowrap;
-}
-#job button { border: none; border-radius: 8px; background: rgba(0, 0, 0, 0.35); color: #fff; font-weight: 900; cursor: pointer; padding: 2px 8px; }
-body.touch #job { top: 92px; left: 8px; font-size: 12px; }
 body.touch #purse { top: 62px; left: 8px; }
 body.touch #coins, body.touch #badge-chip { font-size: 14px; }
 .shop-panel { width: min(820px, 100%); max-height: 100%; overflow-y: auto; }
@@ -879,7 +872,7 @@ body.touch .hunger-bar:not(.big) { width: 38px; }
 .lunch-foods button:disabled { opacity: 0.5; }
 .lunch-foods .big, .lunch-empty .big { font-size: 42px; line-height: 1; }
 .lunch-empty { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 24px; padding: 10px; }
-#badge-pops { position: absolute; top: 132px; left: 14px; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
+#badge-pops { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; pointer-events: none; }
 .badge-pop {
   padding: 4px 12px; border-radius: 14px; background: var(--c); color: #fff; font-size: 20px; font-weight: 900;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
@@ -949,19 +942,43 @@ body.touch .hunger-bar:not(.big) { width: 38px; }
 @keyframes win-up { from { transform: translateY(20px); opacity: 0; } }
 @keyframes win-spin { to { transform: rotate(360deg); } }
 
-/* ---------- Residents' quests ---------- */
-#quest-card {
-  position: absolute; top: 132px; left: 14px; display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 14px;
-  background: rgba(236, 64, 122, 0.85); border: 2px solid #fff; color: #fff; font-size: 17px; font-weight: 900;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3); max-width: 70vw; white-space: nowrap;
+/* ---------- The 📋 To do list (since v1.28): every job in one place, in words ---------- */
+/* (Under the coins; badge pops line up below it, so nothing lands on top of anything else.) */
+#left-stack {
+  position: absolute; top: 132px; left: 14px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+  max-width: min(540px, 62vw); pointer-events: none;
 }
-#quest-card.hidden { display: none; }
-#quest-arrow { display: inline-block; font-size: 20px; transition: transform 0.15s; }
-#quest-far { font-size: 12px; opacity: 0.85; }
-#quest-far:not(:empty)::after { content: 'm'; }
-.quest-pay { color: #fff59d; }
-body.touch #quest-card { top: 96px; left: 8px; font-size: 13px; }
-#badge-pops { top: 172px; }
+#todo {
+  display: flex; flex-direction: column; gap: 5px; padding: 6px 8px 8px; border-radius: 14px;
+  background: rgba(16, 22, 40, 0.8); border: 2px solid rgba(255, 255, 255, 0.35); color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3); pointer-events: auto;
+}
+#todo.hidden, .todo-row.hidden { display: none; }
+.todo-title { font-size: 13px; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.75; }
+.todo-row {
+  display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08); border-left: 5px solid var(--c, #ffa030);
+}
+#quest-card { --c: #ec407a; }
+.todo-icon { font-size: 28px; line-height: 1; }
+.todo-body { flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.todo-what { font-size: 16px; font-weight: 800; line-height: 1.2; }
+.todo-sub { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; font-weight: 700; opacity: 0.9; }
+.todo-sub:empty, .todo-how:empty, .todo-far:empty { display: none; }
+.todo-arrow { display: inline-block; font-size: 17px; color: #ffd54f; transition: transform 0.15s; }
+.todo-pay { margin-left: auto; font-size: 16px; font-weight: 900; color: #fff59d; white-space: nowrap; }
+.todo-pay:empty { display: none; }
+/* (Not the big menu button: a little ✕ at the end of the row.) */
+.todo-quit {
+  flex: none; width: auto; margin: 0; padding: 5px 9px; border-radius: 8px; background: rgba(0, 0, 0, 0.35); box-shadow: none;
+  color: #fff; font: 900 14px/1 inherit; letter-spacing: 0;
+}
+.todo-quit:active { transform: scale(0.9); box-shadow: none; }
+body.touch #left-stack { top: 92px; left: 8px; max-width: 62vw; }
+body.touch #todo { padding: 6px 8px 8px; }
+body.touch .todo-icon { font-size: 22px; }
+body.touch .todo-what { font-size: 13px; }
+body.touch .todo-sub { font-size: 11px; }
 
 /* ---------- Your family ---------- */
 .family-panel { width: min(640px, 100%); }
@@ -1142,7 +1159,7 @@ body.touch #quest-card { top: 96px; left: 8px; font-size: 13px; }
 
 /* In Little Kid Mode: only the fun bits on the screen, and a giant Play button when paused
    (a click anywhere plays again). */
-body.toddler #hotbar, body.toddler #target-hint, body.toddler #quest-card, body.toddler #chat,
+body.toddler #hotbar, body.toddler #target-hint, body.toddler #todo, body.toddler #chat,
 body.toddler #car-help, body.toddler #item-name, body.toddler #gear-hud { display: none !important; }
 body.toddler #pause .panel > :not(#resume):not(.toddler-toggle):not(.toddler-only) { display: none; }
 .toddler-only { display: none; }
