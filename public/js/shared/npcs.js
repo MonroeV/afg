@@ -309,7 +309,7 @@ export const NPCS = [
     id: -90, place: 'library_desk', name: 'Ms. Page', title: 'Ms. Page 📚', roam: 1.5, library: true,
     look: { face: 'smile', hair: 'topbun', hat: 'none', shirt: 'dress', pants: 'skirt', extra: 'none', skin: '#c68642', hairColor: '#5d4037', hatColor: '#000000', shirtColor: '#7e57c2', shirtColor2: '#ffffff', pantsColor: '#4527a0', shoesColor: '#3e2723', extraColor: '#212121' },
     hello: n => [`Welcome to the library, ${n}! 📚`, `Hello ${n}! Looking for a good book? 📖`],
-    tips: ['👻 Shh... someone reads in here at night! 🌙', '📚📖🤫', 'Right-click me to borrow a book! 📖', 'You can borrow 3 books at a time. 📚', 'Have you been up to the loft? 🪜', 'The book about the tiny ant is my favorite! 🐜'],
+    tips: ['👻 Shh... someone reads in here at night! 🌙', '📚📖🤫', 'Right-click me to borrow a book! 📖', 'You can borrow 3 books at a time. 📚', 'Have you been up to the loft? 🪜', 'The book about the tiny ant is my favorite! 🐜', 'Have you read the one about the littlest giant? 🗻'],
   },
   {
     // Castle Brightstone: Queen Elara and King Roland by the throne (the queen runs the Royal

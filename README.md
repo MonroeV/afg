@@ -377,6 +377,11 @@ customize your character, drive cars, build anything and play with friends.
     the bottom.
     - A click, a tap or Space goes on to the next line; ⏭ (or Esc) skips the scene. You stand
       still while it's on, and only you see it.
+- **🗻 A new secret code: ginormous** (since v1.32): the opposite of teeny-weeny. Say the magic
+  words in the chat and you grow two and a half times as big: big strides, big jumps, a longer
+  reach for building, and you step right over a block. Doors and tunnels are too small for you
+  now. Say them again to shrink back. The words are in a new library book, *The Littlest Giant*
+  (and Ms. Page drops a hint).
 - **✈️ Bought aircraft show up right away, and you can find them** (since v1.31):
   - A helicopter, Sky Cub, airplane or jet bought at the hangar (or a skateboard or BMX from
     Sporty Sam's) now rolls out for everybody to see as soon as you buy it. Before, nobody saw it,
@@ -1365,6 +1370,10 @@ customize your character, drive cars, build anything and play with friends.
   through a one-block gap, and the whole world looks enormous. Only for you (nobody else sees any
   difference). The words again: back to your size, once there's room. (For grown-ups: they're
   `TINY_CODE` in `public/js/main.js`.)
+- **And its opposite: ginormous** 🗻 (since v1.32): 2.5 times your size, with big strides, big
+  jumps, a longer reach, and one-block steps. Only for you, like teeny-weeny. If there's no room
+  to grow, a 🧱🙅 toast says so. Read *The Littlest Giant* in the library to find the words. (For
+  grown-ups: they're `GIANT_CODE` in `public/js/main.js`.)
 - **Plays on phones and tablets** (held sideways): a joystick under your left thumb, drag to look,
   tap to build
 

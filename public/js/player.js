@@ -15,6 +15,7 @@ const GRAVITY = 28;
 const JUMP_SPEED = 9;
 const BOUNCE_SPEED = 19;
 const STEP_UP = 0.3; // walking into something this low (a step of some stairs), you step up onto it
+const GIANT_STEP = 1.05; // (ginormous: a whole block is just a step)
 const CROUCH_SPEED = 2.4;
 const BOOST_SPEED = 22; // speed pads
 const PARACHUTE_FALL = 3.2; // how fast you float down under a parachute
@@ -162,7 +163,7 @@ export class Player {
     } else if (this.skiOn(wish, keys, dt)) {
       // (Skiing: see skiOn.)
     } else {
-      const speed = (this.crouching ? CROUCH_SPEED : this.sprinting ? SPRINT_SPEED : WALK_SPEED) * (this.lightning ? LIGHTNING_SPEED : this.sneakers ? SNEAKER_SPEED : 1) * (this.hungerMul ?? 1) * (this.hurtMul ?? 1) * (this.explorerBoots ? 1.1 : 1) * (this.size < 1 ? 0.6 : 1); // (tiny: little steps; hungry: a bit slower; explorer's boots: a bit faster)
+      const speed = (this.crouching ? CROUCH_SPEED : this.sprinting ? SPRINT_SPEED : WALK_SPEED) * (this.lightning ? LIGHTNING_SPEED : this.sneakers ? SNEAKER_SPEED : 1) * (this.hungerMul ?? 1) * (this.hurtMul ?? 1) * (this.explorerBoots ? 1.1 : 1) * (this.size < 1 ? 0.6 : this.size > 1 ? 1.4 : 1); // (tiny: little steps; ginormous: big strides; hungry: a bit slower; explorer's boots: a bit faster)
       // Less control in the air, and almost none while flying out of a cannon (a jetpack
       // steers better).
       // (Ice is slippery: you slide about on it.)
@@ -174,7 +175,7 @@ export class Player {
       this.vel.x += (wish.x * speed + this.boost.x * push - this.vel.x) * k;
       this.vel.z += (wish.z * speed + this.boost.z * push - this.vel.z) * k;
       if (keys.has('Space') && this.onGround) {
-        this.vel.y = this.sneakers ? SNEAKER_JUMP : this.moonBoots ? MOON_JUMP : JUMP_SPEED;
+        this.vel.y = (this.sneakers ? SNEAKER_JUMP : this.moonBoots ? MOON_JUMP : JUMP_SPEED) * (this.size > 1 ? 1.3 : 1); // (ginormous: big jumps)
         this.onGround = false;
       }
     }
@@ -402,7 +403,7 @@ export class Player {
     }
     this.pos[axis] += allowed;
     // A little step in the way (stairs): up onto it, if there's room.
-    if (allowed !== d && canStep && stopper && !stopper.car && stopper[4] > this.pos.y + 1e-4 && stopper[4] - this.pos.y <= STEP_UP + 1e-4) {
+    if (allowed !== d && canStep && stopper && !stopper.car && stopper[4] > this.pos.y + 1e-4 && stopper[4] - this.pos.y <= (this.size > 1 ? GIANT_STEP : STEP_UP) + 1e-4) {
       const y0 = this.pos.y, a0 = this.pos[axis];
       this.pos.y = stopper[4] + 1e-4;
       this.pos[axis] += d - allowed;

@@ -4,7 +4,8 @@
 // books: read any of them there, or check out up to MAX_BOOKS to read anywhere (🎒, the Fun tab),
 // and bring them back to borrow others. The books themselves are below (BOOKS): a few short
 // pages each, a big picture and a line or two. One of them, about a tiny ant, has some magic
-// words in it (the teeny-weeny code: see TINY_CODE in main.js).
+// words in it (the teeny-weeny code: see TINY_CODE in main.js), and so does the one about the
+// littlest giant (GIANT_CODE, since v1.32).
 import { makeBlock, stack, SIGN, DOOR_TOP } from './blocks.js';
 import { findBigSite } from './airport.js';
 import { RING } from './outerlands.js';
@@ -22,6 +23,17 @@ export const BOOKS = [
       ['🐜🔍🚪', 'Tiny Ant shrank and shrank, and squeezed right under the door!'],
       ['🐜🐭🧀', 'She and Mouse had cheese and cake all afternoon. 🎉'],
       ['🤫💬', 'Psst! The magic words work for you too. Say them in the chat! Say them again to grow back.'],
+    ],
+  },
+  {
+    id: 'giant', icon: '🗻', title: 'The Littlest Giant', color: '#6d4c41', pages: [
+      ['🗻🗻🧍', 'Pip was a giant, but the littlest giant of all.'],
+      ['🍎🌳😟', 'The other giants picked apples from the tops of the trees. Pip could only reach the bottom.'],
+      ['🦉✨', 'A wise old owl said: "Stand up tall, and shout the magic words…"'],
+      ['📣', '"…GINORMOUS ME!"'],
+      ['🧍⬆️⬆️', 'Pip grew and grew, right up past the trees!'],
+      ['🍎🍎🍎😄', 'Pip picked apples for everyone. 🎉'],
+      ['🤫💬', 'Psst! The magic words work for you too. Say them in the chat! Say them again to shrink back.'],
     ],
   },
   {

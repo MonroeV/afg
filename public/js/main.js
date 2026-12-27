@@ -2414,14 +2414,38 @@ let canFly = false;
 // sends you to a book in the library, and the book has them (secrets.js).
 const TINY_CODE = 'teenyweenyme';
 const TINY = 0.34;
+// Ginormous (since v1.32): the other way, two and a half times your size. Big strides, big
+// jumps, a longer reach, and you step right over a block like it's a curb, but doors and
+// tunnels are too small for you now. Again: back to your size. Just for you, like teeny-weeny.
+// Its words are in a library book too: the one about the littlest giant (library.js).
+const GIANT_CODE = 'ginormousme';
+const GIANT = 2.5;
+
+// Change size, if there's room for it (shrinking always fits). Growing up against a wall, you're
+// nudged out from it a little (or up onto it), so you only need room nearby.
+// (Nearest first, so you're never nudged through a wall when there's room on this side of it.)
+const GROW_NUDGES = [];
+for (const dy of [0, 1, 2]) for (let dx = -1.5; dx <= 1.5; dx += 0.5) for (let dz = -1.5; dz <= 1.5; dz += 0.5) GROW_NUDGES.push([dx, dy, dz]);
+GROW_NUDGES.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+function resize(size) {
+  const was = player.size ?? 1;
+  player.size = size;
+  if (size <= was || !player.overlapsSomething()) return;
+  const p = player.pos, x0 = p.x, y0 = p.y, z0 = p.z;
+  for (const [dx, dy, dz] of GROW_NUDGES) {
+    p.set(x0 + dx, y0 + dy, z0 + dz);
+    if (!player.overlapsSomething()) return;
+  }
+  p.set(x0, y0, z0);
+  player.size = was;
+  hud.toast('🧱🙅');
+}
 
 function cheat(text) {
   const said = text.toLowerCase().replace(/[^a-z]/g, '');
-  if (said === TINY_CODE) {
-    if (player.size < 1) {
-      player.size = 1;
-      if (player.overlapsSomething()) player.size = TINY; // (no room to grow here)
-    } else player.size = TINY;
+  if (said === TINY_CODE || said === GIANT_CODE) {
+    const want = said === TINY_CODE ? TINY : GIANT;
+    resize((player.size ?? 1) === want ? 1 : want);
     sounds.magic();
     hud.addChat({ name: settings.name, color: settings.look?.shirtColor, text });
     return true;
@@ -7321,14 +7345,16 @@ function updateCamera(dt) {
     camera.position.copy(eye);
     camera.rotation.set(player.pitch, player.yaw, 0);
   } else if (viewMode === 1) {
-    const desired = eye.clone().addScaledVector(lookDir, -4).add(new THREE.Vector3(0, 0.5, 0));
+    const big = Math.max(1, player.size ?? 1); // (ginormous: the camera stands further back)
+    const desired = eye.clone().addScaledVector(lookDir, -4 * big).add(new THREE.Vector3(0, 0.5 * big, 0));
     camera.position.copy(avoidWalls(eye, desired));
     camera.rotation.set(player.pitch, player.yaw, 0);
   } else {
     const flat = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
-    const desired = eye.clone().addScaledVector(flat, 3.2).add(new THREE.Vector3(0, 0.3, 0));
+    const big = Math.max(1, player.size ?? 1);
+    const desired = eye.clone().addScaledVector(flat, 3.2 * big).add(new THREE.Vector3(0, 0.3 * big, 0));
     camera.position.copy(avoidWalls(eye, desired));
-    camera.lookAt(eye.x, eye.y - 0.4, eye.z);
+    camera.lookAt(eye.x, eye.y - 0.4 * big, eye.z);
   }
   // Glide over to the sleeping view (and back again when you get up).
   if (camSleepK > 0.002) {
@@ -7522,10 +7548,11 @@ function frame(timestamp) {
     hit = null;
     target = null;
     if (locked && !riding() && !sleeping) {
-      hit = world.raycast(eye, lookDir, REACH);
-      const carHit = cars.raycast(eye, lookDir, REACH);
-      const petHit = petRaycast(eye, lookDir, REACH);
-      const npcHit = npcRaycast(eye, lookDir, REACH);
+      const reach = REACH * Math.max(1, (player.size ?? 1) * 0.6); // (ginormous: long arms, to reach the ground from way up there)
+      hit = world.raycast(eye, lookDir, reach);
+      const carHit = cars.raycast(eye, lookDir, reach);
+      const petHit = petRaycast(eye, lookDir, reach);
+      const npcHit = npcRaycast(eye, lookDir, reach);
       const nearest = [carHit, petHit, npcHit].filter(Boolean).sort((a, b) => a.distance - b.distance)[0];
       if (nearest && (!hit || nearest.distance < hit.distance)) {
         target = nearest;
@@ -7767,7 +7794,7 @@ function frame(timestamp) {
     // (Getting into bed, you see yourself once the camera has pulled back out of your head.)
     myBody.root.visible = mystery.busy ? false : riding() ? carView !== 0 : agency.active === 'drone' || agency.active === 'cams' || (viewMode !== 0 && !elevators.riding) || camSleepK > 0.3;
     myBody.seat = riding() ? cars.seat(riding(), mySeat()) : null;
-    myBody.size = player.size ?? 1;
+    myBody.size = riding() ? Math.min(1, player.size ?? 1) : player.size ?? 1; // (a giant squeezes into the seat like anyone else)
     myBody.petAboard = (rv.inside && !!rv.car.driver) || elevators.riding; // (your pet comes along in the RV while it's driven, and in elevators)
     myBody.target.copy(player.pos);
     myBody.targetYaw = inBed() ? sleeping.yaw : player.yaw;
