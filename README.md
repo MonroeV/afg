@@ -337,6 +337,21 @@ customize your character, drive cars, build anything and play with friends.
     the shop is a café; the treehouse, igloo and pagoda have lamps, teddies and cushions; the
     pirate ship has treasure. Blueprints build them the same way.
   - A door's two halves and a bed's two ends always go in together.
+- **🧸 Bigger Little Kid Mode builds, full of furniture** (since v1.27):
+  - Every building is about twice the size and has more rooms:
+    - the house has two floors with stairs, a living room, a kitchen table for four and a bedroom
+      with two beds;
+    - the castle has corner towers with flags, a red carpet aisle and two feast tables;
+    - the tower has a different room on every floor;
+    - the barn has a hay loft;
+    - the palace has a chandelier, a piano, couches and paintings;
+    - the café has four tables;
+    - the treehouse has stairs up to a room with two beds;
+    - the windmill, lighthouse and rocket have rooms inside;
+    - the pirate ship has a captain's cabin, cannons and treasure.
+  - Floors are wood or carpet under the furniture, and there are paintings on the walls and
+    lights.
+  - Nothing from the Luxe Store is used, so builds never give away anything you'd pay for.
 - **🎨 The menu always comes first** (since v1.24): opening the game always starts at the menu,
   to pick or make a character, then Play. (Quick Resume, which jumped straight back into the game
   as whoever played last, is gone: a brother or sister could end up playing as someone else.)
