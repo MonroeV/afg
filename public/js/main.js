@@ -1220,7 +1220,7 @@ net.on('npcs', ({ list }) => {
   }
   for (const n of list) if (!npcs.has(n.id)) npcs.set(n.id, new Avatar(scene, { id: n.id, name: n.name, look: n.look }));
 });
-net.on('guests_open', ({ guests, skye }) => openGuestList(guests, skye));
+net.on('guests_open', ({ guests, skye, visit }) => openGuestList(guests, skye, visit));
 // A TOP SECRET file (and maybe Top Secret clearance).
 net.on('secret_file', ({ again, found, need, clear, left = [] }) => {
   if (again) return hud.toast(clear ? '🗂️ You\'ve read this one, agent. Your clearance is good!' : `🗂️ You've already found this one (${found} of ${need}). ${need - found} to go!`);
@@ -5819,10 +5819,10 @@ function spyTargets() {
 let guestPanel = null; // { names: Set } while it's open
 const guestClient = new CharacterClient();
 
-async function openGuestList(guests, skye = false) {
+async function openGuestList(guests, skye = false, visit = []) {
   keys.clear();
   unlock();
-  guestPanel = { picked: new Set(guests), skye: !!skye };
+  guestPanel = { picked: new Set(guests), skye: !!skye, visit: new Set(Array.isArray(visit) ? visit : []) };
   const list = $('guest-names');
   list.textContent = 'Loading…';
   $('guest-panel').classList.remove('hidden');
@@ -5859,7 +5859,7 @@ function showGuestNames(names) {
     box.type = 'checkbox';
     box.checked = guestPanel.picked.has(nameKey(name));
     box.addEventListener('change', () => (box.checked ? guestPanel.picked.add(nameKey(name)) : guestPanel.picked.delete(nameKey(name))));
-    label.append(box, name);
+    label.append(box, guestPanel.visit.has(nameKey(name)) ? `${name} 🚪` : name); // (🚪 just this visit: untick to end it)
     label.dataset.name = name;
     list.append(label);
   }

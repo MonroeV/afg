@@ -1547,7 +1547,7 @@ export class NpcCrew {
       const land = this.lands.find(l => l.key === n.def.land);
       if (land && land.key === nameKey(c.name)) {
         this.say(n, pickOne(['Yes, boss! Who gets in? 📋', 'Your guest list, boss! 🕶️']), true);
-        c.send({ t: 'guests_open', guests: land.guests, skye: !!this.room.wallets?.[land.key]?.letSkye });
+        c.send({ t: 'guests_open', guests: land.guests, visit: [...(this.room.passes?.get(land.key)?.keys() || [])], skye: !!this.room.wallets?.[land.key]?.letSkye }); // (visit: 🚪 just this visit)
       } else if (land && this.room.welcomeOn(land, c)) this.say(n, pickOne([`${c.name}! You're on the list. Come on in! ✅`, `Welcome, ${c.name}! ${land.owner} said you're a guest. 🫡`]), true);
       else if (land && this.room.clientNamed(land.key)) {
         // Not on the list: shall they ask the boss? (See guard_ask in game.js.)

@@ -4403,9 +4403,19 @@ export class GameRoom {
       if (!w.owned.includes('bodyguards')) return;
       const me = nameKey(client.name), before = w.guests || [];
       if (typeof skye === 'boolean') w.letSkye = skye;
-      w.guests = [...new Set(names.filter(n => typeof n === 'string').map(n => nameKey(cleanName(n))).filter(k => k && k !== me))].slice(0, 40);
-      client.send({ t: 'chat', system: true, text: w.guests.length ? `🛡️ Your bodyguards will let in: ${names.filter(n => typeof n === 'string').map(cleanName).filter(n => nameKey(n) !== me).slice(0, 40).join(', ')}.` : '🛡️ Your bodyguards won\'t let anybody in but you.' });
-      for (const k of before) if (!w.guests.includes(k)) this.unwelcomed.set(`${k}|${me}`, Date.now()); // (gently walked out, if they're there)
+      const picked = [...new Set(names.filter(n => typeof n === 'string').map(n => nameKey(cleanName(n))).filter(k => k && k !== me))].slice(0, 40);
+      // The list shows "just this visit" guests ticked too (they are let in), so: unticked loses
+      // the visit pass as well (it used to stay, and they came back ticked), and a visitor left
+      // ticked stays only a visitor rather than going on the list for good.
+      const pass = this.passes.get(me), now = Date.now(), gone = [];
+      if (pass) for (const [k, until] of pass) if (!picked.includes(k)) {
+        pass.delete(k);
+        if (until > now) gone.push(k);
+      }
+      if (pass && !pass.size) this.passes.delete(me);
+      w.guests = picked.filter(k => before.includes(k) || !this.passes.get(me)?.has(k));
+      client.send({ t: 'chat', system: true, text: picked.length ? `🛡️ Your bodyguards will let in: ${names.filter(n => typeof n === 'string').map(cleanName).filter(n => nameKey(n) !== me).slice(0, 40).join(', ')}.` : '🛡️ Your bodyguards won\'t let anybody in but you.' });
+      for (const k of [...before, ...gone]) if (!picked.includes(k)) this.unwelcomed.set(`${k}|${me}`, now); // (gently walked out, if they're there)
       this.onDirty();
       this.updateGuards();
     },

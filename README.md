@@ -377,6 +377,10 @@ customize your character, drive cars, build anything and play with friends.
     the bottom.
     - A click, a tap or Space goes on to the next line; ⏭ (or Esc) skips the scene. You stand
       still while it's on, and only you see it.
+- **🛡️ Guest list fix** (since v1.36): someone let in for 🚪 just this visit shows up ticked on
+  your guest list with a 🚪. Untick them and the visit's over: the guards walk them out. (Before,
+  they stayed ticked and stayed let in, whatever you did.) Left ticked, they're still just a
+  visitor, not on the list for good.
 - **🗺️ Map Warp, and fair tag** (since v1.35):
   - **🗺️ Map Warp (3000 🪙)**, a new superpower at Captain Comet's Hero HQ: click a spot on the
     big map and you warp there, once a minute. Not during a job, and it works in Little Kid Mode.
@@ -1192,7 +1196,8 @@ customize your character, drive cars, build anything and play with friends.
   start, she heads off to her next story. Tick "🎤 Skye Summers" on the guest list to let her in.
   - **Asking to come in** 🔔: right-click someone's bodyguard and they offer to ask the owner (if
     they're playing). The owner gets a little picture box: ✅📋 on the guest list, 🚪⏰ just this
-    visit (15 minutes), ❌ no, or 🔕 stop asking me (remembered). The bodyguard tells you the
+    visit (15 minutes: they show ticked with a 🚪 on your guest list; untick to end it early), ❌ no,
+    or 🔕 stop asking me (remembered). The bodyguard tells you the
     answer. No spamming: one question at a time (for the asker and for the owner), not again for
     2 minutes (10 after a no), and the owner has 45 seconds to answer before it goes away
   - **Anyone who comes in anyway** isn't teleported: what happens depends on how they got in.
