@@ -121,8 +121,11 @@ export class Playground {
     const g = this.game;
     let winners;
     if (g.kind === 'tag') {
-      const least = Math.min(...g.ids.map(id => g.timeAsIt[id] || 0));
-      winners = g.ids.filter(id => (g.timeAsIt[id] || 0) === least);
+      // Whoever was "it" the least time wins, but never whoever's still "it" at the end (since
+      // v1.35: being tagged just before the whistle used to make you the winner).
+      const pool = g.ids.length > 1 ? g.ids.filter(id => id !== g.it) : g.ids;
+      const least = Math.min(...pool.map(id => g.timeAsIt[id] || 0));
+      winners = pool.filter(id => (g.timeAsIt[id] || 0) === least);
     } else {
       const hiding = g.ids.filter(id => id !== g.seeker && !g.found.has(id));
       winners = hiding.length ? hiding : [g.seeker];

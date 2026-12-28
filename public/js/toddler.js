@@ -62,6 +62,11 @@ export class Toddler {
       this.usedSpace = true;
       return true;
     }
+    // M: Map Warp, if they have it (the map opens: click where to go).
+    if (e.code === 'KeyM' && !e.repeat && this.game.mapWarp?.()) {
+      e.preventDefault();
+      return true;
+    }
     if (PASS.has(e.code)) return false;
     e.preventDefault();
     if (e.repeat) return true;

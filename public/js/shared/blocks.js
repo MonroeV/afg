@@ -326,6 +326,8 @@ export const SHOP_TOOLS = {
   lightning: { name: 'Lightning Speed', price: 1200, store: 'heroes', icon: '⚡', gear: true, about: '⚡ Run super, SUPER fast, with lightning at your feet!', got: 'Put it on in 🎒 Gear (press E, then the 🎉 Fun tab). ⚡' },
   webshooter: { name: 'Web Shooter', price: 1500, store: 'heroes', icon: '🕸️', about: '🕸️ Click a wall or a roof: zip! Swing across town!', got: "It's in your items (press E, 🎉 Fun tab). Hold it, click up high and hold the button! 🕸️" },
   flightcape: { name: 'Super Flight Cape', price: 2500, store: 'heroes', icon: '🦸', gear: true, about: '🦸 Double-tap Space and FLY! Double-tap again to stop.', got: 'Put it on in 🎒 Gear (press E, then the 🎉 Fun tab), then double-tap Space! 🦸' },
+  // (Since v1.35: the big one. Click a spot on the big map and you're there, once a minute.)
+  mapwarp: { name: 'Map Warp', price: 3000, store: 'heroes', icon: '🗺️', about: '🗺️✨ Click ANYWHERE on the map, and WHOOSH: you\'re there! (Once a minute.)', got: "It's in your items (press E, 🎉 Fun tab). Hold it and click: the map opens. Click where to go! 🗺️✨" },
 };
 // Gear you find in the world instead of buying: [name, where you get it].
 export const FOUND_GEAR = {

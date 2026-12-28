@@ -265,6 +265,8 @@ body.touch .inv-style { width: 36px; height: 36px; }
   pointer-events: auto; cursor: pointer;
 }
 #bigmap { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(0, 0, 0, 0.45); pointer-events: auto; }
+#bigmap.warp canvas { cursor: crosshair; } /* (Map Warp: click where to go) */
+#bigmap.warp::before { content: '🗺️✨ 👆'; position: absolute; top: 8px; left: 50%; transform: translateX(-50%); font-size: 30px; pointer-events: none; }
 #bigmap canvas { width: min(92vw, 88vh); height: min(92vw, 88vh); border-radius: 14px; border: 3px solid rgba(255, 255, 255, 0.85); box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6); }
 .dot { display: inline-block; width: 9px; height: 9px; margin-left: 6px; border-radius: 2px; }
 

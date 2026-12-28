@@ -29,9 +29,10 @@ export const TRAIL = 'trail';
 export const SHOWTIME = 'showtime';
 export const GOLDPAINT = 'goldpaint';
 export const SNEAKERS = 'sneakers';
-// Superpowers (since v1.19), from Hero HQ: two to hold, two to wear.
+// Superpowers (since v1.19), from Hero HQ: three to hold (Map Warp since v1.35), two to wear.
 export const WEBSHOOTER = 'webshooter';
 export const TELEPORT = 'teleport';
+export const MAPWARP = 'mapwarp'; // (since v1.35: click a spot on the big map, once a minute)
 export const FLIGHTCAPE = 'flightcape';
 export const LIGHTNING = 'lightning';
 export const SKIS = 'skis';
@@ -43,7 +44,7 @@ export const TREATS = 'treats'; // (from the Pet Shop: teach your pet tricks)
 const PET_HAT_ITEMS = ['pethat_party', 'pethat_bow', 'pethat_shades', 'pethat_cape', 'pethat_crown'];
 // Blueprints (since v1.19): hold one and click to build a whole building (see shared/toys.js).
 export const BLUEPRINT_ITEMS = Object.keys(SHOP_TOOLS).filter(i => SHOP_TOOLS[i].blueprint);
-export const TOOLS = [...BLUEPRINT_ITEMS, HAMMER, BRUSH, SCRAPER, WRENCH, BALL, FIREWORKS, CLAIM, WATER_BALLOON, SNOWBALL, SLED, BUBBLES, BALLOON, FILL, COPY, CAMERA, SHOWTIME, VACATION, WATERING_CAN, TREATS, WEBSHOOTER, TELEPORT];
+export const TOOLS = [...BLUEPRINT_ITEMS, HAMMER, BRUSH, SCRAPER, WRENCH, BALL, FIREWORKS, CLAIM, WATER_BALLOON, SNOWBALL, SLED, BUBBLES, BALLOON, FILL, COPY, CAMERA, SHOWTIME, VACATION, WATERING_CAN, TREATS, WEBSHOOTER, TELEPORT, MAPWARP];
 // Things you have to buy at the Luxe Store before you can use them.
 export const fromStore = item => (typeof item === 'number' ? !!BLOCKS[item]?.price : !!SHOP_TOOLS[item]);
 // Everything that can go in the hotbar.
@@ -86,7 +87,7 @@ export const familyOf = item => FAMILY_OF.get(item) || null;
 // shows up once, where its first style is.) Lamps are in Home, outdoor lights in Town.
 const HOME = [94, 60, 74, 95, 61, 62, 73, 64, 63, 65, 66, 78, 67, 68, 39, 40, 41, 42, 44, 43, 21, 53, 149, 103, 54, 25, 35, 20, 75, 76, 77, 79, 80, 81, 86, 92, 126, 127, 128, 129, 130];
 const TOWN = [22, 23, 56, 24, 58, 46, 47, 45, 48, 49, 27, 36, 152, 150, 151, 1, 7, 8, 89, 87, 88, 91, 90, 97, 98, 99, 100, 101, 102, 116, 117, 118, 119, 120, WATERING_CAN, 131, 132, 133, 134];
-const FUN = [WEBSHOOTER, TELEPORT, 93, SHOWTIME, 83, 84, 82, 85, BALL, TREATS, FIREWORKS, WATER_BALLOON, SNOWBALL, SLED, BUBBLES, BALLOON, 19, 70, 69, 71, 72, 28, 146, 121, 122, 123, 124, 125];
+const FUN = [WEBSHOOTER, TELEPORT, MAPWARP, 93, SHOWTIME, 83, 84, 82, 85, BALL, TREATS, FIREWORKS, WATER_BALLOON, SNOWBALL, SLED, BUBBLES, BALLOON, 19, 70, 69, 71, 72, 28, 146, 121, 122, 123, 124, 125];
 const listed = new Set([...HOME, ...TOWN, ...FUN]);
 const visible = i => typeof i !== 'number' || !BLOCKS[i].hidden;
 export const TABS = [
@@ -969,6 +970,10 @@ export class ViewModel {
         obj.add(new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 12), new THREE.MeshBasicMaterial({ color: 0xb388ff })));
         obj.rotation.set(0.2, 0.4, -0.2);
       }
+    } else if (item === MAPWARP) {
+      // 🗺️ Map Warp (since v1.35): a little folded map, with a sparkly gold edge.
+      obj = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.012, 0.17), new THREE.MeshStandardMaterial({ color: 0xf3e2b3, emissive: 0x5a4300, roughness: 0.8 }));
+      obj.rotation.set(1.1, 0.4, -0.2);
     } else if (SHOP_TOOLS[item]?.icon) {
       // A superpower gadget (since v1.19): a little glowing wristband.
       obj = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.025, 8, 20), new THREE.MeshStandardMaterial({ color: 0xd32f2f, emissive: 0x7f0000, roughness: 0.4 }));

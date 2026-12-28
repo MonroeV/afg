@@ -190,6 +190,14 @@ export class Minimap {
     this.bigStale = true;
   }
 
+  // A spot clicked on the big map, as [x, z] in the world (or null: not on the map). (Map Warp.)
+  worldAt(clientX, clientY) {
+    const r = this.big.getBoundingClientRect(), v = this.view;
+    const fx = (clientX - r.left) / r.width, fz = (clientY - r.top) / r.height;
+    if (!(fx >= 0 && fx <= 1 && fz >= 0 && fz <= 1)) return null;
+    return [v.x + fx * v.span, v.z + fz * v.span];
+  }
+
   toggle(on = !this.open) {
     this.open = on;
     this.bigBox.classList.toggle('hidden', !on);

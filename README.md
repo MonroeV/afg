@@ -377,6 +377,16 @@ customize your character, drive cars, build anything and play with friends.
     the bottom.
     - A click, a tap or Space goes on to the next line; ⏭ (or Esc) skips the scene. You stand
       still while it's on, and only you see it.
+- **🗺️ Map Warp, and fair tag** (since v1.35):
+  - **🗺️ Map Warp (3000 🪙)**, a new superpower at Captain Comet's Hero HQ: click a spot on the
+    big map and you warp there, once a minute. Not during a job, and it works in Little Kid Mode.
+    (See Superpowers below.)
+  - **Tag is fair:** while you're playing, no powers, no special shoes or boots, no jetpack, no
+    skis, no flying and no vehicles (🏷️ No powers in tag!). Everyone runs at the same speed,
+    apart from how hungry they are. Size doesn't count either: tiny and giant players run at the
+    usual speed.
+  - **Whoever's "it" at the end of tag never wins.** It's whoever was "it" the least time, out
+    of everyone else. (Before, getting tagged just before the whistle could make you the winner.)
 - **✨ Teleport goes through walls, and bodyguards pick up tiny intruders** (since v1.34):
   - **Teleport:** click the side of a wall and you land on the other side of it (walls up to 8
     blocks thick; thicker ones, and clicking the top of something, work as before). Not onto
@@ -508,6 +518,11 @@ customize your character, drive cars, build anything and play with friends.
     toward it, and you keep the swing when you let go of the mouse (or after 2.5 seconds).
   - **🦸 Super Flight Cape (2500):** gear. Double-tap Space to fly, and double-tap again to stop.
     Landing stops too. (Not in Little Kid Mode.)
+  - **🗺️ Map Warp (3000, since v1.35):** hold it and click (or press M, or tap the little map):
+    the big map opens. Click anywhere on it and you're there, on top of whatever's at that spot
+    (water: the nearest dry land). Once a minute (🗺️✨ ⏳ 42 says how long to wait). Not during a
+    job (💼 Finish your job first!), not in tag, not onto guarded land (🛡️🚫). Works in Little
+    Kid Mode too: M (or a tap on the little map), then click.
 - **💼 Two bigger jobs** (since v1.19), on the town square. They pay far more than pizza, for
   saving up for superpowers. One job at a time (pizza included); ✕ on the banner gives up.
   - **📦 Express Courier (Dash):** four deliveries across town, in order. Each stop pays 12–20

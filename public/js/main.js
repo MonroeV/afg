@@ -56,7 +56,7 @@ import { MysteryUI } from './mysteryui.js';
 import { MAX_CHARACTERS } from './shared/characters.js';
 import { Hud, renderControls, CUSTOM_PAINT } from './hud.js';
 import {
-  HAMMER, FIREWORKS, BALL, CLAIM, VACATION, BRUSH, SCRAPER, WRENCH, SKIS, GOGGLES, GOLDPAINT, SNEAKERS, WEBSHOOTER, TELEPORT, FLIGHTCAPE, LIGHTNING, LADDER, WATER_BALLOON, SNOWBALL, SLED, BUBBLES, BALLOON, FILL, COPY, CAMERA, JETPACK, TRAIL, SHOWTIME, WATERING_CAN, TREATS,
+  HAMMER, FIREWORKS, BALL, CLAIM, VACATION, BRUSH, SCRAPER, WRENCH, SKIS, GOGGLES, GOLDPAINT, SNEAKERS, WEBSHOOTER, TELEPORT, MAPWARP, FLIGHTCAPE, LIGHTNING, LADDER, WATER_BALLOON, SNOWBALL, SLED, BUBBLES, BALLOON, FILL, COPY, CAMERA, JETPACK, TRAIL, SHOWTIME, WATERING_CAN, TREATS,
   ALL_ITEMS, ICON_ITEMS, GEAR, DEFAULT_HOTBAR, FAMILIES, itemName, makeIcon, ViewModel,
 } from './items.js';
 import { MAX_MANY, sellPrice } from './shared/game.js';
@@ -419,11 +419,15 @@ async function load() {
   // (Tap the map for the big map, tap again to close it.)
   $('minimap').addEventListener('pointerdown', e => {
     e.stopPropagation();
-    minimap.toggle();
+    if (hud.item === MAPWARP || (toddler.on && hud.owned.has(MAPWARP))) openWarp(); // (Map Warp: tap the map, then where to go)
+    else minimap.toggle();
   });
   $('bigmap').addEventListener('pointerdown', e => {
     e.stopPropagation();
-    minimap.toggle(false);
+    if (!warpOpen) return minimap.toggle(false);
+    const at = minimap.worldAt(e.clientX, e.clientY);
+    closeWarp();
+    if (at) warpTo(at[0], at[1]);
   });
   lifts = new SkiLifts(scene, world);
   contraptions = new Contraptions({ scene, world, structures, effects, sounds });
@@ -2033,6 +2037,7 @@ function loudness(x, y, z, range) {
 let locked = false;
 let starting = false; // just joined, waiting for a first click or key to take the mouse
 let inventoryOpen = false;
+let warpOpen = false; // (the big map, open to pick where Map Warp takes you)
 let editorOpen = false;
 let galleryOpen = false;
 
@@ -2074,7 +2079,7 @@ function updateOverlays() {
   if (locked || !inGame) starting = false;
   $('tap-to-play').classList.toggle('hidden', !starting || idle.kicked || !!conn || mystery.busy);
   const wasPaused = !$('pause').classList.contains('hidden');
-  $('pause').classList.toggle('hidden', starting || !inGame || locked || mystery.busy || inventoryOpen || hud?.chatOpen || editorOpen || galleryOpen || shopOpen || book?.open || !!familyEdit || !!signOpen || !!askOpen || !!elevators?.panel || !!guestPanel || !!petMenu?.open || !!cards?.open || !!gameUI?.pickerOpen || !!weatherPicker?.open || !!library?.open || !!lunchbox?.open || !!hopper?.open || !!palAsk?.open || !!guardAsk?.open || !!garage?.isOpen || !!conn || idle.kicked);
+  $('pause').classList.toggle('hidden', starting || !inGame || locked || mystery.busy || inventoryOpen || hud?.chatOpen || editorOpen || galleryOpen || shopOpen || book?.open || !!familyEdit || !!signOpen || !!askOpen || !!elevators?.panel || !!guestPanel || !!petMenu?.open || !!cards?.open || !!gameUI?.pickerOpen || !!weatherPicker?.open || !!library?.open || !!lunchbox?.open || !!hopper?.open || !!palAsk?.open || !!guardAsk?.open || !!garage?.isOpen || warpOpen || !!conn || idle.kicked);
   $('inventory').classList.toggle('hidden', !inventoryOpen);
   if (!wasPaused && !$('pause').classList.contains('hidden')) pauseTodo();
 }
@@ -2463,6 +2468,7 @@ function cheat(text) {
 
 function toggleFly() {
   if (riding() || rv.inside || !canFly) return;
+  if (inTag()) return noPowersToast();
   player.flying = !player.flying;
   player.vel.y = 0;
 }
@@ -2489,6 +2495,7 @@ const toddler = new Toddler({
   build: toddlerBuild,
   pop: toddlerPop,
   use: () => toddlerUse(),
+  mapWarp: () => hud.owned.has(MAPWARP) && (openWarp(), true), // (Map Warp works in Little Kid Mode too: M, then click)
 });
 // 🧸 Toy builds (shared/toys.js): a left click builds one, a right click on one of yours pops it.
 net.on('toy', ({ cells }) => {
@@ -2694,6 +2701,11 @@ let useCooldown = 0;
 
 window.addEventListener('keydown', e => {
   if (!inGame || hud.chatOpen || editorOpen || galleryOpen || signOpen || askOpen) return;
+  if (warpOpen) {
+    // (The Map Warp map: Esc or M closes it.)
+    if (e.code === 'Escape' || e.code === 'KeyM') closeWarp();
+    return;
+  }
   if (mystery.key(e)) return; // (a mystery's scene: on to the next line, or skip it)
   if (toddler.key(e)) return; // (Little Kid Mode: only walking, hopping and fun: no menus)
   if (guestPanel) {
@@ -2787,7 +2799,8 @@ window.addEventListener('keydown', e => {
   if (['Space', 'Tab', 'ControlLeft', 'ControlRight'].includes(e.code) || e.ctrlKey || e.metaKey) e.preventDefault();
   if (e.repeat) return;
   if (e.code === 'KeyM') {
-    minimap?.toggle(); // (the big map)
+    if (hud.item === MAPWARP) openWarp(); // (holding Map Warp: the map to warp with)
+    else minimap?.toggle(); // (the big map)
     return;
   }
   if (e.code === 'Space') capeTap();
@@ -3353,7 +3366,10 @@ net.on('game', msg => {
   const s = gameUI.state;
   if (!s || !gameUI.playing) return;
   if (!was || was.kind !== s.kind || (was.phase !== s.phase)) {
-    if (s.phase === 'play') gameUI.shout(s.it === myId ? '👉 YOU\'RE IT!' : '🏃 RUN!');
+    if (s.phase === 'play') {
+      gameUI.shout(s.it === myId ? '👉 YOU\'RE IT!' : '🏃 RUN!');
+      hud.toast('🏷️ No powers in tag! ⚡👟🚀🚫'); // (see inTag)
+    }
     else if (s.phase === 'hide') gameUI.shout(s.seeker === myId ? '🙈 ...' : '🙈 HIDE!');
     else if (s.phase === 'seek') gameUI.shout(s.seeker === myId ? '👀 GO FIND THEM!' : '🤫 SHHH!');
     else if (s.phase === 'over') {
@@ -3469,6 +3485,10 @@ function requestEnter(car) {
   }
   if ((player.size ?? 1) > 1) {
     hud.toast('🗻🙅🚗'); // (ginormous: far too big for any seat; teeny-weeny drives fine)
+    return;
+  }
+  if (inTag()) {
+    hud.toast('🏷️🚗🚫 Tag is on foot!'); // (playing tag: everyone runs)
     return;
   }
   if (car.spec.borer && !world.digger) {
@@ -5572,6 +5592,7 @@ function useItem() {
   if (item === CAMERA) return takePhoto();
   if (item === WEBSHOOTER) return shootWeb();
   if (item === TELEPORT) return teleport();
+  if (item === MAPWARP) return openWarp();
   if (item === SHOWTIME) return fireworkShow();
   if (item === WATERING_CAN) return waterPlants();
   if (target?.npc) return;
@@ -7074,6 +7095,7 @@ const webLine = (() => {
 })();
 function shootWeb() {
   if (riding() || player.flying) return;
+  if (inTag()) return noPowersToast();
   const h = world.raycast(eye, lookDir, WEB_REACH);
   if (!h) {
     sounds.click();
@@ -7109,6 +7131,7 @@ function teleportSpot(x, y, z) {
 }
 function teleport() {
   if (riding() || performance.now() - teleportAt < TELEPORT_WAIT * 1000) return;
+  if (inTag()) return noPowersToast();
   const h = world.raycast(eye, lookDir, TELEPORT_REACH);
   if (!h) return sounds.click();
   let to = null;
@@ -7138,10 +7161,82 @@ function teleport() {
   effects.sparkle(to[0] + 0.5, to[1] + 1, to[2] + 0.5, 40);
   sounds.magic();
 }
+// 🗺️✨ Map Warp (since v1.35): hold it and click (or press M), and the big map opens with the
+// mouse free: click anywhere on it and you're there, on top of whatever's at that spot (or the
+// nearest dry land, for water). Once every WARP_WAIT seconds. Never during a job (pizza, a
+// courier route, a mystery: it'd be no race at all), never in tag, and not onto guarded land.
+// Little Kid Mode too: M, or a tap on the little map, if you have it (toddler.js).
+const WARP_WAIT = 60, WARP_DRY = 12;
+let warpAt = -Infinity;
+function openWarp() {
+  if (riding() || seated || sleeping || rv.inside || elevators.riding || sliding || guardCatch?.frozen) return sounds.click();
+  if (job) return hud.toast('💼 Finish your job first! Then 🗺️✨');
+  if (inTag()) return noPowersToast();
+  const left = Math.ceil(WARP_WAIT - (performance.now() - warpAt) / 1000);
+  if (left > 0) return hud.toast(`🗺️✨ ⏳ ${left}`);
+  warpOpen = true;
+  $('bigmap').classList.add('warp');
+  minimap.toggle(true);
+  keys.clear();
+  unlock();
+  updateOverlays();
+}
+function closeWarp() {
+  if (!warpOpen) return;
+  warpOpen = false;
+  $('bigmap').classList.remove('warp');
+  minimap.toggle(false);
+  lock();
+  updateOverlays();
+}
+// Somewhere to land at (x, z): on top of the highest thing there. Water: the nearest dry spot.
+function warpSpot(x, z) {
+  for (let r = 0; r <= WARP_DRY; r++) {
+    for (let dx = -r; dx <= r; dx++) {
+      for (let dz = -r; dz <= r; dz++) {
+        if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue; // (just this ring)
+        const cx = x + dx, cz = z + dz;
+        if (cx < WORLD.min || cx > WORLD.max || cz < WORLD.min || cz > WORLD.max) continue;
+        let y = WORLD.maxY;
+        while (y >= 0 && !world.isSolid(cx, y, cz)) y--;
+        y++;
+        if (isWaterBlock(world.get(cx, y, cz)) || isWaterBlock(world.get(cx, y - 1, cz)) || (y === 0 && world.deepWater(cx, cz))) continue;
+        if (agency.keptOut(cx + 0.5, cz + 0.5)) continue;
+        return [cx, y, cz];
+      }
+    }
+  }
+  return null;
+}
+function warpTo(wx, wz) {
+  const x = Math.floor(wx), z = Math.floor(wz);
+  if (agency.keptOut(x + 0.5, z + 0.5)) return hud.toast('🛡️🚫');
+  const to = warpSpot(x, z);
+  if (!to) return hud.toast('🌊🚫');
+  const from = player.pos.clone();
+  warpAt = performance.now();
+  effects.sparkle(from.x, from.y + 1, from.z, 40);
+  player.letGoWeb();
+  player.flying = false;
+  player.pos.set(to[0] + 0.5, to[1], to[2] + 0.5);
+  player.vel.set(0, 0, 0);
+  if (player.overlapsSomething()) player.unstick();
+  effects.sparkle(to[0] + 0.5, to[1] + 1, to[2] + 0.5, 60);
+  sounds.magic();
+}
+
+// Playing tag (since v1.35): no powers, no special shoes, no jetpack, no vehicles. Everyone runs,
+// and only how hungry you are makes a difference (player.noPowers).
+const inTag = () => !!gameUI?.playing && gameUI.state?.kind === 'tag' && gameUI.state.phase === 'play';
+function noPowersToast() {
+  hud.toast('🏷️ No powers in tag! 🏃');
+}
+
 // 🦸 The Super Flight Cape: double-tap Space to fly, and again to stop.
 let capeTapAt = -Infinity;
 function capeTap() {
   if (!hud.wearing(FLIGHTCAPE) || riding() || toddler.on) return;
+  if (inTag()) return noPowersToast();
   const now = performance.now();
   if (now - capeTapAt > 450) {
     capeTapAt = now;
@@ -7523,16 +7618,21 @@ function frame(timestamp) {
       const wasOnGround = player.onGround;
       const vyBefore = player.vel.y;
       player.stick = touch?.enabled && active ? touch.stick : null;
+      // (Playing tag: no powers, no special shoes, no jetpack: only food counts. See inTag.)
+      const tag = inTag();
+      player.noPowers = tag;
+      if (tag && player.flying) player.flying = false;
+      if (tag && player.web) player.letGoWeb();
       player.balloon = hud.item === BALLOON;
-      player.jetpack = hud.wearing(JETPACK);
+      player.jetpack = !tag && hud.wearing(JETPACK);
       if (sledding && (hud.item !== SLED || (held.has('Space') && active) || player.flying)) sled(false);
-      player.skis = hud.wearing(SKIS) || sledding;
+      player.skis = (!tag && hud.wearing(SKIS)) || sledding;
       player.sledding = sledding;
       player.winter = !!seasonLook?.winter;
-      player.sneakers = hud.wearing(SNEAKERS);
-      player.lightning = hud.wearing(LIGHTNING);
-      player.explorerBoots = perks.has('explorer'); // (the Explorer Club's boots: a bit faster)
-      player.moonBoots = perks.has('space'); // (the Space Cadets' moon boots: jump higher)
+      player.sneakers = !tag && hud.wearing(SNEAKERS);
+      player.lightning = !tag && hud.wearing(LIGHTNING);
+      player.explorerBoots = !tag && perks.has('explorer'); // (the Explorer Club's boots: a bit faster)
+      player.moonBoots = !tag && perks.has('space'); // (the Space Cadets' moon boots: jump higher)
       if (sliding) updateSlide(dt); // (whee: down a slide)
       else if (loopExpress.step(dt, gameTime(worldDay, sky.time), player, active && !guardCatch?.frozen ? held : noKeys)) {
         // (Riding a train: you walk about in your car as it goes.)
