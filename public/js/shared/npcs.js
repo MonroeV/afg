@@ -18,10 +18,11 @@ import { buildMap, route, nearestNode, cellKey, cellFlags, doorAt, nearGarage, S
 import { inZone } from './secretbase.js';
 import { RESIDENTS } from './residents.js';
 import { Outings, SHOPPERS } from './outings.js';
+import { LINES as GUARD_LINES } from './guardlines.js';
 
 export const NPC_ACT = { idle: 0, walk: 1, wave: 2, dance: 3, pet: 4, cheer: 5 };
 // How they're settled (as well as what they're doing): sitting, lying in bed, reading a book.
-export const NPC_POSE = { none: 0, sit: 1, lie: 2, read: 3, readStanding: 4 };
+export const NPC_POSE = { none: 0, sit: 1, lie: 2, read: 3, readStanding: 4, hold: 5 }; // (hold: both arms out in front, carrying someone teeny-weeny)
 
 const pickOne = list => list[Math.floor(Math.random() * list.length)];
 const nameKey = name => String(name || '').trim().toLowerCase();
@@ -767,11 +768,12 @@ export class NpcCrew {
 
   // ---------- Talking ----------
 
-  say(n, text, force = false) {
+  // voice: a recording of the line, for those close by to hear (a bodyguard's: guardlines.js).
+  say(n, text, force = false, voice = null) {
     const now = Date.now();
     if (!force && now - n.saidAt < 2.5 * SECOND) return false;
     n.saidAt = now;
-    this.room.broadcast({ t: 'npc_say', id: n.id, text });
+    this.room.broadcast(voice ? { t: 'npc_say', id: n.id, text, voice } : { t: 'npc_say', id: n.id, text });
     return true;
   }
 
@@ -798,8 +800,8 @@ export class NpcCrew {
       n.actionT -= dt;
       if (n.actionT <= 0 && n.action !== NPC_ACT.walk) n.action = NPC_ACT.idle;
       if (n.game) continue; // (a kid in a game of tag or hide-and-seek: playground.js moves them)
-      if (n.catch || n.escort) {
-        this.guardChase(n, dt); // (a bodyguard running after an intruder, or walking them off the land)
+      if (n.catch || n.escort || n.cute || n.helping) {
+        this.guardChase(n, dt); // (a bodyguard running after an intruder, or walking them off the land, or carrying a teeny-weeny one)
         continue;
       }
       if (n.follow) {
@@ -1885,6 +1887,12 @@ export class NpcCrew {
   guardChase(n, dt) {
     const now = Date.now();
     if (n.escort) return this.guardEscort(n, dt, now);
+    if (n.cute) return this.guardCute(n, dt, now);
+    if (n.helping) {
+      // (Coming over to see: the one holding them moves us. Nobody holding anyone any more? Done.)
+      if (!this.list.some(g => g.cute?.other === n.id)) n.helping = null;
+      return;
+    }
     const k = n.catch, c = this.room.clients.get(k.client);
     const land = this.lands.find(l => l.key === n.def.land);
     k.left -= dt;
@@ -1914,7 +1922,8 @@ export class NpcCrew {
       k.acc = 0;
       k.speed = Math.min(25, Math.max(11, k.v * 1.35));
     }
-    if (d < 1.4 && Math.abs(y - n.pos[1]) < 1.6) return this.caughtIntruder(n, c, land, now);
+    // (Teeny-weeny: they can't hide from us under a table or in a nook. We just reach in.)
+    if (d < ((c.size ?? 1) < 1 ? 2.2 : 1.4) && Math.abs(y - n.pos[1]) < 1.6) return this.caughtIntruder(n, c, land, now);
     // Still running after a few seconds? The other bodyguard joins in, from wherever they are.
     k.t = (k.t || 0) + dt;
     if (k.t > 4 && !k.called) {
@@ -1979,6 +1988,7 @@ export class NpcCrew {
     }
     const path = steps?.length ? steps.map(st => [st.x + 0.5, st.y, st.z + 0.5]) : [to];
     if (steps?.length && Math.hypot(path.at(-1)[0] - to[0], path.at(-1)[2] - to[2]) > 0.3) path.push(to);
+    if ((c.size ?? 1) < 1) return this.cuteCatch(n, c, steps, to, k.gentle);
     c.send({ t: 'guard_caught', id: n.id, path, gentle: k.gentle });
     n.catch = null;
     [n.chase, n.plan] = [null, null];
@@ -1992,6 +2002,110 @@ export class NpcCrew {
     }
     this.face(n, x, z);
     this.say(n, k.gentle ? 'This way, friend. 🕶️' : pickOne(['Gotcha! This way, please. 🕶️', 'Caught you! Out you go! 🕶️', 'Nice try! Off we go. 🕶️']), true);
+  }
+
+  // Caught someone teeny-weeny (since v1.34): we pick them up and hold them in both hands (their
+  // game puts them there: guardcatch.js), "So cute! Come and see this!", and the other bodyguard
+  // comes over to look: "Cute! Still, you have to ask for permission first..." Then we carry them
+  // off the land (the same way out as anyone) and put them down. Both lines are recordings.
+  cuteCatch(n, c, steps, to, gentle) {
+    const [x, , z] = c.pos;
+    c.send({ t: 'guard_caught', id: n.id, path: [to], gentle, held: true });
+    n.catch = null;
+    [n.path, n.chase, n.plan] = [null, null, null];
+    n.pose = NPC_POSE.hold;
+    n.action = NPC_ACT.idle;
+    this.face(n, x, z);
+    const other = this.list.find(g => g !== n && g.def.land === n.def.land && !g.catch && !g.escort && !g.cute && !g.ride);
+    if (other) {
+      if (other.doing) this.stopDoing(other);
+      other.stay = null;
+      [other.path, other.chase, other.plan] = [null, null, null];
+      other.helping = n.id;
+    }
+    n.cute = { client: c.id, t: 0, stage: 0, steps, to, other: other?.id ?? null };
+    this.say(n, `${GUARD_LINES.l01.text} 🥰`, true, 'l01');
+  }
+
+  guardCute(n, dt, now) {
+    const s = n.cute, c = this.room.clients.get(s.client), other = s.other !== null ? this.list.find(g => g.id === s.other && g.helping === n.id) : null;
+    s.t += dt;
+    if (!c?.joined) return this.endCute(n, null, now);
+    n.pose = NPC_POSE.hold;
+    if (s.stage === 0) {
+      // The other one comes over, to stand at our side, a little forward, for a good look (round
+      // through the house, if that's the way). Never in front of us: that's where they are.
+      let close = true;
+      if (other) {
+        const fx = -Math.sin(n.yaw), fz = -Math.cos(n.yaw), rx = -fz, rz = fx;
+        const sx = n.pos[0] + rx * 1.3 + fx * 0.5, sz = n.pos[2] + rz * 1.3 + fz * 0.5, d = Math.hypot(sx - other.pos[0], sz - other.pos[2]);
+        close = d < 0.5;
+        if (!close && !s.planned) {
+          s.planned = true;
+          const map = this.homeMap(other), goal = map && nearestNode(map, sx, n.pos[1], sz, 3);
+          const path = goal && route(map, cellKey(...this.cellOf(other)), goal);
+          if (path?.length) this.setPath(other, path, goal);
+        }
+        if (!close && other.path) this.followPath(other, dt);
+        else if (!close) this.runAt(other, sx, sz, d, 4, dt);
+        else {
+          other.path = null;
+          other.action = NPC_ACT.idle;
+          this.face(other, c.pos[0], c.pos[2]); // (looking at the little one)
+        }
+      }
+      if ((close && s.t > GUARD_LINES.l01.dur + 0.5) || s.t > 9) {
+        s.stage = 1;
+        s.t = 0;
+        const who = other || n;
+        if (other) {
+          other.path = null;
+          other.action = NPC_ACT.idle;
+          this.face(other, c.pos[0], c.pos[2]);
+        }
+        this.say(who, `${GUARD_LINES.l02.text} 🔔`, true, 'l02');
+      }
+    } else if (s.stage === 1) {
+      if (s.t > GUARD_LINES.l02.dur + 0.6) {
+        // Off we go, carrying them.
+        s.stage = 2;
+        s.t = 0;
+        if (other) {
+          other.helping = null;
+          this.act(other, NPC_ACT.wave, 1.5);
+          this.stayBy(other, c.id, now);
+        }
+        if (s.steps?.length > 1) this.setPath(n, s.steps, null);
+      }
+    } else {
+      if (n.path) this.followPath(n, dt);
+      else {
+        const dx = s.to[0] - n.pos[0], dz = s.to[2] - n.pos[2], d = Math.hypot(dx, dz);
+        if (d < 0.6) return this.endCute(n, c, now);
+        const step = Math.min(d, 3 * dt);
+        n.pos[0] += (dx / d) * step;
+        n.pos[2] += (dz / d) * step;
+        n.pos[1] = s.to[1];
+        n.yaw = turn(n.yaw, Math.atan2(-dx, -dz), dt * 8);
+        n.action = NPC_ACT.walk;
+      }
+      if (s.t > 25) this.endCute(n, c, now);
+    }
+  }
+
+  // Put them down, off the land (or let go, if they've gone).
+  endCute(n, c, now) {
+    const s = n.cute;
+    n.cute = null;
+    n.pose = NPC_POSE.none;
+    [n.path, n.chase, n.plan] = [null, null, null];
+    for (const g of this.list) if (g.helping === n.id) g.helping = null;
+    if (!c) return;
+    c.send({ t: 'guard_putdown', id: n.id, at: s.to });
+    this.face(n, s.to[0], s.to[2]);
+    this.act(n, NPC_ACT.wave, 1.5);
+    this.say(n, pickOne(['Bye-bye, little one! 👋', 'Ask first next time, tiny friend! 🔔']), true);
+    this.stayBy(n, c.id, now);
   }
 
   // Walking them off (along the way out, or straight there), then a word, and we stay put a

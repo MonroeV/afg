@@ -377,6 +377,17 @@ customize your character, drive cars, build anything and play with friends.
     the bottom.
     - A click, a tap or Space goes on to the next line; ⏭ (or Esc) skips the scene. You stand
       still while it's on, and only you see it.
+- **✨ Teleport goes through walls, and bodyguards pick up tiny intruders** (since v1.34):
+  - **Teleport:** click the side of a wall and you land on the other side of it (walls up to 8
+    blocks thick; thicker ones, and clicking the top of something, work as before). Not onto
+    guarded land, and the Secret Agency's base still walks anyone without clearance back out.
+    It now checks there's room for all of you, so a giant doesn't land stuck in a ceiling.
+  - **Teeny-weeny on guarded land:** no hiding under the furniture: the bodyguards reach right
+    in. One picks you up and holds you in both hands: "Awww! So cute! Come and see this!" The
+    other one comes over for a look: "Cute! Still, you have to ask for permission first before
+    coming here." Then you're carried off the land and put down. The lines are real voices,
+    made with VoiceStudio (`python3 tools/record-voices.py --set guards`; the words are in
+    `public/js/shared/guardlines.js`), and everyone nearby hears them.
 - **👀 Everybody sees you tiny or giant** (since v1.33): teeny-weeny and ginormous used to show
   only on your own screen. Now other players see you shrink or grow too, with your name tag the
   usual size over your head. Giants can't get into any vehicle, not even a plane (🗻🙅🚗): say
@@ -488,7 +499,9 @@ customize your character, drive cars, build anything and play with friends.
   - Little Kid Mode's buildings now include the new designs too.
 - **🦸 Superpowers** (since v1.19): Captain Comet's Hero HQ, on the town square.
   - **✨ Teleport (1000):** hold it and click to blink up to 60 blocks to where you're looking,
-    landing on top. A 1.5-second wait between blinks; not onto land guarded by bodyguards (🛡️🚫).
+    landing on top. Click the side of a wall and you go right through it, to the first space on
+    the other side (up to 8 blocks thick: since v1.34). A 1.5-second wait between blinks; not onto
+    land guarded by bodyguards (🛡️🚫).
   - **⚡ Lightning Speed (1200):** gear (🎒 in the Fun tab). Run 2.4× as fast, with sparks at
     your feet.
   - **🕸️ Web Shooter (1500):** hold it and click a block up to 40 blocks away: a web zips you
@@ -1859,6 +1872,7 @@ public/
       shops.js         The Garden Center, the Toy Box, the Pet Shop, and out on the Outer Loop FreshMart Grocery, Casa Fiesta and Snip & Style (what they sell is in blocks.js)
       residents.js     The residents and the houses they live in
       quests.js        The residents' quests
+      guardlines.js    The bodyguards' two spoken lines for a teeny-weeny intruder (recorded voices)
       mysteries.js     Inspector Ivy's cases: the stories, every spoken line (and how long its
                        recording is), who's who and their voices, the music
       weather.js       The weather station, and its showers (prices, how long, songs)
@@ -1898,6 +1912,7 @@ tools/
   record-voices.py     Records Now Showing's lines with VoiceStudio (running on this computer, at
                        localhost:3900) and writes their lengths into nowshowing-lines.js. Re-record
                        one line with `python3 tools/record-voices.py l05` (macOS: uses afconvert)
+                       `--set guards`: the bodyguards' lines instead (shared/guardlines.js)
   record-mystery.py    Records the cases' lines with VoiceStudio, checks each take with a local
                        Whisper (sherpa-onnx; model in tools/.whisper/, needs a Python with
                        sherpa-onnx and numpy), and writes their lengths into shared/mysteries.js

@@ -9,8 +9,13 @@
 //  - Driving: a stop sign, and your vehicle's pushed back out. (Aircraft up in the air can fly
 //    over: only landing on guarded land counts.)
 //  - Tunnelling underneath: they hear the digging and flush you out with a bucket of water.
+//  - Teeny-weeny (since v1.34): no hiding under the furniture, they just reach in. They pick you
+//    up and hold you in both hands, "So cute! Come and see this!", the other one comes to look,
+//    "Cute! Still, you have to ask for permission first...", and you're carried off the land and
+//    put down (cuteCatch in npcs.js). Their lines are recordings (GuardVoices, guardlines.js).
 // Whoever's watching sees it too: you're moved for real, and the guards are where they are.
 import { possessive } from './shared/claims.js';
+import { asset } from './assets.js';
 
 const ESCORT_SPEED = 3; // (the same as the guard walking beside you: see guardChase)
 const FAILSAFE = 15; // seconds of being chased with no word from the server: shoo
@@ -20,8 +25,10 @@ const WIND_MAX = 6; // seconds of breeze before they give up nudging and just sl
 
 export class GuardCatch {
   // agency: knows whose land is guarded (keptOut). splash(): the screen goes splashy.
-  constructor({ agency, player, hud, sounds, effects, net, shout, splash }) {
-    Object.assign(this, { agency, player, hud, sounds, effects, net, shout, splash });
+  // npcAt(id): a town person's avatar (where a bodyguard is, to be held in their hands).
+  // voices: GuardVoices (loaded the first time anyone's caught, so they're ready by the time it's you).
+  constructor({ agency, player, hud, sounds, effects, net, shout, splash, npcAt, voices }) {
+    Object.assign(this, { agency, player, hud, sounds, effects, net, shout, splash, npcAt, voices });
     this.state = null;
     this.cooldown = 0;
   }
@@ -67,6 +74,7 @@ export class GuardCatch {
     const how = driving ? 'car' : p.y < -0.5 ? 'tunnel' : !this.player.onGround || this.player.flying || p.y > 1.3 ? 'air' : 'foot';
     this.net.send({ t: 'intrude', key: land.key, how });
     if (how === 'foot') {
+      if ((this.player.size ?? 1) < 1) this.voices?.load(); // (teeny-weeny: the lines are on their way)
       this.state = { kind: 'chase', land, t: 0, resend: 2.5 };
       this.sounds.tone(2600, 2400, 0.25, 0.2, 'square');
       this.sounds.tone(2600, 2400, 0.35, 0.2, 'square', 0.32); // (the whistle: tweet-tweeeet!)
@@ -90,11 +98,26 @@ export class GuardCatch {
   }
 
   // A bodyguard caught you: they walk you off, along `path` (the way out: [x, y, z] each).
-  caught({ path, gentle }) {
+  caught({ path, gentle, held, id }) {
     if (this.state?.kind !== 'chase' || !Array.isArray(path) || !path.length) return;
+    if (held) {
+      // Picked up! Facing whoever's got hold of us.
+      this.state = { kind: 'held', land: this.state.land, guard: id, t: 0, faced: false };
+      this.player.vel.set(0, 0, 0);
+      this.player.flying = false;
+      this.shout('🥰');
+      return;
+    }
     this.state = { kind: 'escort', land: this.state.land, path: path.map(([x, y, z]) => ({ x, y, z })), i: 0, gentle, t: 0 };
     this.player.vel.set(0, 0, 0);
     this.shout(gentle ? '🕶️👋' : '🛡️ GOTCHA!');
+  }
+
+  // Put down, off the land (a teeny-weeny intruder, carried out).
+  putDown({ at }) {
+    if (this.state?.kind !== 'held' || !Array.isArray(at)) return;
+    this.player.pos.set(Number(at[0]) || 0, Number(at[1]) || 0, Number(at[2]) || 0);
+    this.done('🥰🛡️ 🔔');
   }
 
   // They couldn't get to you: off you go anyway (quick, with a puff of dust).
@@ -141,6 +164,19 @@ export class GuardCatch {
         this.net.send({ t: 'intrude', key: s.land.key, how: 'foot' });
       }
       if (s.t > FAILSAFE) this.startSlide(s.land);
+    } else if (s.kind === 'held') {
+      // In their hands, out in front of them, wherever they go. (You can still look about.)
+      pl.vel.set(0, 0, 0);
+      const g = this.npcAt?.(s.guard);
+      if (g) {
+        p.set(g.pos.x - Math.sin(g.yaw) * 0.8, g.pos.y + 0.85, g.pos.z - Math.cos(g.yaw) * 0.8);
+        if (!s.faced) {
+          s.faced = true;
+          pl.yaw = g.yaw + Math.PI; // (looking up at them)
+          pl.pitch = 0.3;
+        }
+      }
+      if (s.t > 45) this.startSlide(s.land); // (no word from the server: let go)
     } else if (s.kind === 'escort') {
       // Walked along the way out, a spot at a time (through doors, down stairs).
       pl.vel.set(0, 0, 0);
@@ -223,5 +259,39 @@ export class GuardCatch {
         this.done(`🪣💦 ${possessive(s.land.owner)} bodyguards heard digging and FLUSHED you out of the tunnel!`);
       }
     }
+  }
+}
+
+// The bodyguards' recorded lines (guardlines.js), loaded once and played when one's said nearby.
+export class GuardVoices {
+  constructor(sounds) {
+    this.sounds = sounds;
+    this.buffers = new Map();
+  }
+
+  load() {
+    const ctx = this.sounds.ensure();
+    if (!ctx) return;
+    for (const id of ['l01', 'l02']) {
+      if (this.buffers.has(id)) continue;
+      this.buffers.set(id, 'loading');
+      fetch(asset(`sounds/guards/${id}.m4a`)).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
+        .then(b => ctx.decodeAudioData(b)).then(buf => {
+          const late = this.buffers.get(id)?.late; // (asked for while it was still on its way)
+          this.buffers.set(id, buf);
+          if (late && performance.now() - late < 1500) this.play(id);
+        }).catch(() => this.buffers.delete(id));
+    }
+  }
+
+  play(id) {
+    this.load();
+    const buf = this.buffers.get(id), ctx = this.sounds.ctx;
+    if (buf === 'loading' || buf?.late) return this.buffers.set(id, { late: performance.now() });
+    if (!(buf instanceof AudioBuffer) || !ctx || !this.sounds.master) return;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(this.sounds.master);
+    src.start();
   }
 }

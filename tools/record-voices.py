@@ -7,6 +7,7 @@ http://localhost:3900/mcp/), then write each recording's length into public/js/n
   python3 tools/record-voices.py --all      # re-record everything
   python3 tools/record-voices.py --durations  # only re-measure the recordings
   python3 tools/record-voices.py --test     # one test line per voice, into the scratch folder given
+  python3 tools/record-voices.py --set guards  # the bodyguards' lines instead (public/js/shared/guardlines.js)
 
 Recordings go to public/sounds/nowshowing/<id>.m4a (AAC, made with macOS's afconvert; afinfo
 measures them). No ffmpeg needed.
@@ -87,7 +88,7 @@ def read_lines():
     for row in open(LINES_JS).read().splitlines():
         m = LINE_RE.match(row)
         if m: lines[m.group(2)] = {'who': m.group(3), 'text': m.group(5).replace("\\'", "'"), 'how': m.group(6)}
-    voices = dict(re.findall(r"(\w+): '(\w+)'", re.search(r'VOICES = \{(.*?)\}', open(LINES_JS).read()).group(1)))
+    voices = dict(re.findall(r"(\w+): '([^']+)'", re.search(r'VOICES = \{(.*?)\}', open(LINES_JS).read()).group(1)))
     return lines, voices
 
 
@@ -101,7 +102,15 @@ def write_durations():
     open(LINES_JS, 'w').write('\n'.join(src) + '\n')
 
 
+# Other sets of lines in the same format: --set <name> (their file, and where their recordings go).
+SETS = {'guards': ('public/js/shared/guardlines.js', 'public/sounds/guards')}
+
+
 def main(argv):
+    global LINES_JS, OUT
+    if '--set' in argv:
+        js, out = SETS[argv[argv.index('--set') + 1]]
+        LINES_JS, OUT = os.path.join(ROOT, js), os.path.join(ROOT, out)
     lines, voices = read_lines()
     if '--durations' in argv:
         return write_durations()

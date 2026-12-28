@@ -563,6 +563,12 @@ export class Avatar {
     });
     if (this.holdMic) this.updateMic();
     if (this.reading || this.book) this.updateBook();
+    if (this.holding) {
+      // Both arms out in front, carrying someone teeny-weeny (a bodyguard: see cuteCatch in npcs.js).
+      const { armL, armR } = this.character;
+      if (armL) armL.rotation.set(1.35, 0, 0.25);
+      if (armR) armR.rotation.set(1.35, 0, -0.25);
+    }
     if (this.fishing || this.rod) this.updateRod(time);
     this.updatePet(dt, time);
   }

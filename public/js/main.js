@@ -76,7 +76,7 @@ import { Shop } from './shop.js';
 import { PetMenu } from './petmenu.js';
 import { ChallengeCards } from './challengeui.js';
 import { GameUI } from './gameui.js';
-import { GuardCatch } from './guardcatch.js';
+import { GuardCatch, GuardVoices } from './guardcatch.js';
 import { GuardAsk } from './guardui.js';
 import { TRICKS, trickIndex, PET_HATS, hatItem } from './shared/tricks.js';
 import { Particles, Fireworks, Sounds, Effects } from './effects.js';
@@ -1136,16 +1136,18 @@ net.on('states', ({ list, cars: carStates, npcs: npcStates, ts }) => {
     a.setState(x, y, z, yaw, 0, Number.isFinite(ts) ? ts : null, flags);
     if (!Number.isFinite(ts)) a.applyFlags(flags);
     a.reading = pose === NPC_POSE.read || pose === NPC_POSE.readStanding;
+    a.holding = pose === NPC_POSE.hold;
     if (action === NPC_ACT.wave && a.wave <= 0) a.emote('wave');
     if (action === NPC_ACT.dance || action === NPC_ACT.cheer) a.dance = Math.max(a.dance, 0.6);
   }
 });
 net.on('news', ({ place, guest }) => Object.assign(news, { on: true, place, guest, caption: '', cut: true }));
 net.on('zoo_hungry', () => hud.toast('🍱❓ ➡ 🛒'));
-net.on('npc_say', ({ id, text }) => {
+net.on('npc_say', ({ id, text, voice }) => {
   const a = npcs.get(id);
   if (!a) return;
   a.say(text);
+  if (voice && a.pos.distanceTo(player.pos) < 24) guardVoices.play(voice); // (a bodyguard's line, out loud: guardlines.js)
   if (id === REPORTER) Object.assign(news, { on: true, caption: text, captionT: timer.getElapsed() });
   // (Skye, the reporter: only in your chat when you're close by. Since v0.81.)
   if (a.pos.distanceTo(player.pos) < (id === REPORTER ? 10 : 16)) hud.addChat({ name: a.name, color: '#ffd54f', text });
@@ -3384,8 +3386,9 @@ net.on('game_found', ({ id, by }) => {
 // ---------- Bodyguards: asking to come in, and keeping you out ----------
 
 // (Made once the game's set up: see where the Secret Agency's made.)
+const guardVoices = new GuardVoices(sounds);
 const makeGuardCatch = () => new GuardCatch({
-  agency, player, hud, sounds, effects, net,
+  agency, player, hud, sounds, effects, net, npcAt: id => npcs.get(id), voices: guardVoices,
   shout: text => gameUI.shout(text, 1.6),
   splash: () => {
     const el = $('splash');
@@ -3398,6 +3401,7 @@ const makeGuardCatch = () => new GuardCatch({
 net.on('guard_caught', msg => guardCatch?.caught(msg));
 net.on('guard_shoo', () => guardCatch?.shoo());
 net.on('guard_release', () => guardCatch?.release());
+net.on('guard_putdown', msg => guardCatch?.putDown(msg));
 // Not on the list: shall the bodyguard ask the owner?
 net.on('guard_offer', ({ key, owner }) => ask('🛡️🔔', `${owner} 🚪❓`, '🔔 Ask!', 'No thanks', () => net.send({ t: 'guard_ask', key })));
 net.on('guard_reply', ({ answer, owner }) => {
@@ -7089,24 +7093,49 @@ function updateWeb() {
   p.setXYZ(1, player.webAt.x, player.webAt.y, player.webAt.z);
   p.needsUpdate = true;
 }
-// ✨ Teleport: ZAP to where you're looking (on top of it), every TELEPORT_WAIT seconds.
+// ✨ Teleport: ZAP to where you're looking (on top of it), every TELEPORT_WAIT seconds. Looking at
+// the side of a wall (since v1.34), right through it: to the first space on the other side, up to
+// TELEPORT_WALL blocks thick (a thicker wall: in front of it, as before). Not onto guarded land, of
+// course, and the Secret Agency's base still sends anyone without clearance back out (spy.js).
+const TELEPORT_WALL = 8;
 let teleportAt = -Infinity;
+// Somewhere to stand at (x, y, z): down onto whatever's under it, and up out of anything in the
+// way (or null).
+function teleportSpot(x, y, z) {
+  for (let i = 0; i < 40 && y > -1 && !world.isSolid(x, y - 1, z); i++) y--;
+  for (let i = 0; i < 8 && (world.isSolid(x, y, z) || world.isSolid(x, y + 1, z)); i++) y++;
+  if (world.isSolid(x, y, z) || world.isSolid(x, y + 1, z) || agency.keptOut(x + 0.5, z + 0.5)) return null;
+  return [x, y, z];
+}
 function teleport() {
   if (riding() || performance.now() - teleportAt < TELEPORT_WAIT * 1000) return;
   const h = world.raycast(eye, lookDir, TELEPORT_REACH);
   if (!h) return sounds.click();
-  let [x, y, z] = h.place;
-  if (agency.keptOut(x + 0.5, z + 0.5)) return hud.toast('🛡️🚫');
-  // Down onto whatever's under it, and up out of anything in the way.
-  for (let i = 0; i < 40 && y > -1 && !world.isSolid(x, y - 1, z); i++) y--;
-  for (let i = 0; i < 8 && (world.isSolid(x, y, z) || world.isSolid(x, y + 1, z)); i++) y++;
-  if (world.isSolid(x, y, z) || world.isSolid(x, y + 1, z)) return sounds.click();
+  let to = null;
+  const [bx, by, bz] = h.block || h.place, [nx, ny, nz] = h.normal || [0, 1, 0];
+  if (ny === 0 && !h.ground && by >= 0) {
+    for (let k = 1; k <= TELEPORT_WALL && !to; k++) {
+      const x = bx - nx * k, z = bz - nz * k;
+      if (!world.isSolid(x, by, z) && !world.isSolid(x, by + 1, z)) to = teleportSpot(x, by, z);
+    }
+  }
+  if (!to) {
+    if (agency.keptOut(h.place[0] + 0.5, h.place[2] + 0.5)) return hud.toast('🛡️🚫');
+    to = teleportSpot(...h.place);
+  }
+  if (!to) return sounds.click();
+  const from = player.pos.clone();
+  player.pos.set(to[0] + 0.5, to[1], to[2] + 0.5);
+  if (player.overlapsSomething()) {
+    // (Not enough room for all of you: a giant, say.)
+    player.pos.copy(from);
+    return sounds.click();
+  }
   teleportAt = performance.now();
-  effects.sparkle(player.pos.x, player.pos.y + 1, player.pos.z, 30);
+  effects.sparkle(from.x, from.y + 1, from.z, 30);
   player.letGoWeb();
-  player.pos.set(x + 0.5, y, z + 0.5);
   player.vel.set(0, 0, 0);
-  effects.sparkle(x + 0.5, y + 1, z + 0.5, 40);
+  effects.sparkle(to[0] + 0.5, to[1] + 1, to[2] + 0.5, 40);
   sounds.magic();
 }
 // 🦸 The Super Flight Cape: double-tap Space to fly, and again to stop.
@@ -8112,6 +8141,7 @@ window.buildzone = {
   get airportLights() { return airportLights; },
   get fireHose() { return fireHose; },
   requestEnter: car => requestEnter(car),
+  teleport: () => teleport(),
   gameNow: () => gameTime(worldDay, sky.time),
   scene, camera, sky, net, avatars, renderer, fireworks, effects, glow, reflections, view, sounds,
   get world() { return world; },
