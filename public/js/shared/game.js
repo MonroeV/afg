@@ -3206,6 +3206,30 @@ export class GameRoom {
     }
   }
 
+  // Everybody's gone (server.js): every vehicle that isn't somebody's own goes back to where it
+  // belongs, wherever it was left, so they're not scattered all over next time. (Somebody's own
+  // stays just where it is; one left inside a town Chinook is put down there first.) Returns how
+  // many went back.
+  vehiclesHome() {
+    const away = [...this.vehicles.values()].filter(v => {
+      const home = this.homes.get(v.home);
+      if (!home || home.key || v.key || v.driver || v.passengers.length || v.npc || v.npcFrom || v.falling) return false;
+      return v.aboard || Math.hypot(v.x - home.x, v.z - home.z) > 1 || Math.abs(v.y - home.y) > 1;
+    });
+    for (const v of away) if (VEHICLES[v.kind].cans) this.cargo.spill(v);
+    for (const v of away) {
+      this.vehicles.delete(v.id);
+      this.broadcast({ t: 'car_gone', id: v.id });
+    }
+    for (const v of away) {
+      const home = this.homes.get(v.home), back = this.spawn(home);
+      if (back) this.broadcast({ t: 'car', car: publicVehicle(back) });
+      else this.respawns.push({ home: home.id, at: Date.now() + 10000 }); // (something's in its spot: as soon as there's room)
+    }
+    if (away.length) this.onDirty();
+    return away.length;
+  }
+
   // A vehicle as everyone's told about it (outings.js: a family's car, driven off and back).
   publicCar(v) {
     return publicVehicle(v);

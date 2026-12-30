@@ -1146,7 +1146,10 @@ net.on('states', ({ list, cars: carStates, npcs: npcStates, ts }) => {
     if (!a) continue;
     a.ride = ride || 0; // (a passenger, in a vehicle: they sit in its seat, below)
     // (One of a family off for a parachute jump: walking down the Chinook, then falling, then 🪂.)
-    if (!cabin) a.cabin = null;
+    // (Or climbing a rope: its place and how far to go under a helicopter, or its two ends.)
+    a.rope = cabin?.length > 2 ? cabin : null;
+    a.climbing = pose === NPC_POSE.climb;
+    if (!cabin || cabin.length > 3) a.cabin = null;
     else if (a.cabin) [a.cabin.tx, a.cabin.tz] = cabin;
     else a.cabin = { x: cabin[0], z: cabin[1], tx: cabin[0], tz: cabin[1] };
     a.stepping = action === NPC_ACT.walk;
@@ -4551,6 +4554,38 @@ function updateRV(dt, held) {
 const airRadar = new AirRadar(() => sounds.tone(1200, 1200, 0.08, 0.08, 'sine')); // (the Nighthawk's)
 let familyAlong = false; // (your family's out with you)
 const chinookHere = () => (rv.car?.spec.easy ? rv.car : riding()?.spec.easy ? riding() : null);
+// The ropes people are climbing (all drawn together, and only made the first time there's one).
+let ropes = null;
+const ROPES = 12, ropeM = new THREE.Matrix4();
+function drawRopes() {
+  let k = 0;
+  for (const a of npcs.values()) {
+    const p = a.rope;
+    if (!p || k >= ROPES) continue;
+    ropes ||= makeRopes();
+    const car = p.length === 3 && cars.list.get(a.ride);
+    if (p.length === 3 && !car) continue;
+    let x = p[0], z = p[1], hi = Math.max(p[2], p[3]) + 1.2, lo = Math.min(p[2], p[3]);
+    if (car) {
+      const s = cars.ropeSpot(car, p[0], p[1], 0).position;
+      [x, z, hi] = [s.x, s.z, s.y + 0.3];
+      lo = Math.max(0, Math.min(a.pos.y - 1, hi - 0.5));
+      for (let y = lo; y > 0 && y > a.pos.y - 60; y--, lo = Math.max(0, y)) if (world.isSolid(Math.floor(x), Math.floor(y - 0.5), Math.floor(z))) break;
+    }
+    ropeM.makeScale(1, hi - lo, 1).setPosition(x, lo, z);
+    ropes.setMatrixAt(k++, ropeM);
+  }
+  if (!ropes) return;
+  ropes.count = k;
+  ropes.visible = k > 0;
+  if (k) ropes.instanceMatrix.needsUpdate = true;
+}
+function makeRopes() {
+  const m = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.07, 1, 6).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ color: 0xc8a468, roughness: 0.9 }), ROPES);
+  m.frustumCulled = false;
+  scene.add(m);
+  return m;
+}
 const npcsIn = id => {
   let k = 0;
   for (const a of npcs.values()) if (a.ride === id && !a.cabin) k++;
@@ -8333,6 +8368,12 @@ function frame(timestamp) {
       a.seat = null;
       continue;
     }
+    if (a.cabin && a.rope) {
+      a.ropeLeft = (a.ropeLeft ?? a.rope[2]) + (a.rope[2] - (a.ropeLeft ?? a.rope[2])) * Math.min(1, dt * 12);
+      a.seat = cars.ropeSpot(car, a.rope[0], a.rope[1], a.ropeLeft);
+      continue;
+    }
+    a.ropeLeft = undefined;
     if (a.cabin) {
       const c = a.cabin, e = Math.min(1, dt * 12);
       c.x += (c.tx - c.x) * e;
@@ -8345,6 +8386,7 @@ function frame(timestamp) {
     if (mine && k && car.spec.seats?.[k]?.[0] === mine[0] && car.spec.seats[k][2] === mine[2]) k = 1 + (car.passengers?.length || 0) + car.npcSeats++;
     a.seat = cars.seat(car, Math.min((car.spec.seats?.length || 3) - 1, k));
   }
+  drawRopes();
 
   // Other people's vehicles nearby: their engines (the nearest two that are being driven).
   if (inGame) {

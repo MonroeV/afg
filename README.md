@@ -383,9 +383,18 @@ customize your character, drive cars, build anything and play with friends.
   - Your family follows you wherever you go once you're out: on foot, into other vehicles, down to
     the subway, and onto any guarded land you're allowed on. A note in the 📋 To do list says how
     many are following you, till you let them go: 👋 on the note, or **K**.
+  - Call them and they come **all the way from home** (since v1.41): out of the door and running through town to
+    you. If you're hovering in a helicopter, they run underneath and **climb up a rope** 🪢 to you
+    (keep still for them!). Up on a roof or down in the subway: a rope there too. With you in an
+    airplane, they wait for it to land.
   - Say 👋 up in the air and they **parachute out** 🪂: one after another they walk down the Chinook
     and off the end of the ramp, fall clear of the rotors, then their parachutes open and they
-    float down (out of a plane or the little helicopter, they jump from the door). Then home.
+    float down (out of a plane or the little helicopter, they jump from the door).
+  - Then they **walk home** (since v1.41), in through the door and back to just what they were doing. (Off a
+    roof, they float down first.) With nobody near enough to see, they go a lot faster.
+- **🚗 Vehicles go back where they belong** (since v1.41): a minute after the last player leaves the
+  server (and whenever it starts), every vehicle that isn't somebody's own goes back to its usual
+  spot, full and clean. Vehicles people own stay exactly where they left them.
 - **🔴🟢 Aircraft lights** (since v1.40): every plane and helicopter has lights like the real ones
   while someone's flying it: red on the left, green on the right, swelling softly, a red beacon
   blinking on the tail and a quick white double wink now and then. The Nighthawk goes dark when it

@@ -11,14 +11,16 @@
 // A family going somewhere far takes a car, if there's one free by the house (their own family's,
 // or an ordinary town car), and parks it back where it was when they get home (since v1.10).
 import { SHOP_ITEMS, SHOP_TOOLS, storeOf, shapeOf, itemOf, blockMeta, DOOR_OPEN, DOOR_TOP } from './blocks.js';
-import { cellKey, route, STAND } from './homenav.js';
+import { cellKey, nearestNode, route, STAND } from './homenav.js';
 import { MAX_PANTRY } from './food.js';
 import { claimAt } from './claims.js';
 import { TownPaths } from './townpath.js';
+import { VEHICLES, seatCount, toWorld } from './vehicles.js';
 
 // (As NPC_ACT and NPC_POSE in npcs.js, which imports this: not imported back from there.)
-const NPC_ACT = { idle: 0, walk: 1 }, NPC_POSE = { none: 0, readStanding: 4 };
+const NPC_ACT = { idle: 0, walk: 1, wave: 2 }, NPC_POSE = { none: 0, readStanding: 4, climb: 8 };
 const SEEN = 48; // (a player this near sees them walk)
+const SEEN_OFF = 90; // (and someone they've just said bye to, watching them go)
 const WALK = 1.8, HURRY = 9; // blocks a second
 const STUCK = 7; // seconds without getting nearer: squeeze through
 const DRIVE = 7, ZOOM = 22; // (a car: blocks a second, when someone's near; when nobody is)
@@ -129,6 +131,7 @@ export class Outings {
   move(n, dt, players, now) {
     const crew = this.crew;
     const trip = n.trip;
+    if (trip?.homeward) return this.homeward(n, trip, dt);
     if (!trip) {
       // A shopper standing about: off somewhere in a moment.
       n.wait -= dt;
@@ -210,6 +213,218 @@ export class Outings {
     trip.wp++;
     trip.best = Infinity;
     return false;
+  }
+
+  // ---------- Home again, after being out with their person ----------
+
+  // Let go (npcs.js sendBack): a wave, and they walk all the way back to where they were when they
+  // were called (n.before), in through the door and all. Then they carry on with what they were
+  // doing (n.before.trip: the trip they were on, if they were out). (wait: seconds before setting off,
+  // so they don't all go, or all look for the way, at the very same moment.)
+  goHome(n, wait) {
+    n.trip = { homeward: true, stage: 'bye', wait, rope: null, sight: SEEN_OFF, exit: null, way: null, goal: null, tries: 0, best: Infinity, stuck: 0, ghost: 0, side: 0 };
+  }
+
+  // The way home: across town to the edge of their land (exit), then the way in from there.
+  planHome(n, trip) {
+    const crew = this.crew, b = n.before, r = b.trip;
+    trip.stage = 'back';
+    trip.exit = b.pos.slice();
+    if (r && r.stage !== 'leave') return; // (they were out in town: just back to there)
+    const at = b.doing?.back || b.pos; // (beside the chair or bed they were on)
+    let map = crew.homeMaps?.get(n.nav.key)?.map, goal = map && nearestNode(map, ...at, 2);
+    if (!goal) {
+      map = crew.buildHome(n, [Math.floor(at[0]), Math.round(at[1]), Math.floor(at[2])]);
+      goal = nearestNode(map, ...at, 2);
+    }
+    if (!goal) return;
+    trip.goal = map.nodes.get(goal);
+    // Home already?
+    const here = cellKey(...crew.cellOf(n)), direct = map.nodes.has(here) && route(map, here, goal);
+    if (direct) return this.goIn(n, trip, direct, goal);
+    const [x0, z0, x1, z1] = n.nav.rect;
+    const ways = [...map.nodes].filter(([, m]) => m.f === STAND && m.y === 0 && !m.roof && (m.x < x0 || m.x > x1 || m.z < z0 || m.z > z1))
+      .map(([k, m]) => [k, m, Math.hypot(m.x - n.pos[0], m.z - n.pos[2])]).sort((p, q) => p[2] - q[2]);
+    for (const [k, m] of ways.slice(0, 4)) {
+      const way = route(map, k, goal);
+      if (!way) continue;
+      trip.exit = [m.x + 0.5, m.y, m.z + 0.5];
+      trip.way = [way, goal];
+      return;
+    }
+    trip.goal = null; // (no way in that we can see: straight there, squeezing through)
+  }
+
+  goIn(n, trip, path, goal) {
+    trip.stage = 'in';
+    n.path = null;
+    n.plan = null;
+    n.wait = 0;
+    if (path.length) this.crew.setPath(n, path, goal);
+  }
+
+  homeward(n, trip, dt) {
+    const crew = this.crew;
+    if (trip.rope) {
+      if (this.climb(n, trip.rope, dt)) trip.rope = null; // (up out of the subway)
+      return;
+    }
+    if (trip.stage === 'bye') {
+      trip.wait -= dt;
+      n.action = NPC_ACT.wave;
+      if (trip.wait > 0) return;
+      this.planHome(n, trip);
+    }
+    if (trip.stage === 'back') {
+      // (Seen by anyone at all, up in the air or driving too.)
+      const watching = [...crew.room.clients.values()].filter(c => c.joined && c.pos);
+      if (!this.follow(n, trip, trip.exit, dt, watching)) return;
+      if (!trip.goal) return this.carryOn(n, trip);
+      this.goIn(n, trip, ...trip.way);
+    }
+    if (n.ride) return crew.rideLift(n, dt); // (up in the elevator)
+    if (n.path) return crew.followPath(n, dt);
+    const g = trip.goal;
+    if (Math.hypot(g.x + 0.5 - n.pos[0], g.z + 0.5 - n.pos[2]) < 0.6 && Math.abs(g.y - n.pos[1]) < 0.6) return this.carryOn(n, trip);
+    // Something in the way: look again in a moment (and if there's no way, they're home anyway).
+    n.action = NPC_ACT.idle;
+    n.wait -= dt;
+    if (n.wait > 0) return;
+    if (++trip.tries > 5) return this.carryOn(n, trip, false);
+    n.wait = 1;
+    const map = crew.homeMap(n, true), goal = map && nearestNode(map, g.x + 0.5, g.y, g.z + 0.5, 2);
+    const path = goal && route(map, cellKey(...crew.cellOf(n)), goal);
+    if (path) this.goIn(n, trip, path, goal);
+  }
+
+  // Back where they were, just as they were (or, if they couldn't get there or somebody's got
+  // their chair now, at home).
+  carryOn(n, trip, there = true) {
+    const crew = this.crew, was = n.before, d = was.doing;
+    n.before = n.trip = n.def.with = n.ride = null;
+    if (d && (!crew.stillThere(d) || crew.list.some(o => o !== n && o.doing?.id === d.id))) there = false;
+    if (there) {
+      Object.assign(n, was);
+      if (n.trip) Object.assign(n.trip, { best: Infinity, stuck: 0 });
+      return;
+    }
+    n.doing = null;
+    crew.stopDoing(n);
+    n.path = n.plan = null;
+  }
+
+  // ---------- Coming when their person calls ----------
+
+  // Out of the house and all the way to wherever their person is, running. If that's up in a
+  // helicopter (or on a roof, or down in the subway), a rope: they climb. (close: they were stuck,
+  // so come right up close this time.)
+  comeTo(n, wait = 0, close = false) {
+    n.trip = { coming: true, stage: 'up', wait, close, rope: null, to: null, again: 0, tries: 0, sight: SEEN_OFF, speed: 5.6, hurry: ZOOM, best: Infinity, stuck: 0, ghost: 0, side: 0 };
+  }
+
+  // Every tick, on the way to c (in v, if they're in something).
+  come(n, trip, dt, c, v) {
+    const crew = this.crew, room = crew.room, spec = v && VEHICLES[v.kind];
+    if (trip.rope) return this.comeUp(n, trip, dt, v);
+    if (n.ride) return crew.rideLift(n, dt); // (in the elevator: out of it first)
+    const air = v && room.airborne(v);
+    // Where to: the ramp, the door, right under a helicopter, or just their person.
+    const side = v && (air && !spec.plane ? ropeSpot(spec) : spec.cans ? [0, spec.length / 2 + 0.6] : [spec.width / 2 + 0.8, 0]);
+    const [tx, ty, tz] = v ? toWorld([side[0], 0, side[1]], v.x, v.y, v.z, v.h) : c.pos;
+    if (trip.stage === 'up') {
+      trip.wait -= dt;
+      n.action = NPC_ACT.idle;
+      if (trip.wait > 0) return;
+      if (n.doing) {
+        crew.stopDoing(n);
+        n.wait = 0;
+      }
+      n.path = n.plan = null;
+      trip.stage = this.wayOut(n, tx, ty, tz) ? 'leave' : 'go';
+    }
+    if (trip.stage === 'leave') {
+      if (n.path) return crew.followPath(n, dt);
+      trip.stage = n.wait === 1 && ++trip.tries < 3 ? 'up' : 'go'; // (blocked: try another way)
+      if (trip.stage === 'up') trip.wait = 1;
+    }
+    const d = Math.hypot(tx - n.pos[0], tz - n.pos[2]), dy = ty - n.pos[1];
+    if (!air && d < (trip.close ? 1.8 : 9) && Math.abs(dy) < 1.6) {
+      n.trip = null; // (here! npcs.js followFamily does the rest)
+      n.stuckT = 0;
+      return;
+    }
+    if (d < 2) {
+      n.action = NPC_ACT.idle;
+      crew.face(n, tx, tz);
+      if (air && (spec.plane || Math.abs(v.speed || 0) > 4)) return; // (they wait for it to hover, or land)
+      if (Math.abs(dy) < 1.6) return;
+      if (v) {
+        const climbing = crew.list.filter(o => o.trip?.rope?.v === v.id);
+        if ((v.driver ? 1 : 0) + v.passengers.length + crew.ridersIn(v.id) + climbing.length >= seatCount(spec) - (v.driver ? 0 : 1)) return; // (full)
+        if (climbing.every(o => o.trip.rope.done > 2.2)) trip.rope = { v: v.id, x: side[0], z: side[1], left: dy, len: Math.abs(dy), done: 0 };
+        return;
+      }
+      // On foot, somewhere up high or down below: a rope to just beside them (if they're standing).
+      const by = crew.findStand(tx + 1.2, Math.floor(ty + 0.05), tz, n.def);
+      if (by && crew.list.every(o => !o.trip?.rope || Math.hypot(o.trip.rope.x - by[0], o.trip.rope.z - by[2]) > 0.5 || o.trip.rope.done > 2.2)) trip.rope = worldRope(by[0], by[1], by[2], n.pos[1]);
+      return;
+    }
+    // On the way there. (They've moved? A new way, but not too often: it takes some working out.)
+    trip.again -= dt;
+    if (!trip.to || (trip.again <= 0 && Math.hypot(trip.to[0] - tx, trip.to[2] - tz) > (d < 15 ? 1 : 6))) {
+      trip.to = [tx, 0, tz];
+      trip.again = d < 15 ? 0.5 : 3;
+    }
+    const watching = [...room.clients.values()].filter(p => p.joined && p.pos);
+    this.follow(n, trip, trip.to, dt, watching);
+  }
+
+  // From somewhere in the house, the path out (or to them, if they're at home too). True if so.
+  wayOut(n, tx, ty, tz) {
+    const crew = this.crew, [x0, z0, x1, z1] = n.nav.rect, M = 4;
+    if (n.pos[0] < x0 - M || n.pos[0] > x1 + M || n.pos[2] < z0 - M || n.pos[2] > z1 + M) return false;
+    const map = crew.homeMap(n, true), here = cellKey(...crew.cellOf(n));
+    if (!map?.nodes.has(here)) return false;
+    let goal = nearestNode(map, tx, ty, tz, 2), best = Infinity;
+    if (!goal) for (const [k, m] of map.nodes) {
+      if (m.f !== STAND || m.y !== 0 || m.roof || (m.x >= x0 && m.x <= x1 && m.z >= z0 && m.z <= z1)) continue;
+      const d = Math.hypot(m.x - tx, m.z - tz);
+      if (d < best) [goal, best] = [k, d];
+    }
+    const path = goal && route(map, here, goal);
+    if (!path?.length) return false;
+    crew.setPath(n, path, goal);
+    return true;
+  }
+
+  // Up the rope, and in.
+  comeUp(n, trip, dt, v) {
+    const r = trip.rope, crew = this.crew;
+    if (r.v && v?.id !== r.v) {
+      // (They've got out of it! Let go.)
+      trip.rope = null;
+      n.pose = NPC_POSE.none;
+      if (n.pos[1] > 2.5) crew.letGo(n);
+      return;
+    }
+    if (!this.climb(n, r, dt, v)) return;
+    n.trip = null;
+    n.stuckT = n.outT = 0;
+    if (v && r.v) n.ride = v.id;
+  }
+
+  // Climbing: r.left is how far there is to go (up; or down, if it's less than 0). True at the end.
+  climb(n, r, dt, v = null) {
+    const s = Math.min(Math.abs(r.left), Math.max(2.5, r.len / 10) * dt);
+    r.left -= Math.sign(r.left) * s;
+    r.done += s;
+    const [x, y, z] = r.v ? toWorld([r.x, 0, r.z], v.x, v.y, v.z, v.h) : [r.x, r.top, r.z];
+    n.pos = [x, r.v ? Math.max(0, y - r.left) : y - r.left, z];
+    n.action = NPC_ACT.walk;
+    n.pose = NPC_POSE.climb;
+    if (Math.abs(r.left) > 0.02) return false;
+    n.pose = NPC_POSE.none;
+    return true;
   }
 
   // ---------- Cars (families) ----------
@@ -341,7 +556,7 @@ export class Outings {
     for (const v of room.vehicles.values()) {
       if (!v.npc && !v.npcFrom) continue;
       const n = crew.list.find(m => m.id === (v.npc || v.npcWho));
-      const busy = n?.trip?.car === v.id;
+      const busy = n?.trip?.car === v.id || n?.before?.trip?.car === v.id; // (or they'll be back for it: out with their person)
       if (busy) continue;
       if (v.npc) {
         v.driver = 0;
@@ -383,7 +598,7 @@ export class Outings {
       trip.best = d;
       trip.stuck = 0;
     } else trip.stuck += dt;
-    const seen = players.some(c => Math.abs(c.pos[0] - n.pos[0]) < SEEN && Math.abs(c.pos[2] - n.pos[2]) < SEEN);
+    const seen = players.some(c => Math.abs(c.pos[0] - n.pos[0]) < (trip.sight || SEEN) && Math.abs(c.pos[2] - n.pos[2]) < (trip.sight || SEEN));
     if (trip.stuck > STUCK) {
       trip.ghost = 2.5;
       trip.stuck = 0;
@@ -394,7 +609,7 @@ export class Outings {
     if (!seen || trip.ghost > 0) {
       // Straight there.
       trip.ghost -= dt;
-      const s = Math.min(d, (seen ? WALK : HURRY) * dt);
+      const s = Math.min(d, (seen ? trip.speed || WALK : trip.hurry || HURRY) * dt);
       n.pos[0] += (dx / d) * s;
       n.pos[2] += (dz / d) * s;
       n.pos[1] += (to[1] - n.pos[1]) * Math.min(1, s / d);
@@ -414,7 +629,7 @@ export class Outings {
         continue;
       }
       trip.side = a === 0 ? 0 : trip.side || Math.sign(a);
-      const s = WALK * dt;
+      const s = (trip.speed || WALK) * dt;
       n.pos[0] += hx * s;
       n.pos[2] += hz * s;
       n.pos[1] += (ny - n.pos[1]) * Math.min(1, 8 * dt);
@@ -476,6 +691,10 @@ export function pickGift(w, coins, hasStore) {
   return list[Math.floor(Math.random() * list.length)];
 }
 
+// Where a helicopter's rope hangs [x, z] (off the end of the Chinook's ramp, or by the door), and
+// a rope that isn't on anything that moves (from `from` up, or down, to y).
+const ropeSpot = spec => (spec.cans ? [0, spec.length / 2 + 0.4] : [spec.width / 2 + 0.5, 0]);
+export const worldRope = (x, y, z, from) => ({ v: 0, x, z, top: y, from, left: y - from, len: Math.abs(y - from), done: 0 });
 const pickOne = list => list[Math.floor(Math.random() * list.length)];
 
 function turnTo(a, b, step) {

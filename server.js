@@ -429,17 +429,30 @@ setInterval(() => {
 // Nobody connected: the world sleeps. Nothing moves and nothing changes, so nothing needs
 // saving, and the Pi rests. Time stands still until someone comes back (the town still mends
 // itself then, and stray builds still count their days, by the clock).
-let last = Date.now(), asleep = false;
+// A minute after the last one's gone (it might only be their wi-fi), and when the server starts,
+// the town's vehicles go back where they belong.
+const TIDY_AFTER = 60000;
+let last = Date.now(), asleep = false, emptyAt = 0, tidied = false;
 setInterval(() => {
   const now = Date.now();
   if (!room.clients.size) {
     if (!asleep) console.log('Nobody is playing: the world is asleep 💤');
     asleep = true;
     last = now;
+    if (!tidied && now - emptyAt > TIDY_AFTER) {
+      tidied = true;
+      try {
+        const n = room.vehiclesHome();
+        if (n) console.log(`${n} vehicle${n === 1 ? '' : 's'} went back home 🚗`);
+      } catch (err) {
+        oops('tidying the vehicles', err);
+      }
+    }
     return;
   }
   if (asleep) console.log('Someone is here: the world wakes up');
-  asleep = false;
+  asleep = tidied = false;
+  emptyAt = now;
   try {
     room.tick((now - last) / 1000);
   } catch (err) {

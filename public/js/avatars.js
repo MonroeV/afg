@@ -570,6 +570,12 @@ export class Avatar {
       if (armL) armL.rotation.set(1.35, 0, 0.25);
       if (armR) armR.rotation.set(1.35, 0, -0.25);
     }
+    if (this.climbing) {
+      // Up a rope: hand over hand.
+      const { armL, armR } = this.character, k = Math.sin(time * 7) * 0.4;
+      if (armL) armL.rotation.set(2.5 + k, 0, 0.2);
+      if (armR) armR.rotation.set(2.5 - k, 0, -0.2);
+    }
     if (this.fishing || this.rod) this.updateRod(time);
     this.updatePet(dt, time);
   }

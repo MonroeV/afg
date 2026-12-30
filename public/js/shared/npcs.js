@@ -18,12 +18,12 @@ import { HOLD } from './cargo.js';
 import { buildMap, route, nearestNode, cellKey, cellFlags, doorAt, nearGarage, STAND, DOOR, CLIMB, RIDE } from './homenav.js';
 import { inZone } from './secretbase.js';
 import { RESIDENTS } from './residents.js';
-import { Outings, SHOPPERS } from './outings.js';
+import { Outings, SHOPPERS, worldRope } from './outings.js';
 import { LINES as GUARD_LINES } from './guardlines.js';
 
 export const NPC_ACT = { idle: 0, walk: 1, wave: 2, dance: 3, pet: 4, cheer: 5 };
 // How they're settled (as well as what they're doing): sitting, lying in bed, reading a book.
-export const NPC_POSE = { none: 0, sit: 1, lie: 2, read: 3, readStanding: 4, hold: 5, fall: 6, chute: 7 }; // (hold: both arms out in front, carrying someone teeny-weeny)
+export const NPC_POSE = { none: 0, sit: 1, lie: 2, read: 3, readStanding: 4, hold: 5, fall: 6, chute: 7, climb: 8 }; // (hold: both arms out in front, carrying someone teeny-weeny)
 
 const CHUTE_AFTER = 1.3; // seconds of falling before a parachute opens (clear of the Chinook's rotors)
 const pickOne = list => list[Math.floor(Math.random() * list.length)];
@@ -722,9 +722,11 @@ export class NpcCrew {
     // (ride: the vehicle they're in: a passenger (fares.js), or driving (outings.js). An elevator
     // ride isn't one.)
     const ride = n => n.drive || (typeof n.ride === 'number' ? n.ride : 0);
+    // (Climbing a rope: where it hangs, and how far there is to go; or its two ends.)
+    const rope = p => (p.v ? [r(p.x), r(p.z), r(p.left)] : [r(p.x), r(p.z), r(p.top), r(p.from)]);
     // (Walking down the inside of the Chinook to jump out: where, in there. Each game puts them
     // there itself, so they keep up with it however it's flying.)
-    return this.list.map(n => (n.jump?.stage === 'walk' ? [n.id, r(n.pos[0]), r(n.pos[1]), r(n.pos[2]), r(n.yaw), n.action, 0, n.jump.id, [r(n.jump.x), r(n.jump.z)]] : ride(n) ? [n.id, r(n.pos[0]), r(n.pos[1]), r(n.pos[2]), r(n.yaw), n.action, n.pose || 0, ride(n)] : [n.id, r(n.pos[0]), r(n.pos[1]), r(n.pos[2]), r(n.yaw), n.action, n.pose || 0]));
+    return this.list.map(n => (n.trip?.rope ? [n.id, r(n.pos[0]), r(n.pos[1]), r(n.pos[2]), r(n.yaw), n.action, n.pose || 0, n.trip.rope.v, rope(n.trip.rope)] : n.jump?.stage === 'walk' ? [n.id, r(n.pos[0]), r(n.pos[1]), r(n.pos[2]), r(n.yaw), n.action, 0, n.jump.id, [r(n.jump.x), r(n.jump.z)]] : ride(n) ? [n.id, r(n.pos[0]), r(n.pos[1]), r(n.pos[2]), r(n.yaw), n.action, n.pose || 0, ride(n)] : [n.id, r(n.pos[0]), r(n.pos[1]), r(n.pos[2]), r(n.yaw), n.action, n.pose || 0]));
   }
 
   // ---------- Where they can walk ----------
@@ -1289,7 +1291,7 @@ export class NpcCrew {
     if (step.how === CLIMB) {
       n.pos[1] += Math.sign(dy) * Math.min(Math.abs(dy), (n.catch ? n.catch.speed / 2 : 1.8) * dt);
     } else {
-      const s = Math.min(d, (n.catch ? n.catch.speed : n.escort ? 3 : n.shadow ? 5 : n.def.land ? 1.7 : 1.4) * dt); // (bodyguards run after intruders)
+      const s = Math.min(d, (n.catch ? n.catch.speed : n.escort ? 3 : n.shadow ? 5 : n.def.land ? 1.7 : n.trip?.coming ? 3.6 : 1.4) * dt); // (bodyguards run after intruders)
       if (d > 1e-6) {
         n.pos[0] += (dx / d) * s;
         n.pos[2] += (dz / d) * s;
@@ -1666,8 +1668,8 @@ export class NpcCrew {
   // ---------- Your family, along for the ride (since v1.38) ----------
   // Called over (from the Chinook, or their own panel), someone's whole family comes along: they
   // get in whatever their person's in (as many as there are seats for), hop out when they do and
-  // walk with them, until they're sent back. Then each is right back where they were, carrying on
-  // with what they were doing (n.before; their walk or trip is kept just as it was meanwhile).
+  // walk with them, until they're sent back. Then each walks back to where they were (outings.js
+  // goHome) and carries on with what they were doing (n.before; their trip is kept meanwhile).
 
   ridersIn(id) {
     let k = 0;
@@ -1684,32 +1686,48 @@ export class NpcCrew {
 
   // Here they all come. Returns how many.
   callFamily(c) {
-    const key = nameKey(c.name), v = this.room.vehicles.get(c.car || c.inside);
+    const key = nameKey(c.name);
     let k = 0;
     for (const n of this.list) {
       if (n.def.home !== key || n.game) continue;
       k++;
       if (n.follow) continue;
       if (n.jump) {
-        Object.assign(n, { jump: null, follow: c.id, pose: 0, stuckT: 99, outT: 0 }); // (halfway down? Never mind, back you come)
+        // (Not jumped yet? Back to your seat. On the way down: they come once they've landed.)
+        if (n.jump.stage === 'walk') Object.assign(n, { ride: n.jump.id, outT: 0, jump: null });
+        n.follow = c.id;
+        n.trip = null;
         continue;
       }
-      if (n.drive || (typeof n.ride === 'number' && n.ride)) this.outings.cancel(n); // (out in the car: it's put back first)
-      this.joinIn(n, c);
-      // A few steps away (by the Chinook's ramp), so you see them come running.
-      const [x, , z] = v ? toWorld([(k - 3) * 1.3, 0, VEHICLES[v.kind].length / 2 + 6], v.x, v.y, v.z, v.h) : [c.pos[0] + (k - 3) * 1.3, 0, c.pos[2] + 5];
-      const spot = this.findStand(x, Math.max(0, Math.round(v ? v.y : c.pos[1])), z, n.def);
-      if (spot) n.pos = spot;
-      this.room.broadcast({ t: 'fx', kind: 'sparkle', x: n.pos[0], y: n.pos[1] + 0.5, z: n.pos[2] });
+      const [x, , z] = n.pos, driving = n.drive || (typeof n.ride === 'number' && n.ride);
+      if (driving) this.outings.cancel(n); // (out in the car: it's put back first)
+      this.joinIn(n, c, (k - 1) * 0.4);
+      if (driving) n.pos = [x, 0, z]; // (and they come from where they'd got to)
       if (k === 1) this.say(n, pickOne([`Coming, ${c.name}! 🏃`, 'Wait for us! 🏃', 'Yay! A ride! 🎉']), true);
     }
     return k;
   }
 
-  joinIn(n, c) {
-    n.before = { pos: n.pos.slice(), yaw: n.yaw, pose: n.pose || 0, action: n.action, ride: n.ride || null };
+  // (wait: seconds before they set off.)
+  joinIn(n, c, wait = 0) {
+    // (Called again on the way home: still going back to the same place after.)
+    const lift = typeof n.ride === 'object' ? n.ride : null;
+    n.before ||= { pos: n.pos.slice(), yaw: n.yaw, pose: n.pose || 0, action: n.action, ride: null, trip: n.trip || null, doing: n.doing || null, path: n.path || null, pathI: n.pathI || 0, stepOk: false, goalKey: n.goalKey || null, plan: n.plan || null, wait: n.wait };
     n.def.with = c; // (they may go wherever their person may: see mayGo)
-    Object.assign(n, { follow: c.id, ride: 0, pose: 0, stuckT: 0, outT: 0, action: NPC_ACT.idle, chatAt: Date.now() + (10 + Math.random() * 40) * SECOND });
+    Object.assign(n, { follow: c.id, ride: lift, pose: n.doing ? n.pose : 0, stuckT: 0, outT: 0, action: NPC_ACT.idle, chatAt: Date.now() + (10 + Math.random() * 40) * SECOND });
+  }
+
+  // Hanging in the air with nothing to hold: a parachute.
+  letGo(n) {
+    n.trip = null;
+    n.ride = n.pose = 0;
+    n.jump = { stage: 'fall', id: 0, t: 0, vel: [0, 0, 0] };
+  }
+
+  // Getting out of v, on the ground: down the ramp, or beside it. (i: which of them.)
+  hopOut(n, v, i) {
+    const spec = VEHICLES[v.kind], [x, , z] = toWorld(spec.cans ? [((i % 3) - 1) * 1.2, 0, spec.length / 2 + 1 + Math.floor(i / 3)] : [(i % 2 ? -1 : 1) * (spec.width / 2 + 0.8), 0, 0], v.x, v.y, v.z, v.h);
+    n.pos = this.findStand(x, Math.round(v.y), z, n.def) || [x, v.y, z];
   }
 
   dismissFamily(c) {
@@ -1733,7 +1751,13 @@ export class NpcCrew {
     });
     all.filter(n => !n.jump).forEach((n, i) => {
       if (!i && !jumpers.length) this.say(n, pickOne(['That was fun! 💖', 'See you at home! 👋']), true);
-      this.sendBack(n);
+      const v = n.ride && this.room.vehicles.get(n.ride);
+      if (v) {
+        // Out they get first: down the ramp, or beside it.
+        const spec = VEHICLES[v.kind], [x, , z] = toWorld(spec.cans ? [((i % 3) - 1) * 1.2, 0, spec.length / 2 + 1 + Math.floor(i / 3)] : [(i % 2 ? -1 : 1) * (spec.width / 2 + 0.8), 0, 0], v.x, v.y, v.z, v.h);
+        n.pos = this.findStand(x, Math.round(v.y), z, n.def) || [x, v.y, z];
+      }
+      this.sendBack(n, 1 + i * 0.5);
     });
     return all.length;
   }
@@ -1778,6 +1802,13 @@ export class NpcCrew {
     const slow = Math.exp(-(open ? 1 : 0.3) * dt);
     j.vel[0] *= slow;
     j.vel[2] *= slow;
+    if (j.to && open) {
+      // Off a roof: gliding out over the street first, then down.
+      const dx = j.to[0] - n.pos[0], dz = j.to[1] - n.pos[2], d = Math.hypot(dx, dz), s = Math.min(5, d * 2) / (d || 1);
+      [j.vel[0], j.vel[2]] = [dx * s, dz * s];
+      n.yaw = turn(n.yaw, Math.atan2(-dx, -dz), dt * 4);
+      if (d > 0.6 && j.t < 12) j.vel[1] = Math.max(-1, Math.min(3, (j.high - n.pos[1]) * 3));
+    }
     const [x, y, z] = n.pos, nx = x + j.vel[0] * dt, nz = z + j.vel[2] * dt, ny = y + j.vel[1] * dt;
     const free = !this.solid(Math.floor(nx), Math.floor(y), Math.floor(nz)); // (into a wall: straight down beside it)
     n.pos = [free ? nx : x, ny, free ? nz : z];
@@ -1795,17 +1826,48 @@ export class NpcCrew {
 
   jumped(n) {
     n.jump = null;
-    this.room.broadcast({ t: 'fx', kind: 'sparkle', x: n.pos[0], y: n.pos[1] + 0.5, z: n.pos[2] });
-    this.sendBack(n);
+    if (!n.follow) this.sendBack(n);
   }
 
-  sendBack(n) {
-    const b = n.before;
-    n.def.with = null;
-    n.follow = null;
-    n.before = null;
-    n.ride = b?.ride || null;
-    if (b) Object.assign(n, { pos: b.pos, yaw: b.yaw, pose: b.pose, action: b.action });
+  // Off home, on foot. (wait: seconds of waving first.)
+  sendBack(n, wait = 0.3) {
+    const roped = !!n.trip?.rope;
+    n.follow = n.trip = null;
+    n.ride = 0;
+    n.pose = 0;
+    n.action = NPC_ACT.idle;
+    if (!n.before) return;
+    if (roped && n.pos[1] > 2.5) return this.letGo(n);
+    const [x, y, z] = n.pos;
+    if (y > 2.5 && !this.homeMaps?.get(n.nav.key)?.map.nodes.has(cellKey(...this.cellOf(n)))) {
+      // Up on a roof somewhere: a big hop, and they float down to the street.
+      const to = this.streetBelow(x, y, z, n.def);
+      if (to) {
+        n.jump = { stage: 'fall', id: 0, t: CHUTE_AFTER - 0.35, vel: [0, 7, 0], to, high: y + 1.5 };
+        return;
+      }
+    }
+    this.outings.goHome(n, wait);
+    if (y < -0.5 || (y > 2.5 && !this.homeMaps?.get(n.nav.key)?.map.nodes.has(cellKey(...this.cellOf(n))))) {
+      // (Down in the subway, or nowhere to float down to: a rope to the street.)
+      const spot = this.findStand(x, 0, z, n.def);
+      if (spot) n.trip.rope = worldRope(spot[0], 0, spot[2], y);
+    }
+  }
+
+  // The nearest bit of open ground to a roof, with nothing over it up to there. [x, z] or null.
+  streetBelow(x, y, z, def) {
+    const open = (cx, cz) => {
+      if (!this.standable(cx, 0, cz, def)) return false;
+      for (let cy = 2; cy <= y + 2; cy++) if (this.solid(cx, cy, cz)) return false;
+      return true;
+    };
+    for (let r = 2; r <= 40; r += 2)
+      for (let i = 0; i < 16; i++) {
+        const cx = Math.floor(x + Math.sin(i * Math.PI / 8) * r), cz = Math.floor(z + Math.cos(i * Math.PI / 8) * r);
+        if (open(cx, cz)) return [cx + 0.5, cz + 0.5];
+      }
+    return null;
   }
 
   followFamily(n, dt, now) {
@@ -1816,6 +1878,7 @@ export class NpcCrew {
       n.chatAt = now + (40 + Math.random() * 60) * SECOND;
       this.say(n, pickOne(n.ride && VEHICLES[v?.kind]?.flying ? ['Wheee! 🚁', 'I can see our house! 🏡', 'Higher! ⬆️', '☁️😍'] : ['This is fun! 🎉', 'Love you! 💖', 'Where to next? 🗺️']));
     }
+    if (n.trip?.coming) return this.outings.come(n, n.trip, dt, c, v);
     if (n.ride) {
       const in_ = this.room.vehicles.get(n.ride);
       // (A moment after their person's out, or they'd hop out every time you get up from the wheel.)
@@ -1827,16 +1890,25 @@ export class NpcCrew {
         return;
       }
       n.ride = 0;
-      n.stuckT = 99; // (out: pop up beside them)
+      n.stuckT = 0;
+      if (in_ && this.room.airborne(in_)) return this.letGo(n); // (their person's jumped out! After them)
+      if (in_) this.hopOut(n, in_, Math.abs(n.id) % 8);
     }
-    if (!v) return this.followFriend(n, dt, now);
+    if (!v) {
+      // (Left behind, or stuck, or they're up somewhere high: all the way to them, however it takes.)
+      const [px, py, pz] = c.pos, stuck = n.stuckT > 1.5;
+      if (stuck || Math.abs(py - n.pos[1]) > 4 || Math.hypot(px - n.pos[0], pz - n.pos[2]) > 28) return this.outings.comeTo(n, 0, stuck);
+      return this.followFriend(n, dt, now);
+    }
     const spec = VEHICLES[v.kind];
     n.pose = 0;
     n.action = NPC_ACT.idle;
     if ((v.driver ? 1 : 0) + v.passengers.length + this.ridersIn(v.id) >= seatCount(spec) - (v.driver ? 0 : 1)) return; // (no room: they wait here)
     const [x, , z] = toWorld(spec.cans ? [0, 0, spec.length / 2 + 0.4] : [spec.width / 2 + 0.6, 0, 0], v.x, v.y, v.z, v.h);
     const d = Math.hypot(x - n.pos[0], z - n.pos[2]);
-    if (d < 1.3 || d > 28 || n.stuckT > 1.5 || Math.abs(v.speed || 0) > 3 || this.room.airborne(v)) {
+    const up = this.room.airborne(v);
+    if (d > 28 || n.stuckT > 1.5 || (up && !spec.plane)) return this.outings.comeTo(n, 0, n.stuckT > 1.5); // (up in a helicopter already: they climb a rope)
+    if (d < 1.3 || Math.abs(v.speed || 0) > 3 || up) {
       n.ride = v.id;
       n.outT = n.stuckT = 0;
       return;

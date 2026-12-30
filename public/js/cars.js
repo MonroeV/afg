@@ -1711,6 +1711,13 @@ export class Cars {
     return { position: local.add(car.pos), yaw: car.h + Math.PI, stand: true, walk: true };
   }
 
+  // Someone on a rope hanging from it (x, z: where from), with `left` still to climb.
+  ropeSpot(car, x, z, left) {
+    const local = new THREE.Vector3(x, 0, z).applyEuler(new THREE.Euler(car.pitch, car.h, car.roll, 'YXZ')).add(car.pos);
+    local.y = Math.max(0, local.y - left);
+    return { position: local, yaw: car.h, stand: true, walk: true };
+  }
+
   // Where someone in seat `index` lies down to sleep (campers and the RV): their feet, and the way
   // their head points (to the front).
   bed(car, index = 0) {
