@@ -222,7 +222,7 @@ export class Outings {
     if (Math.hypot(to[0] - ex, to[2] - ez) < CAR_TRIP) return false;
     let best = null, bd = CAR_REACH;
     for (const v of this.crew.room.vehicles.values()) {
-      if (!CAR_KINDS.has(v.kind) || v.driver || v.passengers.length || v.price || v.falling || v.npc || (v.key && v.key !== n.def.home) || (v.fuel ?? 1) < 0.15) continue;
+      if (!CAR_KINDS.has(v.kind) || v.driver || v.passengers.length || v.price || v.falling || v.aboard || v.npc || (v.key && v.key !== n.def.home) || (v.fuel ?? 1) < 0.15) continue;
       const d = Math.hypot(v.x - ex, v.z - ez);
       if (d < bd) [best, bd] = [v, d];
     }

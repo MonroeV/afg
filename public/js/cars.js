@@ -6,6 +6,7 @@ import { BORE_SLOPE, TUNNEL_TOP, TUNNEL_BOTTOM, borable, earthAt } from './share
 import { PlayClock, Track } from './smooth.js';
 import { VEHICLES, MAX_HP, SMOKE_HP, FIRE_HP, PERSON_MASS, outlinePoints, rotorPoints, vehicleBlocked, toWorld, afloat, findVehicleSpot } from './shared/vehicles.js';
 import { usesFuel } from './shared/fuel.js';
+import { HOLD } from './shared/cargo.js';
 
 export const CAR_SPECS = VEHICLES;
 
@@ -766,6 +767,7 @@ function buildChinookModel(color) {
     paint: new THREE.MeshPhysicalMaterial({ color, metalness: 0.1, roughness: 0.6, clearcoat: 0.3, clearcoatRoughness: 0.4 }),
     dark: new THREE.MeshStandardMaterial({ color: 0x24272d, roughness: 0.6 }),
     seat: new THREE.MeshStandardMaterial({ color: 0xb5473a, roughness: 0.8 }),
+    floor: new THREE.MeshStandardMaterial({ color: 0x7d8590, roughness: 0.8 }),
     glass: new THREE.MeshStandardMaterial({ color: 0x223344, metalness: 0.6, roughness: 0.08, transparent: true, opacity: 0.45 }),
     head: new THREE.MeshStandardMaterial({ color: 0xfff6d8, emissive: 0xfff2c0, emissiveIntensity: 0.4 }),
     tail: new THREE.MeshStandardMaterial({ color: 0xaa1111, emissive: 0xff2020, emissiveIntensity: 0.6 }),
@@ -773,40 +775,58 @@ function buildChinookModel(color) {
   const parts = {};
   const add = (geo, mat, x, y, z) => (parts[mat] ??= []).push(geo.translate(x, y, z));
   const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-  add(B(2.4, 0.16, 7.4), 'paint', 0, 0.52, -0.1); // the floor
-  add(B(2.5, 0.2, 6.2), 'paint', 0, 2.64, 0.4); // the roof
+  add(B(4.1, 0.2, 10.1), 'floor', 0, HOLD.y - 0.1, -0.75); // the floor
+  add(B(4.4, 0.25, 9.6), 'paint', 0, 3.3, -0.3); // the roof
+  add(B(3.4, 0.25, 1.1), 'paint', 0, 3.3, 5.0);
   for (const x of [-1, 1]) {
     // The sides: solid below and above, a row of windows between.
-    add(B(0.1, 0.85, 6.2), 'paint', x * 1.2, 1.0, 0.4);
-    add(B(0.1, 0.5, 6.2), 'paint', x * 1.18, 2.35, 0.4);
-    for (let i = 0; i <= 5; i++) add(B(0.1, 0.7, 0.4), 'paint', x * 1.2, 1.76, -2.5 + i * 1.16);
-    add(B(0.05, 0.7, 5.8), 'glass', x * 1.19, 1.76, 0.4);
-    add(new THREE.CapsuleGeometry(0.34, 4.0, 4, 10).rotateX(Math.PI / 2), 'paint', x * 1.36, 0.78, 0.3); // the fuel tanks
-    add(B(0.45, 0.1, 4.4), 'seat', x * 0.88, 0.94, 0); // the benches
-    add(B(0.42, 0.1, 0.45), 'seat', x * 0.5, 1.06, -2.95); // the pilots' seats
-    add(B(0.42, 0.6, 0.1), 'seat', x * 0.5, 1.36, -2.7);
+    add(B(0.12, 1.05, 8.8), 'paint', x * 2.08, 1.1, 0.1);
+    add(B(0.12, 0.95, 8.8), 'paint', x * 2.08, 2.72, 0.1);
+    for (let i = 0; i <= 6; i++) add(B(0.12, 0.65, 0.5), 'paint', x * 2.08, 1.94, -4.05 + i * 1.383);
+    add(B(0.05, 0.65, 8.6), 'glass', x * 2.08, 1.94, 0.1);
+    add(new THREE.CapsuleGeometry(0.36, 5.2, 4, 10).rotateX(Math.PI / 2), 'paint', x * 2.2, 0.82, 0.3); // the fuel tanks
+    // The benches (the left one's shorter: the gas cans' rack is in that corner).
+    const z0 = x > 0 ? -3.5 : -2.65, len = 4.1 - z0;
+    add(B(0.48, 0.08, len), 'seat', x * 1.76, 0.98, (z0 + 4.1) / 2);
+    add(B(0.06, 0.5, len), 'seat', x * 1.98, 1.3, (z0 + 4.1) / 2);
+    add(B(0.56, 0.12, 0.6), 'seat', x * 0.75, 1.08, -4.65); // the pilots' seats
+    add(B(0.56, 0.8, 0.12), 'seat', x * 0.75, 1.5, -4.32);
+    // The nose's sides, and its window frames.
+    add(B(0.12, 0.95, 1.6), 'paint', x * 1.98, 1.05, -5.1);
+    add(B(0.1, 1.7, 0.1), 'dark', x * 1.93, 2.3, -5.6);
+    add(B(0.07, 1.7, 0.07), 'dark', x * 0.65, 2.3, -5.88);
+    // The back: a post either side of the way in, and a strut down to the ramp.
+    add(B(0.45, 2.6, 0.2), 'paint', x * 1.92, 1.95, 4.45);
+    add(B(0.05, 2.5, 0.05).rotateX(0.35), 'dark', x * 1.72, 1.9, 5.0);
     // An engine either side of the back pylon.
-    add(new THREE.CylinderGeometry(0.27, 0.27, 1.5, 12).rotateX(Math.PI / 2), 'paint', x * 0.72, 2.98, 2.9);
-    add(new THREE.CylinderGeometry(0.2, 0.2, 1.56, 12).rotateX(Math.PI / 2), 'dark', x * 0.72, 2.98, 2.9);
-    for (const z of [-2.0, 2.5]) {
-      add(new THREE.CylinderGeometry(0.26, 0.26, 0.2, 12).rotateZ(Math.PI / 2), 'dark', x * 1.25, 0.26, z);
-      add(B(0.1, 0.35, 0.1), 'dark', x * 1.1, 0.42, z);
+    add(new THREE.CylinderGeometry(0.38, 0.38, 2, 12).rotateX(Math.PI / 2), 'paint', x * 1.05, 3.8, 3.9);
+    add(new THREE.CylinderGeometry(0.28, 0.28, 2.06, 12).rotateX(Math.PI / 2), 'dark', x * 1.05, 3.8, 3.9);
+    for (const z of [-3.3, 3.2]) {
+      add(new THREE.CylinderGeometry(0.34, 0.34, 0.28, 12).rotateZ(Math.PI / 2), 'dark', x * 2.2, 0.34, z);
     }
-    add(B(0.16, 0.12, 0.06), 'head', x * 0.45, 0.62, -4.16);
+    add(B(0.24, 0.16, 0.06), 'head', x * 0.8, 0.85, -5.96);
+    add(B(0.1, 0.04, 6.5), 'head', x * 0.7, 3.15, 0); // (strip lights along the ceiling)
   }
-  // The nose: painted below, glass above.
-  add(B(2.2, 0.5, 1.3), 'paint', 0, 0.78, -3.5);
-  add(B(2.1, 1.45, 0.95).applyMatrix4(new THREE.Matrix4().makeShear(0, 0, 0, 0.3, 0, 0)), 'glass', 0, 1.74, -3.3);
-  add(B(0.08, 1.45, 0.08).rotateX(0.29), 'dark', 0, 1.74, -3.78);
-  // The ramp at the back, down a little.
-  add(B(2.1, 0.1, 1.2).rotateX(-0.18), 'dark', 0, 0.64, 4.0);
+  // The nose: painted below, the dashboard, glass above.
+  add(B(4.05, 0.95, 0.12), 'paint', 0, 1.05, -5.9);
+  add(B(3.7, 0.3, 0.5), 'dark', 0, 1.42, -5.6);
+  add(B(3.9, 1.65, 1.7), 'glass', 0, 2.34, -5.08);
+  add(B(4.0, 0.1, 0.9), 'paint', 0, 3.2, -5.5);
+  add(B(0.3, 0.4, 0.1), 'head', 1.3, 1.95, -4.02); // (the intercom: see rvhome.js)
+  // The ramp at the back, down to the ground.
+  add(B(3.4, 0.08, 1.72).rotateX(0.36), 'dark', 0, 0.33, 5.2);
+  // The rack for the gas cans.
+  for (const y of [0.95, 1.5]) add(B(0.6, 0.05, 0.86), 'dark', -1.7, y, -3.1);
+  for (const z of [-3.52, -2.68]) add(B(0.05, 1.3, 0.05), 'dark', -1.42, 1.3, z);
   // The pylons: a low one in front, a tall one at the back.
-  add(B(2.1, 0.2, 1.2), 'paint', 0, 2.55, -3.05);
-  add(B(1.1, 0.7, 1.7), 'paint', 0, 2.75, -3.0);
-  add(B(0.75, 1.35, 1.7), 'paint', 0, 3.2, 3.2);
-  add(B(0.12, 0.12, 0.12), 'tail', 0, 3.7, 4.1);
-  for (const [z, y] of s.rotors) add(new THREE.CylinderGeometry(0.12, 0.16, 0.4, 8), 'dark', 0, y - 0.15, z);
+  add(B(1.6, 0.65, 2.0), 'paint', 0, 3.65, -4.4);
+  add(B(1.05, 1.5, 2.2), 'paint', 0, 4.05, 4.2);
+  add(B(0.14, 0.14, 0.14), 'tail', 0, 4.5, 5.36);
+  for (const [z, y] of s.rotors) add(new THREE.CylinderGeometry(0.16, 0.22, 0.5, 8), 'dark', 0, y - 0.2, z);
   const meshes = mergeParts(g, parts, mats);
+  // The cans on the rack: one mesh, showing as many of them as there are (setDrawRange: showCans).
+  const cans = new THREE.Mesh(mergeGeometries(Array.from({ length: s.cans }, (_, i) => B(0.2, 0.4, 0.22).translate(i % 2 ? -1.56 : -1.84, i < 6 ? 1.18 : 1.73, -3.38 + (Math.floor(i / 2) % 3) * 0.28))), new THREE.MeshStandardMaterial({ color: 0xd32f2f, roughness: 0.5 }));
+  g.add(cans);
   // The rotors: three blades each, one mesh, turning opposite ways.
   const blurMat = new THREE.MeshBasicMaterial({ color: 0x222222, transparent: true, opacity: 0, depthWrite: false });
   const [rotor, tailRotor] = s.rotors.map(([z, y]) => {
@@ -819,7 +839,7 @@ function buildChinookModel(color) {
     return r;
   });
   return {
-    group: g, wheels: [], steerers: [], rotor, tailRotor, tandem: true, blur: rotor.children[1], paint: mats.paint, paintMesh: meshes.paint,
+    group: g, wheels: [], steerers: [], rotor, tailRotor, tandem: true, cans, blur: rotor.children[1], paint: mats.paint, paintMesh: meshes.paint,
     baseColor: new THREE.Color(color), headMat: mats.head, tailMat: mats.tail, siren: null,
   };
 }
@@ -1357,6 +1377,9 @@ function borerCells(spec, x, y, z, h, height) {
   return [...out.values()];
 }
 
+export const CLOAK_TIME = 15, CLOAK_REST = 20; // seconds the Nighthawk's cloak lasts, and takes to charge up
+const CLOAK_BOOST = 1.7;
+const hop = new THREE.Vector3(), tilt = new THREE.Euler(); // (scratch, for placeAboard)
 // Is it the Nighthawk, down in its hangar under the Secret Agency's base?
 export const inHangar = car => !!car.spec.stealth && car.pos.y < -0.5;
 
@@ -1397,7 +1420,8 @@ export class Cars {
       rotorPts: spec.flying && !spec.plane ? rotorPoints(spec) : null,
       fxTimer: 0, strikeTimer: 0,
       // Someone else driving it: their driving, replayed smoothly a moment behind (smooth.js).
-      clock: new PlayClock(), track: new Track(6, { angles: [3], jump: 12 }), trackDriver: null,
+      aboard: data.aboard || 0, az: data.az || 0, cargo: [], slide: null, cans: 0, // (in a Chinook's hold, or what's in this one's: cargo.js)
+      clock: new PlayClock(), track: new Track(6, { angles: [3, 4, 5], jump: 12 }), trackDriver: null,
     };
     this.list.set(car.id, car);
     if (car.color === 'gold') this.finish(car);
@@ -1410,6 +1434,7 @@ export class Cars {
     });
     this.applyHp(car, car.hp);
     this.applyDirt(car, data.dirt || 0);
+    this.showCans(car, data.cans || 0);
     this.place(car);
     return car;
   }
@@ -1443,11 +1468,53 @@ export class Cars {
     this.list.delete(id);
   }
 
+  // How many gas cans are on its rack.
+  showCans(car, n) {
+    car.cans = n;
+    car.model.cans?.geometry.setDrawRange(0, 36 * n);
+  }
+
+  // Into a Chinook's hold, or out of it (id 0).
+  setAboard(car, id, az = 0) {
+    if (car.aboard === id) return;
+    const was = this.list.get(car.aboard);
+    if (was) was.cargo = was.cargo.filter(o => o !== car);
+    car.aboard = id;
+    car.az = az;
+    car.slide = null;
+    car.track.clear();
+  }
+
+  // In the hold: drawn wherever the Chinook is (rolling up the ramp to its spot, to begin with).
+  placeAboard(car, dt) {
+    const c = this.list.get(car.aboard), g = car.model.group;
+    g.visible = !!c && c.model.group.visible;
+    if (!c) return;
+    if (!c.cargo.includes(car)) c.cargo.push(car);
+    if (!car.slide) {
+      const cos = Math.cos(c.h), sin = Math.sin(c.h), dx = car.pos.x - c.pos.x, dz = car.pos.z - c.pos.z;
+      const near = Math.hypot(dx, dz) < 14;
+      car.slide = near ? { x: dx * cos - dz * sin, y: car.pos.y - c.pos.y, z: dx * sin + dz * cos, h: Math.atan2(Math.sin(car.h - c.h), Math.cos(car.h - c.h)) } : { x: 0, y: HOLD.y, z: car.az, h: 0 };
+    }
+    const s = car.slide, k = Math.min(1, dt * 3);
+    s.x -= s.x * k;
+    s.y += (HOLD.y - s.y) * Math.min(1, dt * 5);
+    s.z += (car.az - s.z) * k;
+    s.h -= s.h * k;
+    car.pos.copy(hop.set(s.x, s.y, s.z).applyEuler(tilt.set(c.pitch, c.h, c.roll, 'YXZ')).add(c.pos));
+    car.h = car.targetH = c.h + s.h;
+    car.pitch = c.pitch;
+    car.roll = c.roll;
+    car.target.copy(car.pos);
+    this.place(car);
+    if (car.tag) car.tag.visible = false;
+  }
+
   clear() {
     for (const id of [...this.list.keys()]) this.remove(id);
   }
 
-  setDriver({ id, driver, passengers, x, y, z, h, loaded, fuel, dirt, siren }) {
+  setDriver({ id, driver, passengers, x, y, z, h, loaded, fuel, dirt, siren, aboard = 0, az = 0 }) {
     const car = this.list.get(id);
     if (!car) return;
     if (Number.isFinite(fuel)) car.fuel = fuel;
@@ -1457,6 +1524,13 @@ export class Cars {
     if (loaded !== undefined) car.loaded = loaded;
     car.loose = false;
     car.push.set(0, 0, 0);
+    if (car.aboard && !aboard) {
+      car.pos.set(x, y, z); // (out of the hold: there it is, behind the ramp)
+      car.h = h;
+      car.pitch = car.roll = car.targetPitch = car.targetRoll = 0;
+    }
+    this.setAboard(car, aboard, az);
+    if (!driver) car.cloaked = false;
     car.target.set(x, y, z);
     car.targetH = h;
     if (!driver) {
@@ -1469,7 +1543,7 @@ export class Cars {
   applyStates(states, myCarId) {
     for (const [id, x, y, z, h, speed, steer, siren, pitch, roll, rotor, flags, ts] of states) {
       const car = this.list.get(id);
-      if (!car || id === myCarId || car.loose) continue;
+      if (!car || id === myCarId || car.loose || car.aboard) continue;
       if (Number.isFinite(ts) && car.driver) {
         if (car.trackDriver !== car.driver) {
           car.clock.reset();
@@ -1483,6 +1557,7 @@ export class Cars {
       car.reversing = !!(flags & 2);
       if (car.driver) car.loaded = !!(flags & 4);
       car.gearUp = !!(flags & 8);
+      car.cloaked = !!(flags & 16) && !!car.driver; // (the Nighthawk, gone invisible)
       car.target.set(x, y, z);
       car.targetH = h;
       car.speed = speed;
@@ -1623,7 +1698,7 @@ export class Cars {
   boxes(exceptId, near = null) {
     const out = [];
     for (const car of this.list.values()) {
-      if (car.id === exceptId) continue;
+      if (car.id === exceptId || car.aboard || car.cloaked) continue;
       if (near) {
         const reach = car.spec.length + car.spec.width;
         if (car.pos.x < near[0] - reach || car.pos.x > near[3] + reach || car.pos.z < near[2] - reach || car.pos.z > near[5] + reach) continue;
@@ -1638,7 +1713,7 @@ export class Cars {
         box.car = car;
         out.push(box);
       }
-      const bottom = s.flying ? 0.3 : s.ride * 0.6, top = s.flying ? 2.0 : s.height;
+      const bottom = s.flying ? 0.3 : s.ride * 0.6, top = s.rotors ? 3.4 : s.flying ? 2.0 : s.height;
       const fx = -Math.sin(car.h), fz = -Math.cos(car.h);
       for (const k of [-1, 0, 1]) {
         const px = car.pos.x + fx * piece * k, pz = car.pos.z + fz * piece * k;
@@ -1654,11 +1729,12 @@ export class Cars {
   raycast(origin, dir, maxDist) {
     let best = null;
     for (const car of this.list.values()) {
+      if (car.aboard || car.cloaked) continue;
       const s = car.spec;
       const o = origin.clone().sub(car.pos).applyAxisAngle(UP, -car.h);
       const d = dir.clone().applyAxisAngle(UP, -car.h);
       let tMin = 0, tMax = maxDist;
-      const min = [-s.width / 2, 0, -s.length / 2], max = [s.width / 2, s.flying ? 2.1 : s.height, s.length / 2];
+      const min = [-s.width / 2, 0, -s.length / 2], max = [s.width / 2, s.rotors ? 3.4 : s.flying ? 2.1 : s.height, s.length / 2];
       const oa = [o.x, o.y, o.z], da = [d.x, d.y, d.z];
       let hit = true;
       for (let i = 0; i < 3 && hit; i++) {
@@ -1699,7 +1775,7 @@ export class Cars {
   vehicleInWay(spec, x, y, z, h, ignoreId) {
     const mover = this.list.get(ignoreId);
     for (const other of this.list.values()) {
-      if (other.id === ignoreId || Math.abs(other.pos.y - y) > 2) continue;
+      if (other.id === ignoreId || other.aboard || Math.abs(other.pos.y - y) > 2) continue;
       if (mover && this.passes(mover, other)) continue;
       if (footprintsOverlap(spec, x, z, h, other.spec, other.pos.x, other.pos.z, other.h)) {
         this.lastHit = other;
@@ -1727,11 +1803,11 @@ export class Cars {
   updatePassing(car) {
     const now = performance.now(), passing = (car.passing ??= new Map());
     for (const other of this.list.values()) {
-      if (other.id === car.id || Math.abs(other.pos.y - car.pos.y) > 2) continue;
+      if (other.id === car.id || other.aboard || Math.abs(other.pos.y - car.pos.y) > 2) continue;
       if (footprintsOverlap(car.spec, car.pos.x, car.pos.z, car.h, other.spec, other.pos.x, other.pos.z, other.h)) passing.set(other.id, Math.max(passing.get(other.id) || 0, now + 400));
     }
     for (const [id, until] of passing) if (until <= now) passing.delete(id);
-    const ghost = passing.size > 0 || ((car.ghostUntil || 0) > now && !NO_GHOST.has(car.kind));
+    const ghost = car.cloaked || passing.size > 0 || ((car.ghostUntil || 0) > now && !NO_GHOST.has(car.kind));
     if (ghost !== !!car.ghostLook) this.setGhost(car, ghost);
   }
 
@@ -1944,12 +2020,15 @@ export class Cars {
       car.onGround = true;
       return [];
     }
+    this.updateCloak(car, dt);
     this.updatePassing(car);
     const events = (car.spec.boat ? this.sail(car, dt, keys)
+      : car.spec.stealth && this.stunt(car, dt, keys) ? []
       : car.spec.plane ? this.flyPlane(car, dt, keys, aimYaw)
         : car.spec.skate ? this.driveSkate(car, dt, keys)
           : car.spec.borer ? this.driveBorer(car, dt, keys)
-            : car.spec.flying ? this.fly(car, dt, keys, aimYaw) : this.driveCar(car, dt, keys)) || [];
+            : car.spec.easy ? this.flyEasy(car, dt, keys, aimYaw)
+              : car.spec.flying ? this.fly(car, dt, keys, aimYaw) : this.driveCar(car, dt, keys)) || [];
     if (!car.spec.borer) this.rescue(car, dt, keys, events); // (the borer digs its own way out)
     return events;
   }
@@ -1975,6 +2054,174 @@ export class Cars {
     car.onGround = false;
     car.gearUp = true;
     return true;
+  }
+
+  // The Nighthawk's cloak (G, up in the air): nobody else can see it, and it goes like a rocket,
+  // for CLOAK_TIME seconds (car.charge runs down, and fills up again after). Its wheels look after
+  // themselves: down when it's coming in to land, up when it's not.
+  toggleCloak(car) {
+    if (!car.cloaked && (car.onGround || (car.charge ?? 1) < 0.3)) return false;
+    car.cloaked = !car.cloaked;
+    return true;
+  }
+
+  // The Nighthawk's stunts: Space twice, quickly, is a loop; A or D twice, a barrel roll that way.
+  // It flies the whole stunt itself and comes out level, going the way it was. (Not close to the
+  // ground, too slow, or with something in the way.) True while it's doing one.
+  stunt(car, dt, keys) {
+    const now = performance.now(), was = (car.held ??= { Space: false, KeyA: false, KeyD: false }), taps = (car.taps ??= {});
+    for (const k in was) {
+      const down = keys.has(k);
+      if (down && !was[k]) {
+        if (now - (taps[k] || 0) < 350 && !car.stunting) {
+          this.startStunt(car, k);
+          taps[k] = 0;
+        } else taps[k] = now;
+      }
+      was[k] = down;
+    }
+    const st = car.stunting;
+    if (!st) return false;
+    st.t = Math.min(1, st.t + dt / st.time);
+    const a = st.t * Math.PI * 2, sin = Math.sin(car.h), cos = Math.cos(car.h), was_ = hop.copy(car.pos);
+    if (st.kind === 'loop') {
+      // Round a big circle, standing on its tail, over the top upside down, and down again.
+      const flat = Math.cos(a) * st.speed, up = Math.sin(a) * st.speed;
+      car.vel.set(-sin * flat, up, -cos * flat);
+      car.pitch = a > Math.PI ? a - Math.PI * 2 : a;
+      car.roll = 0;
+    } else {
+      // Over and over once, sliding to that side.
+      const slide = Math.sin(st.t * Math.PI) * 11 * st.dir;
+      car.vel.set(-sin * st.speed + cos * slide, Math.sin(a) * 5, -cos * st.speed - sin * slide);
+      car.pitch = 0;
+      car.roll = Math.atan2(Math.sin(-a * st.dir), Math.cos(-a * st.dir));
+    }
+    car.pos.addScaledVector(car.vel, dt);
+    const hit = this.blocked(car.spec, car.pos.x, car.pos.y, car.pos.z, car.h, car.id, car.outline);
+    if (hit) car.pos.copy(was_);
+    if (hit || st.t >= 1) {
+      car.stunting = null;
+      car.pitch = car.roll = 0;
+      car.vel.set(-sin * st.speed, 0, -cos * st.speed);
+    }
+    car.speed = st.speed;
+    car.target.copy(car.pos);
+    car.targetH = car.h;
+    return true;
+  }
+
+  startStunt(car, key) {
+    const v = car.vel.length(), P = planeFlight(car.spec), free = (x, y, z) => !this.blocked(car.spec, x, y, z, car.h, car.id, car.outline);
+    if (car.onGround || v < P.stall) return;
+    const { x, y, z } = car.pos, sin = Math.sin(car.h), cos = Math.cos(car.h);
+    if (!free(x, y - 5, z)) return;
+    const speed = Math.max(30, Math.min(48, v));
+    let kind = 'roll', time = 1.1, ok = true;
+    if (key === 'Space') {
+      const r = Math.min(15, (WORLD.maxY + 38 - y) / 2); // (as big as there's sky for)
+      for (let i = 1; i < 12 && ok; i++) {
+        const a = (i / 12) * Math.PI * 2, f = Math.sin(a) * r;
+        ok = r > 5 && free(x - sin * f, y + (1 - Math.cos(a)) * r, z - cos * f);
+      }
+      [kind, time] = ['loop', (2 * Math.PI * r) / speed];
+    } else for (let i = 1; i < 6 && ok; i++) ok = free(x - sin * speed * time * i / 5, y, z - cos * speed * time * i / 5);
+    if (ok) car.stunting = { kind, time, speed, dir: key === 'KeyA' ? -1 : 1, t: 0 };
+    car.stunted = ok ? kind : 'no'; // (main.js says so)
+  }
+
+  updateCloak(car, dt) {
+    if (!car.spec.stealth) return;
+    car.charge = Math.max(0, Math.min(1, (car.charge ?? 1) + (car.cloaked ? -dt / CLOAK_TIME : dt / CLOAK_REST)));
+    if (car.cloaked && (!car.charge || car.onGround)) car.cloaked = false;
+    if (car.onGround) return;
+    let low = false;
+    const x = Math.floor(car.pos.x), z = Math.floor(car.pos.z), y = Math.floor(car.pos.y);
+    for (let d = 1; d <= 9 && !low; d++) low = y - d < 0 || this.isSolid(x, y - d, z);
+    car.gearUp = !(low && car.vel.y < 1);
+  }
+
+  // The Chinook: a helicopter anyone can fly. It goes the way you press (W/S, A/D), turns to where
+  // you look, and Space and Shift take it up and down; let go of everything and it stops and
+  // hovers. It lifts over things in its way, slows down by itself to land softly, and bumps don't
+  // hurt it. autoland: coming down by itself (pressing any of those takes over again).
+  flyEasy(car, dt, keys, aimYaw = car.h) {
+    const s = car.spec, empty = this.empty(car), v = car.vel;
+    car.rotorSpin = empty ? Math.max(0.78, car.rotorSpin - dt / 6) : Math.min(1, car.rotorSpin + dt / 1.6);
+    const f = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0), side = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
+    let up = (keys.has('Space') ? 1 : 0) - (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1 : 0);
+    if (f || side || up) car.autoland = false;
+    if (empty && (up > 0 || f) && !(car.noGasT > 0)) {
+      car.noGasT = 4;
+      car.noGas = true;
+    }
+    car.noGasT = Math.max(0, (car.noGasT || 0) - dt);
+    if (car.autoland) up = -1;
+    const grounded = car.onGround, ready = car.rotorSpin > 0.7 && !empty;
+    const lifting = grounded && ready && (up > 0 || f || side); // (off the ground first, then off you go)
+    const fly = ready && !grounded ? 1 : 0, turbo = this.turbo || 1;
+
+    // Turning to where you're looking, and the speed you're asking for.
+    const off = Math.atan2(Math.sin(aimYaw - car.h), Math.cos(aimYaw - car.h));
+    const wantRate = grounded ? 0 : Math.max(-1.3, Math.min(1.3, off * 2.4));
+    car.yawRate += (wantRate - car.yawRate) * Math.min(1, 5 * dt);
+    const turned = car.h + car.yawRate * dt;
+    if (!vehicleBlocked(this.isSolid, s, car.pos.x, car.pos.y, car.pos.z, turned, car.outline)) car.h = turned;
+    else car.yawRate = 0;
+    const sin = Math.sin(car.h), cos = Math.cos(car.h);
+    const ahead = (f > 0 ? 21 : 10) * f * fly * turbo, across = 10 * side * fly;
+    const wx = -sin * ahead + cos * across, wz = -cos * ahead - sin * across;
+    const ease = Math.min(1, (f || side ? 1.3 : 2) * dt);
+    v.x += (wx - v.x) * ease;
+    v.z += (wz - v.z) * ease;
+
+    // How far down it is to something: softly, softly.
+    let room = 0;
+    while (room < 8 && !vehicleBlocked(this.isSolid, s, car.pos.x, car.pos.y - room - 0.5, car.pos.z, car.h, car.outline)) room += 0.5;
+    let wy = up > 0 ? 8 : up < 0 ? -Math.min(8, 0.8 + room * 1.1) : 0;
+    if (empty) wy = -Math.min(4, 0.8 + room);
+    if (lifting) wy = Math.max(wy, 4);
+    // Something in the way ahead (a second from now)? Up and over it.
+    const flat = Math.hypot(v.x, v.z);
+    if (fly && flat > 1.5 && !car.autoland) {
+      for (const t of [0.35, 0.8, 1.3]) {
+        if (!vehicleBlocked(this.isSolid, s, car.pos.x + v.x * t, car.pos.y - 0.3, car.pos.z + v.z * t, car.h, car.outline)) continue;
+        wy = Math.max(wy, 9);
+        v.x *= Math.exp(-(2.2 - t) * dt);
+        v.z *= Math.exp(-(2.2 - t) * dt);
+        break;
+      }
+    } else if (fly && (f || side) && flat < 1.5 && vehicleBlocked(this.isSolid, s, car.pos.x + wx * 0.12, car.pos.y, car.pos.z + wz * 0.12, car.h, car.outline)) wy = Math.max(wy, 7); // (right up against it)
+    v.y += (wy - v.y) * Math.min(1, 3.5 * dt);
+    if (grounded && wy <= 0) v.y = Math.min(0, v.y);
+
+    // Move (one axis at a time: it slides along things, and just stops against them).
+    for (const axis of ['x', 'z', 'y']) {
+      const step = v[axis] * dt, was = car.pos[axis];
+      if (!step) continue;
+      car.pos[axis] += step;
+      if (!(axis === 'y' && car.pos.y > WORLD.maxY + 36) && !this.blocked(s, car.pos.x, car.pos.y, car.pos.z, car.h, car.id, car.outline)) continue;
+      car.pos[axis] = was;
+      if (axis === 'y' && v.y < 0) for (let i = 0; i < 25 && !this.blocked(s, car.pos.x, car.pos.y - 0.02, car.pos.z, car.h, car.id, car.outline); i++) car.pos.y -= 0.02;
+      v[axis] = 0;
+    }
+    car.onGround = this.blocked(s, car.pos.x, car.pos.y - 0.08, car.pos.z, car.h, car.id, car.outline) && v.y < 0.5;
+    if (car.onGround) {
+      v.x *= Math.exp(-6 * dt);
+      v.z *= Math.exp(-6 * dt);
+    }
+    // A little lean the way it's going, for looks.
+    const fwd = -v.x * sin - v.z * cos, right = v.x * cos - v.z * sin;
+    car.stickPitch = 0;
+    car.pitch += ((car.onGround ? 0 : -fwd * 0.007) - car.pitch) * Math.min(1, 3 * dt);
+    car.roll += ((car.onGround ? 0 : -right * 0.012 + car.yawRate * 0.08) - car.roll) * Math.min(1, 3 * dt);
+    car.collective = 0.5 + v.y * 0.03;
+    car.speed = Math.hypot(v.x, v.z);
+    car.target.copy(car.pos);
+    car.targetH = car.h;
+    car.targetPitch = car.pitch;
+    car.targetRoll = car.roll;
+    return [];
   }
 
   // Skateboards and BMX bikes: push off (W), brake (S), steer (A/D). Ride up a ramp (the Stairs
@@ -2569,7 +2816,7 @@ export class Cars {
     if (!Array.isArray(r) || r.length < 4 || !r.every(Number.isFinite)) return null;
     const [x0, z0, x1, z1] = r, len = Math.hypot(x1 - x0, z1 - z0);
     if (len < 20) return null;
-    const others = [...this.list.values()].filter(o => o.id !== car.id).map(o => o.pos);
+    const others = [...this.list.values()].filter(o => o.id !== car.id && !o.aboard).map(o => o.pos);
     const ends = [[x0, z0, x1, z1], [x1, z1, x0, z0]];
     const near = Math.hypot(car.pos.x - x0, car.pos.z - z0) < Math.hypot(car.pos.x - x1, car.pos.z - z1);
     if (!near) ends.reverse();
@@ -2628,7 +2875,7 @@ export class Cars {
   escapeSpot(car, maxR) {
     const s = car.spec, heli = s.flying && !s.plane, run = this.runNeeded(car);
     const { x: x0, y: y0, z: z0 } = car.pos;
-    const others = [...this.list.values()].filter(o => o.id !== car.id).map(o => o.pos);
+    const others = [...this.list.values()].filter(o => o.id !== car.id && !o.aboard).map(o => o.pos);
     const base = Math.round(y0);
     const heights = heli ? [y0] : s.plane ? [...new Set([0, base])] : [base, base + 1, base - 1, base + 2];
     const turns = [0, Math.PI, Math.PI / 2, -Math.PI / 2];
@@ -2701,13 +2948,13 @@ export class Cars {
     for (const d of [0.5, 1, 1.5, 2, 3, 4, 6, 8]) tries.push([x + Math.sin(h) * d, z + Math.cos(h) * d, h], [x + Math.sin(h) * d, z + Math.cos(h) * d, h + Math.PI]);
     // (Only a spot with room to really drive off: since v1.15. Before, it could just turn it round
     // on the spot, still stuck.)
-    const others0 = [...this.list.values()].filter(o => o.id !== car.id).map(o => o.pos), run = this.runNeeded(car);
+    const others0 = [...this.list.values()].filter(o => o.id !== car.id && !o.aboard).map(o => o.pos), run = this.runNeeded(car);
     for (const [nx, nz, nh] of tries) if (under(nx, nz, nh) && this.roomy(car, nx, y, nz, nh, run, others0)) return { x: nx, y, z: nz, h: nh };
     const near = this.escapeSpot(car, 12);
     if (near) return near;
     // Then further: the same search that finds a vehicle a place to (re)appear, from here and
     // from a vehicle-length back (only taking a spot this vehicle can really drive from).
-    const others = [...this.list.values()].filter(o => o.id !== car.id).map(o => ({ x: o.pos.x, y: o.pos.y, z: o.pos.z }));
+    const others = [...this.list.values()].filter(o => o.id !== car.id && !o.aboard).map(o => ({ x: o.pos.x, y: o.pos.y, z: o.pos.z }));
     for (const back of [0, s.length || 4, 2 * (s.length || 4)]) {
       const home = { x: x + Math.sin(h) * back, y: Math.round(y), z: z + Math.cos(h) * back, h };
       const spot = findVehicleSpot(this.isSolid, s, home, others, this.isWater);
@@ -2926,7 +3173,7 @@ export class Cars {
     car.vel.addScaledVector(right, -car.vel.dot(right) * Math.min(1, dt * 4)); // (no sideways sliding)
 
     // The forces: the propeller, air drag, the wings' lift, and gravity.
-    car.vel.addScaledVector(fwd, P.thrust * (this.jetEngine ? 1.2 : 1) * car.throttle * health * dt); // (Sky Pilots: a jet engine)
+    car.vel.addScaledVector(fwd, P.thrust * (this.jetEngine ? 1.2 : 1) * (car.cloaked ? CLOAK_BOOST : 1) * car.throttle * health * dt); // (Sky Pilots: a jet engine)
     const drag = P.dragK * (car.gearUp ? 0.88 : 1) * v * v + (grounded ? 0.5 + (braking ? P.brakes : 0) : 0);
     if (v > 0.01) car.vel.multiplyScalar(Math.max(0, 1 - (drag * dt) / v));
     const aoa = car.pitch - path; // (the angle the wings meet the air at)
@@ -3015,6 +3262,7 @@ export class Cars {
     this.events = [];
     const flashing = []; // police cars with their lights on
     for (const car of this.list.values()) {
+      if (car.aboard) continue; // (in a Chinook's hold: below, once that's moved)
       if (car.loose || car.id === myCarId) car.track.clear();
       if (car.loose && !car.driver) {
         this.events.push(...this.simulateLoose(car, dt).map(e => ({ ...e, other: e.other || car })));
@@ -3052,7 +3300,7 @@ export class Cars {
 
       // Smoke when badly damaged, fire when it's about to blow.
       car.fxTimer -= dt;
-      if (car.hp < SMOKE_HP && car.fxTimer <= 0 && this.effects) {
+      if (car.hp < SMOKE_HP && car.fxTimer <= 0 && this.effects && !car.cloaked) {
         car.fxTimer = car.hp < FIRE_HP ? 0.04 : 0.12;
         const [x, y, z] = toWorld(s.flying ? [0, 2.2, 0.6] : [0, s.ride + s.bodyH, -s.length / 2 + 0.6], car.pos.x, car.pos.y, car.pos.z, car.h);
         this.effects.smokePuff(x, y, z, car.hp < FIRE_HP ? 0.9 : 0.4);
@@ -3061,7 +3309,7 @@ export class Cars {
 
       const d2 = this.viewer ? car.pos.distanceToSquared(this.viewer) : 0;
       // (A tunnel borer down in its tunnels: only Tunnel Diggers know it's there.)
-      const far = (this.viewer && d2 > this.viewDistance ** 2) || (car.pos.y < -0.6 && !(s.stealth ? this.viewer?.y < 0 : this.world.digger)); // (and the Nighthawk in its hangar: only from down there)
+      const far = (this.viewer && d2 > this.viewDistance ** 2) || (car.pos.y < -0.6 && !(s.stealth ? this.viewer?.y < 0 : this.world.digger)) || (car.cloaked && car.id !== myCarId); // (and the Nighthawk in its hangar: only from down there)
       car.model.group.visible = !far;
       const shade = d2 < VEHICLE_SHADOWS ** 2;
       if (!far && (car.shadows !== shade || car.shadowsFor !== car.model)) this.setShadows(car, shade);
@@ -3140,6 +3388,7 @@ export class Cars {
         bed.load.visible = !!car.loaded;
       }
     }
+    for (const car of this.list.values()) if (car.aboard) this.placeAboard(car, dt);
     this.flashLights(flashing, time, nightK);
   }
 

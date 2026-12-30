@@ -154,7 +154,7 @@ export class Fares {
         }
         continue;
       }
-      if ((v.passengers?.length || 0) + 1 >= seatCount(VEHICLES[v.kind])) continue;
+      if ((v.passengers?.length || 0) + this.room.npcs.ridersIn(v.id) + 1 >= seatCount(VEHICLES[v.kind])) continue;
       f.car = v.id;
       f.since = Date.now();
       v.fare = f.id;

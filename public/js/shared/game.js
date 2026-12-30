@@ -27,6 +27,7 @@ import { buildMiniGolf, HOLES, ROUND_COINS, BEST_COINS, GOLF_BOARD } from './min
 import { buildSkatePark, TRICK_COINS } from './skatepark.js';
 import { buildHospital, HEAL_COINS, RESCUE_COINS } from './hospital.js';
 import { Fares } from './fares.js';
+import { Cargo } from './cargo.js';
 import { MEADOW_BUILDERS, MAZE_COINS, buildMeadowPaths, pavePath, layPool, POOL_SAND } from './meadows.js';
 import { buildLibrary, BOOK_IDS, MAX_BOOKS } from './library.js';
 import { pickGift, ERRAND_COINS, ERRAND_LATE } from './outings.js';
@@ -193,6 +194,7 @@ export class GameRoom {
     this.coinTimers = []; // when to put new coins out
     this.nextCoin = 1;
     this.npcs = new NpcCrew(this);
+    this.cargo = new Cargo(this); // (what's in the Chinook's hold: see cargo.js)
     this.fares = new Fares(this); // (passenger jobs: see fares.js)
     this.strays = new Strays(this); // (stray builds fade away: see strays.js)
     this.playground = new Playground(this); // games of Tag and Hide-and-seek on the town square
@@ -321,7 +323,7 @@ export class GameRoom {
     return this.addVehicle({ ...home, ...spot, home: home.id, hp: MAX_HP });
   }
 
-  addVehicle({ kind, color, x, y, z, h, home, hp, fuel, dirt }) {
+  addVehicle({ kind, color, x, y, z, h, home, hp, fuel, dirt, cans }) {
     const owned = this.homes.get(home);
     const v = {
       id: this.nextVehicleId++, kind, color, home,
@@ -334,6 +336,9 @@ export class GameRoom {
       // Gas in the tank (0..1) and how dirty it is (0..1). New ones come full and clean.
       fuel: Number.isFinite(fuel) ? Math.max(0, Math.min(1, fuel)) : 1,
       dirt: Number.isFinite(dirt) ? Math.max(0, Math.min(1, dirt)) : 0,
+      // In a Chinook's hold (whose, and where), and a Chinook's own rack of gas cans (half full to start).
+      aboard: 0, az: 0,
+      cans: VEHICLES[kind].cans ? Math.max(0, Math.min(VEHICLES[kind].cans, Number.isInteger(cans) ? cans : VEHICLES[kind].cans / 2)) : 0,
       idleAt: Date.now(),
     };
     this.vehicles.set(v.id, v);
@@ -426,6 +431,7 @@ export class GameRoom {
     this.homes.clear();
     for (const h of data.homes || []) this.addHome(h);
     for (const v of data.vehicles || []) if (this.homes.has(v.home)) this.addVehicle({ ...this.homes.get(v.home), ...v });
+    this.cargo.restore(data.vehicles);
     const parked = new Set([...this.vehicles.values()].map(v => v.home));
     this.respawns = [...this.homes.values()].filter(h => !parked.has(h.id)).map(home => ({ home: home.id, at: Date.now() + 30000 }));
     this.claims = (data.claims || []).filter(c => c && c.key);
@@ -2296,7 +2302,7 @@ export class GameRoom {
       blocks: this.savedBlocks(),
       homes: [...this.homes.values()],
       // (A car out with one of a family: saved back where it was parked.)
-      vehicles: [...this.vehicles.values()].map(({ home, kind, color, x, y, z, h, hp, fuel, dirt, npcFrom }) => ({ home, kind, color, ...(npcFrom ? { x: npcFrom[0], y: npcFrom[1], z: npcFrom[2], h: npcFrom[3] } : { x, y, z, h }), hp: Math.round(hp), fuel: round3(fuel), dirt: round3(dirt) })),
+      vehicles: [...this.vehicles.values()].map(({ home, kind, color, x, y, z, h, hp, fuel, dirt, npcFrom, cans, aboard }) => ({ home, kind, color, ...(npcFrom ? { x: npcFrom[0], y: npcFrom[1], z: npcFrom[2], h: npcFrom[3] } : { x, y, z, h }), hp: Math.round(hp), fuel: round3(fuel), dirt: round3(dirt), ...(VEHICLES[kind].cans && { cans }), ...(aboard && { aboard: this.vehicles.get(aboard)?.home }) })),
       claims: this.claims,
       names: this.names,
       spots: this.spots,
@@ -3127,7 +3133,7 @@ export class GameRoom {
       const x = Math.floor(v.x), z = Math.floor(v.z), start = v.y;
       v.y = Math.ceil(v.y - 0.05);
       while (v.y > 0 && !this.isSolid(x, v.y - 1, z)) v.y--;
-      if (start - v.y > 3) {
+      if (start - v.y > 3 && !VEHICLES[v.kind].easy) {
         this.damageVehicle(v, Math.min(45, (start - v.y) * 3), [0, 0, 0]);
         if (!this.vehicles.has(v.id)) return;
       }
@@ -3207,6 +3213,8 @@ export class GameRoom {
 
   destroyVehicle(v) {
     this.vehicles.delete(v.id);
+    this.cargo.spill(v);
+    for (const c of this.clients.values()) if (c.inside === v.id) c.inside = 0;
     for (const id of [v.driver, ...v.passengers]) {
       const c = this.clients.get(id);
       if (c) c.car = 0;
@@ -3243,6 +3251,11 @@ export class GameRoom {
     if (usesFuel(v.kind) && v.fuel > 0 && d > 0) {
       const before = v.fuel;
       v.fuel = Math.max(0, v.fuel - d / TANK_RANGE[v.kind]);
+      if (!v.fuel && v.cans > 0) {
+        // (Run dry with cans on the rack: one goes in by itself.)
+        v.fuel = GAS_CAN;
+        this.cargo.setCans(v, v.cans - 1, { poured: true });
+      }
       if (!v.fuel || Math.floor(before * 50) !== Math.floor(v.fuel * 50)) this.broadcast({ t: 'car_fuel', id: v.id, fuel: round3(v.fuel) });
     }
     if (!getsDirty(v.kind)) return;
@@ -3264,7 +3277,7 @@ export class GameRoom {
   }
 
   damageVehicle(v, amount, impact) {
-    if (VEHICLES[v.kind].noDamage) return; // (bumper cars: bump all you like)
+    if (VEHICLES[v.kind].noDamage || v.aboard) return; // (bumper cars: bump all you like)
     v.hp = Math.max(0, v.hp - amount);
     this.broadcast({ t: 'car_hp', id: v.id, hp: Math.round(v.hp), impact });
     if (v.hp <= 0) this.destroyVehicle(v);
@@ -3726,7 +3739,7 @@ export class GameRoom {
     // The first one in drives; up to two more can ride along as passengers.
     car_enter(client, { id }) {
       const v = this.vehicles.get(id);
-      if (!v || client.car || v.falling) return;
+      if (!v || client.car || v.falling || v.aboard) return;
       if (v.price) return client.send({ t: 'chat', system: true, text: `💰 This ${VEHICLES[v.kind].name} is for sale: ${v.price} 🪙. Right-click it to buy it!` });
       if (VEHICLES[v.kind].borer && !this.perk(client, 'tunnel')) return; // (Tunnel Diggers only)
       if (VEHICLES[v.kind].stealth && !this.cleared(client)) return; // (the Nighthawk: agents only)
@@ -3742,12 +3755,37 @@ export class GameRoom {
           return client.send({ t: 'chat', system: true, text: `🔑 This ${VEHICLES[v.kind].name} is ${possessive(v.owner)}. Only ${v.owner} can drive it, but you can ride along when they do!` });
         }
         v.driver = client.id;
-      } else if (v.passengers.length < seatCount(VEHICLES[v.kind]) - 1) v.passengers.push(client.id);
+      } else if (v.passengers.length + this.npcs.ridersIn(v.id) < seatCount(VEHICLES[v.kind]) - 1) v.passengers.push(client.id);
       else return;
       if (v.kind === 'tractor' && v.driver === client.id) this.progress(client, 'farm', 'tractor', 1, true);
       if (v.kind === 'bus') this.progress(client, 'school', 'bus', 1, true);
       client.car = id;
+      client.inside = 0;
       this.broadcast({ t: 'car_driver', ...publicVehicle(v) });
+    },
+
+    // Walking about in the RV or the Chinook (id), or out of it again (0).
+    inside(client, { id }) {
+      const v = this.vehicles.get(id);
+      client.inside = v && VEHICLES[v.kind].walkIn ? v.id : 0;
+    },
+
+    // The Chinook: driving up the ramp, a vehicle back out, and its gas can rack (cargo.js).
+    load_in(client, { id }) {
+      if (this.allow(client, 'hold', 3, 6)) this.cargo.load(client, id);
+    },
+    load_out(client, { id, drive }) {
+      if (this.allow(client, 'hold', 3, 6)) this.cargo.unload(client, id, !!drive);
+    },
+    can_rack(client, { id }) {
+      if (this.allow(client, 'hold', 3, 6)) this.cargo.rack(client, id);
+    },
+
+    // Your whole family, along with you (on), or back to whatever they were doing.
+    family_along(client, { on }) {
+      if (!this.wallet(client).owned.includes('family') || !this.allow(client, 'family', 1, 3)) return;
+      const n = on ? this.npcs.callFamily(client) : this.npcs.dismissFamily(client);
+      client.send({ t: 'family_along', on: !!on && n > 0, n });
     },
 
     car_exit(client, msg) {
@@ -3770,7 +3808,8 @@ export class GameRoom {
       v.pitch = num(msg.p);
       v.roll = num(msg.r);
       v.rotor = num(msg.rs);
-      v.flags = num(msg.f) & 15; // brake lights, reverse lights, a load in the dump truck, an airplane's wheels up
+      v.flags = num(msg.f) & 31; // brake lights, reverse lights, a load in the dump truck, an airplane's wheels up, the Nighthawk's cloak
+      if (!VEHICLES[v.kind].stealth) v.flags &= 15;
       if (v.kind === 'dump' && v.loaded && !(v.flags & 4)) this.progress(client, 'tunnel', 'dump'); // (tipped out its load)
       v.loaded = !!(v.flags & 4);
       v.ts = Number.isFinite(msg.ts) ? msg.ts : null;
@@ -3894,7 +3933,7 @@ export class GameRoom {
 
     // At a gas pump: fill up a vehicle parked beside it (paying for the gas: as much as you can
     // afford, if you can't afford a whole tank), or buy a gas can to carry to one that's run dry.
-    pump(client, { x, y, z, id, can }) {
+    pump(client, { x, y, z, id, can, rack }) {
       if (!this.allow(client, 'pump', 1, 3) || ![x, y, z].every(Number.isInteger)) return;
       if (blockId(itemOf(this.get(x, y, z))) !== GAS_PUMP) return;
       const reply = text => client.send({ t: 'chat', system: true, text });
@@ -3902,6 +3941,7 @@ export class GameRoom {
       const w = this.wallet(client);
       const half = this.perk(client, 'mechanic'); // (the Mechanic Crew: gas costs half)
       const canPrice = half ? Math.ceil(GAS_CAN_PRICE / 2) : GAS_CAN_PRICE;
+      if (rack) return this.cargo.fillRack(client, id, [x, y, z], half);
       if (can) {
         if (w.can) return reply('⛽ You\'re already carrying a gas can! Take it to your vehicle and right-click the vehicle to pour it in.');
         if (w.coins < canPrice) return reply(`🪙 A gas can costs ${canPrice} coins, and you have ${w.coins}. Find more coins around town!`);
@@ -3915,7 +3955,7 @@ export class GameRoom {
       const v = this.vehicles.get(id);
       if (!v || !usesFuel(v.kind)) return;
       const name = VEHICLES[v.kind].name;
-      if (Math.hypot(v.x - x - 0.5, v.z - z - 0.5) > PUMP_REACH) return reply(`⛽ Park the ${name} right next to the pump first.`);
+      if (Math.hypot(v.x - x - 0.5, v.z - z - 0.5) > PUMP_REACH + (VEHICLES[v.kind].cans ? 5 : 0)) return reply(`⛽ Park the ${name} right next to the pump first.`);
       if (v.driver && v.driver !== client.id) return reply(`⛽ Someone's driving that ${name}.`);
       if (v.key && v.key !== nameKey(client.name)) return reply(`🔑 That's ${possessive(v.owner)} ${name}: only ${v.owner} can fill it up.`);
       if (v.fuel >= 0.995) return reply(`⛽ The ${name}'s tank is already full!`);
@@ -3938,7 +3978,7 @@ export class GameRoom {
       const w = this.wallet(client);
       if (!v || !usesFuel(v.kind) || !w.can || !this.allow(client, 'pour', 1, 3)) return;
       const reply = text => client.send({ t: 'chat', system: true, text });
-      if (Math.hypot(client.pos[0] - v.x, client.pos[2] - v.z) > 7) return reply('⛽ Get right up to it first.');
+      if (Math.hypot(client.pos[0] - v.x, client.pos[2] - v.z) > 5 + VEHICLES[v.kind].length / 2) return reply('⛽ Get right up to it first.');
       if (v.fuel >= 0.995) return reply(`⛽ The ${VEHICLES[v.kind].name}'s tank is already full! Keep the can for when you need it.`);
       w.can = 0;
       v.fuel = Math.min(1, v.fuel + GAS_CAN);
@@ -3951,7 +3991,7 @@ export class GameRoom {
     // A parked car got knocked (by someone's car, or by someone pushing it): its new spot.
     car_nudge(client, msg) {
       const v = this.vehicles.get(msg.id);
-      if (!v || v.driver || !this.allow(client, 'nudge', 40, 80)) return;
+      if (!v || v.driver || v.aboard || !this.allow(client, 'nudge', 40, 80)) return;
       if (Math.hypot(client.pos[0] - v.x, client.pos[2] - v.z) > 40) return;
       v.x = clampWorld(msg.x);
       v.y = Math.max(0, Math.min(WORLD.maxY, num(msg.y)));
@@ -4518,6 +4558,7 @@ export class GameRoom {
     // bodyguards deal with it (see catchIntruder in npcs.js, and guardcatch.js).
     intrude(client, { key, how }) {
       if (!INTRUDE_WAYS.includes(how) || !this.allow(client, 'intrude', 0.5, 2) || !client.pos) return;
+      if (VEHICLES[this.vehicles.get(client.car)?.kind]?.stealth) return; // (the Nighthawk: they never see it)
       const land = this.guardedLands().find(l => l.key === key);
       if (!land || this.welcomeOn(land, client)) return;
       const [x0, z0, x1, z1] = land.rect, p = client.pos, m = 4;
@@ -5437,6 +5478,7 @@ export class GameRoom {
     }
     if (this.clients.size) {
       this.playground.update(dt);
+      this.cargo.carry();
       this.npcs.update(dt);
     }
 
@@ -5482,7 +5524,7 @@ function isDoorToggle(old, b) {
 const lowest = kind => (VEHICLES[kind]?.borer || VEHICLES[kind]?.stealth ? TUNNEL_BOTTOM : 0);
 
 const publicPlayer = c => ({ id: c.id, name: c.name, look: c.look, pos: c.pos, rot: c.rot });
-const publicVehicle = ({ id, kind, color, x, y, z, h, driver, passengers, hp, owner, loaded, fuel, dirt, siren, price, paid }) => ({ id, kind, color, x, y, z, h, driver, passengers, hp: Math.round(hp), owner: owner || '', loaded: !!loaded, fuel: round3(fuel), dirt: round3(dirt), siren: siren === 2 ? 2 : siren ? 1 : 0, price: price || 0, paid: paid || 0 });
+const publicVehicle = ({ id, kind, color, x, y, z, h, driver, passengers, hp, owner, loaded, fuel, dirt, siren, price, paid, aboard, az, cans }) => ({ id, kind, color, x, y, z, h, driver, passengers, hp: Math.round(hp), owner: owner || '', loaded: !!loaded, fuel: round3(fuel), dirt: round3(dirt), siren: siren === 2 ? 2 : siren ? 1 : 0, price: price || 0, paid: paid || 0, aboard: aboard || 0, az: az || 0, cans: cans || 0 });
 const round3 = n => Math.round(num(n) * 1000) / 1000;
 // The world's blocks (as flatBlocks gives them) without the secret tunnels deep underground.
 function aboveGround(flat) {

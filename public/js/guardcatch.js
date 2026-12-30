@@ -7,7 +7,7 @@
 //  - From above (flying, a jetpack, a balloon, up on a roof): they huff and puff, and a steady
 //    breeze nudges you back off the land. You can still steer: it just won't let you go further in.
 //  - Driving: a stop sign, and your vehicle's pushed back out. (Aircraft up in the air can fly
-//    over: only landing on guarded land counts.)
+//    over: only landing on guarded land counts. And the Nighthawk goes anywhere it likes.)
 //  - Tunnelling underneath: they hear the digging and flush you out with a bucket of water.
 //  - Teeny-weeny (since v1.34): no hiding under the furniture, they just reach in. They pick you
 //    up and hold you in both hands, "So cute! Come and see this!", the other one comes to look,
@@ -67,6 +67,7 @@ export class GuardCatch {
     const s = this.state;
     if (s) return this.play(s, dt);
     if (this.cooldown > 0 || (busy && !driving)) return;
+    if (driving?.spec.stealth) return; // (the Nighthawk: they never see it coming, wherever it goes)
     if (driving?.spec.flying && !driving.onGround) return; // (flying over is fine)
     const p = driving ? driving.pos : this.player.pos;
     const land = this.agency.keptOut(p.x, p.z);

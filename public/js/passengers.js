@@ -1,6 +1,8 @@
 // Passenger jobs on your screen (since v0.95; the rules are in shared/fares.js): a 🤒 or 🙋 floating
 // over everyone waiting for a ride (seen through walls, so you can find them), the same on the
 // map, and once someone's in your vehicle a 📍 over where they're going.
+// Since v1.38 they're only shown when you want them: N (or the 🤒🙋 button on the big map) turns
+// them on and off. (The 📍, once someone's aboard, always shows.)
 import * as THREE from 'three';
 import { MAP_PLACES } from './minimap.js';
 
@@ -25,8 +27,8 @@ function emojiMaterial(emoji) {
 }
 
 export class Passengers {
-  constructor({ scene, minimap, hud, sounds, effects }) {
-    Object.assign(this, { scene, minimap, hud, sounds, effects });
+  constructor({ scene, minimap, hud, sounds, effects, shown = false }) {
+    Object.assign(this, { scene, minimap, hud, sounds, effects, shown });
     this.mats = { sick: emojiMaterial(ICONS.sick), taxi: emojiMaterial(ICONS.taxi), pin: emojiMaterial('📍') };
     this.sprites = new Map(); // fare id → sprite
     this.waiting = []; // [[id, kind, x, y, z]]
@@ -35,6 +37,13 @@ export class Passengers {
     this.pin.renderOrder = 10;
     this.pin.visible = false;
     scene.add(this.pin);
+  }
+
+  // Show who's waiting for a ride (or stop showing them).
+  show(on) {
+    this.shown = on;
+    for (const s of this.sprites.values()) s.visible = on;
+    this.marks();
   }
 
   setFares(list) {
@@ -47,6 +56,7 @@ export class Passengers {
       if (!s) {
         s = new THREE.Sprite(this.mats[kind]);
         s.renderOrder = 10;
+        s.visible = this.shown;
         s.scale.set(0.13, 0.13, 1); // (the same size on screen however far: about 40 px)
         this.scene.add(s);
         this.sprites.set(id, s);
@@ -81,7 +91,7 @@ export class Passengers {
   }
 
   marks() {
-    const m = this.waiting.filter(([, kind]) => ICONS[kind]).map(([, kind, x, , z]) => ({ x, z, icon: ICONS[kind] }));
+    const m = (this.shown ? this.waiting : []).filter(([, kind]) => ICONS[kind]).map(([, kind, x, , z]) => ({ x, z, icon: ICONS[kind] }));
     if (this.job) m.push({ x: this.job.dest[0], z: this.job.dest[1], icon: '📍' });
     this.minimap.marks = m;
   }

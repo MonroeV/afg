@@ -268,6 +268,13 @@ body.touch .inv-style { width: 36px; height: 36px; }
 #bigmap.warp canvas { cursor: crosshair; } /* (Map Warp: click where to go) */
 #bigmap.warp::before { content: '🗺️✨ 👆'; position: absolute; top: 8px; left: 50%; transform: translateX(-50%); font-size: 30px; pointer-events: none; }
 #bigmap canvas { width: min(92vw, 88vh); height: min(92vw, 88vh); border-radius: 14px; border: 3px solid rgba(255, 255, 255, 0.85); box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6); }
+#bigmap-rides { position: absolute; top: 14px; left: 14px; width: auto; margin: 0; font-size: 26px; padding: 8px 14px; border-radius: 14px; background: rgba(0, 0, 0, 0.6); opacity: 0.6; filter: grayscale(1); }
+#bigmap-rides.on { opacity: 1; filter: none; background: #2e7d32; }
+#bigmap-rides kbd { font-size: 14px; }
+body.touch #bigmap-rides kbd, #bigmap.warp #bigmap-rides { display: none; }
+#air-radar { position: absolute; right: 14px; bottom: 96px; width: 160px; height: 160px; z-index: 5; pointer-events: none; }
+body.touch #air-radar { top: 116px; right: 6px; bottom: auto; width: 104px; height: 104px; }
+body.touch:has(#air-radar:not(.hidden)) #players { display: none; }
 .dot { display: inline-block; width: 9px; height: 9px; margin-left: 6px; border-radius: 2px; }
 
 #hotbar {

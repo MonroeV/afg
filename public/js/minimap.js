@@ -276,7 +276,8 @@ export class Minimap {
     g.fillStyle = '#4fc3f7';
     g.strokeStyle = '#fff';
     g.lineWidth = r * 0.5;
-    for (const { pos } of list.values()) {
+    for (const { pos, cloaked } of list.values()) {
+      if (cloaked) continue; // (in the Nighthawk, gone invisible)
       g.beginPath();
       g.arc(ox + pos.x * k, oz + pos.z * k, r, 0, Math.PI * 2);
       g.fill();

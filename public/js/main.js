@@ -62,6 +62,7 @@ import {
 import { MAX_MANY, sellPrice } from './shared/game.js';
 import { Garage } from './garage.js';
 import { Passengers } from './passengers.js';
+import { AirRadar } from './radar.js';
 import { SecretSpots } from './secretsui.js';
 import { LibraryPanel } from './libraryui.js';
 import { bookOnShelf } from './shared/library.js';
@@ -76,6 +77,8 @@ import { Shop } from './shop.js';
 import { PetMenu } from './petmenu.js';
 import { ChallengeCards } from './challengeui.js';
 import { GameUI } from './gameui.js';
+import { ChinookUI } from './chinookui.js';
+import { fitsHold } from './shared/cargo.js';
 import { GuardCatch, GuardVoices } from './guardcatch.js';
 import { GuardAsk } from './guardui.js';
 import { TRICKS, trickIndex, PET_HATS, hatItem } from './shared/tricks.js';
@@ -423,6 +426,10 @@ async function load() {
     if (hud.item === MAPWARP || (toddler.on && hud.owned.has(MAPWARP))) openWarp(); // (Map Warp: tap the map, then where to go)
     else minimap.toggle();
   });
+  $('bigmap-rides').addEventListener('pointerdown', e => {
+    e.stopPropagation();
+    showRides(!settings.rides);
+  });
   $('bigmap').addEventListener('pointerdown', e => {
     e.stopPropagation();
     if (!warpOpen) return minimap.toggle(false);
@@ -500,7 +507,8 @@ async function load() {
       if (fillable(item)) lastBlock = item;
     },
   });
-  passengers = new Passengers({ scene, minimap, hud, sounds, effects }); // (after the hud: it shows the jobs' toasts)
+  passengers = new Passengers({ scene, minimap, hud, sounds, effects, shown: !!settings.rides });
+  showRides(!!settings.rides, true); // (after the hud: it shows the jobs' toasts)
   secretSpots = new SecretSpots({ scene, hud, sounds, effects });
   library = new LibraryPanel({
     sounds,
@@ -1208,6 +1216,17 @@ net.on('books', ({ books, got }) => {
   if (got) hud.toast(`📖 ${hud.books.length}/3 · 🎒`);
 });
 net.on('fare_on', msg => passengers?.start(msg, myCar?.id));
+// 🤒 and 🙋 (people waiting for a ride) on the map and over their heads: only if you want them (N).
+function showRides(on, quiet = false) {
+  settings.rides = on;
+  passengers?.show(on);
+  $('bigmap-rides').classList.toggle('on', on);
+  if (quiet) return;
+  saveSettings();
+  sounds.click();
+  minimap.bigTimer = 0;
+  hud.toast(on ? '🤒 🙋 🗺️ ✓' : '🤒 🙋 🗺️ ✕');
+}
 net.on('fare_need', ({ kind }) => hud.toast(kind === 'sick' ? '🤒 ➡️ 🚁 🚑' : '🙋 ➡️ 🚗'));
 net.on('fare_done', msg => {
   passengers?.done(msg);
@@ -1647,6 +1666,8 @@ let familyOut = { away: [], errand: false, coins: 0 };
 function openFamily(members, out = {}) {
   if (familyEdit || !inGame) return;
   familyOut = { away: out.away || [], errand: !!out.errand, coins: out.coins || 0 };
+  familyAlong = !!out.along;
+  $('family-along').textContent = familyAlong ? '👋' : '🚶';
   familyEdit = members.map((m, i) => ({ name: m.name, look: sanitizeLook(m.look), orig: i }));
   keys.clear();
   unlock();
@@ -1735,6 +1756,10 @@ $('family-add').addEventListener('click', () => {
   if (familyEdit.length >= 5) return;
   familyEdit.push({ name: ['Buddy', 'Sunny', 'Pip', 'Max', 'Lulu'][familyEdit.length % 5], look: randomLook() });
   renderFamily();
+});
+$('family-along').addEventListener('click', () => {
+  callFamily(!familyAlong);
+  closeFamily(false);
 });
 $('family-save').addEventListener('click', () => closeFamily(true));
 $('family-cancel').addEventListener('click', () => closeFamily(false));
@@ -1858,11 +1883,16 @@ function gasWarning(was, fuel) {
 // Right-clicking a gas pump: fill up the vehicle parked beside it, or buy a gas can.
 function usePump(x, y, z) {
   const me = nameKey(settings.name);
-  let best = null, bestD = PUMP_REACH;
+  let best = null, bestD = Infinity;
   for (const c of cars.list.values()) {
-    if (!usesFuel(c.kind) || (c.driver && c.driver !== myId) || (c.owner && nameKey(c.owner) !== me)) continue;
+    if (c.aboard || !usesFuel(c.kind) || (c.driver && c.driver !== myId) || (c.owner && nameKey(c.owner) !== me)) continue;
     const d = Math.hypot(c.pos.x - x - 0.5, c.pos.z - z - 0.5);
-    if (d < bestD) [best, bestD] = [c, d];
+    if (d < bestD && d < PUMP_REACH + (c.spec.cans ? 5 : 0)) [best, bestD] = [c, d];
+  }
+  // (The Chinook, all filled up: cans for its rack, to take places.)
+  if (best?.spec.cans && best.fuel >= 0.995 && best.cans < best.spec.cans && !carryingCan) {
+    const each = perks.has('mechanic') ? Math.ceil(GAS_CAN_PRICE / 2) : GAS_CAN_PRICE, n = Math.min(best.spec.cans - best.cans, Math.floor(wallet.coins / each));
+    if (n > 0) return ask('🚁 ⛽', `⛽ × ${n} = ${n * each} 🪙`, '✓', '✕', () => net.send({ t: 'pump', x, y, z, id: best.id, rack: true }));
   }
   if (best && best.fuel < 0.995) {
     const price = fillPrice(best.fuel, perks.has('mechanic')), afford = wallet.coins >= price;
@@ -2080,7 +2110,7 @@ function updateOverlays() {
   if (locked || !inGame) starting = false;
   $('tap-to-play').classList.toggle('hidden', !starting || idle.kicked || !!conn || mystery.busy);
   const wasPaused = !$('pause').classList.contains('hidden');
-  $('pause').classList.toggle('hidden', starting || !inGame || locked || mystery.busy || inventoryOpen || hud?.chatOpen || editorOpen || galleryOpen || shopOpen || book?.open || !!familyEdit || !!signOpen || !!askOpen || !!elevators?.panel || !!guestPanel || !!petMenu?.open || !!cards?.open || !!gameUI?.pickerOpen || !!weatherPicker?.open || !!library?.open || !!lunchbox?.open || !!hopper?.open || !!palAsk?.open || !!guardAsk?.open || !!garage?.isOpen || warpOpen || !!conn || idle.kicked);
+  $('pause').classList.toggle('hidden', starting || !inGame || locked || mystery.busy || inventoryOpen || hud?.chatOpen || editorOpen || galleryOpen || shopOpen || book?.open || !!familyEdit || !!signOpen || !!askOpen || !!elevators?.panel || !!guestPanel || !!petMenu?.open || !!cards?.open || !!gameUI?.pickerOpen || !!chinookUI?.open || !!weatherPicker?.open || !!library?.open || !!lunchbox?.open || !!hopper?.open || !!palAsk?.open || !!guardAsk?.open || !!garage?.isOpen || warpOpen || !!conn || idle.kicked);
   $('inventory').classList.toggle('hidden', !inventoryOpen);
   if (!wasPaused && !$('pause').classList.contains('hidden')) pauseTodo();
 }
@@ -2139,7 +2169,7 @@ $('exit-menu').addEventListener('click', () => {
     location.reload();
   }, 150); // a moment for "I got out of the car" to reach the server
 });
-canvas.addEventListener('click', () => inGame && !conn && !locked && !inventoryOpen && !editorOpen && !galleryOpen && !shopOpen && !signOpen && !askOpen && !elevators?.panel && !guestPanel && !petMenu?.open && !cards?.open && !gameUI?.pickerOpen && !weatherPicker?.open && !library?.open && !lunchbox?.open && !hopper?.open && !palAsk?.open && !guardAsk?.open && !familyEdit && lock());
+canvas.addEventListener('click', () => inGame && !conn && !locked && !inventoryOpen && !editorOpen && !galleryOpen && !shopOpen && !signOpen && !askOpen && !elevators?.panel && !guestPanel && !petMenu?.open && !cards?.open && !gameUI?.pickerOpen && !chinookUI?.open && !weatherPicker?.open && !library?.open && !lunchbox?.open && !hopper?.open && !palAsk?.open && !guardAsk?.open && !familyEdit && lock());
 $('sensitivity').addEventListener('input', e => {
   settings.sensitivity = Number(e.target.value);
   saveSettings();
@@ -2786,6 +2816,10 @@ window.addEventListener('keydown', e => {
     if (e.code === 'Escape') gameUI.closePicker();
     return;
   }
+  if (chinookUI?.open) {
+    if (e.code === 'Escape' || e.code === 'KeyG') chinookUI.close();
+    return;
+  }
   if (library?.open) {
     library.key(e);
     return;
@@ -2845,9 +2879,9 @@ window.addEventListener('keydown', e => {
     }
   }
   if (e.code === 'KeyE') {
-    if (rv.inside) leaveRV();
-    else if (riding()) getOut();
-    else if (target?.car?.kind === 'rv' && locked) enterRV(target.car);
+    if (rv.inside) stepOutside();
+    else if (riding()) hopOut();
+    else if (target?.car?.spec.walkIn && locked) enterRV(target.car);
     else if (target?.car && locked) requestEnter(target.car);
     else toggleInventory(!inventoryOpen);
     return;
@@ -2861,6 +2895,7 @@ window.addEventListener('keydown', e => {
     else minimap?.toggle(); // (the big map)
     return;
   }
+  if (e.code === 'KeyN') return showRides(!settings.rides);
   if (e.code === 'Space') capeTap();
   keys.add(e.code);
   if (vanSleep && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].includes(e.code)) {
@@ -2893,7 +2928,7 @@ window.addEventListener('keydown', e => {
   } else if (e.code === 'KeyR') {
     respawn();
   } else if (e.code === 'KeyX' && riding()) {
-    getOut();
+    hopOut();
   } else if (e.code === 'KeyX') {
     if (hud.nextStyle(e.shiftKey ? -1 : 1) !== null) saveSettings();
     else if (hud.item === CLAIM) hud.toast('🏖️ With a Vacation Flag from the Luxe Store, X switches the Land Flag to vacation land.');
@@ -2902,7 +2937,8 @@ window.addEventListener('keydown', e => {
   } else if (e.code === 'KeyU' && myCar) {
     unstuck();
   } else if (e.code === 'KeyG') {
-    if (myCar) carSpecial();
+    if (chinookHere()) openChinook();
+    else if (myCar) carSpecial();
     else if (!myRide && golfUI.press(player)) {
       // (mini golf: the ball, the power meter, the putt)
     } else if (!myRide) emote('dance');
@@ -2981,7 +3017,7 @@ const touch = IS_TOUCH ? new TouchControls({
   },
   interact: () => {
     if (!locked) return;
-    if (riding()) getOut();
+    if (riding()) hopOut();
     else interact();
   },
   flyToggle: () => toggleFly(),
@@ -3070,6 +3106,15 @@ function hornStyle(car) {
 // G while driving: the police car's siren, the camper van's pop-up roof, the dump truck's bed.
 function carSpecial() {
   if (inHangar(myCar)) return launchNighthawk();
+  if (myCar.spec.stealth) {
+    // The Nighthawk's special trick: gone! Nobody can see it, and it flies much faster (for a bit).
+    if (!cars.toggleCloak(myCar)) return hud.toast(myCar.onGround ? '👻 🛫' : `👻 ⏳ ${Math.round((myCar.charge ?? 1) * 100)}%`);
+    if (myCar.cloaked) sounds.whoosh();
+    else sounds.click();
+    effects.sparkle(myCar.pos.x, myCar.pos.y, myCar.pos.z, 30);
+    hud.toast(myCar.cloaked ? '👻 🚀' : '👀');
+    return;
+  }
   if (myCar.spec.plane) {
     // The landing gear: up and in once you're flying (and it drops by itself when you land).
     if (myCar.onGround) return hud.toast('🛬');
@@ -3555,7 +3600,7 @@ function requestEnter(car) {
     return;
   }
   if (car.spec.stealth && !agency.clear) return hud.toast('🕶️🔒'); // (the Nighthawk: agents only)
-  if (car.driver && car.passengers.length >= seatCount(car.spec) - 1) {
+  if (car.driver && car.passengers.length + npcsIn(car.id) >= seatCount(car.spec) - 1) {
     hud.addChat({ system: true, text: "It's full! Every seat is taken." });
     return;
   }
@@ -3582,8 +3627,9 @@ function enterCar(car) {
   carCam.yaw = 0;
   carCam.pitch = car.spec.flying ? -0.25 : -0.15;
   danceView = 0;
-  hud.setCarHelp(car.spec.plane ? 'plane' : car.spec.flying ? 'heli' : car.kind);
+  hud.setCarHelp(car.spec.stealth ? 'stealth' : car.spec.easy ? 'chinook' : car.spec.plane ? 'plane' : car.spec.flying ? 'heli' : car.kind);
   if (inHangar(car)) hud.toast(touch ? '🦇 ⭐ 🚀' : '🦇 G: 🚀');
+  if (car.spec.easy) hud.toast(`🚁 ${touch ? '⭐' : 'G:'} ${wallet.owned.includes('family') ? '👨‍👩‍👧 ' : ''}🚗 ⛽`);
   if (car.kind === 'kart') hud.toast('🏎️ ➡ 🏁 · ⏱️ 🏆');
   if (car.spec.borer) {
     car.mode = 0;
@@ -3600,7 +3646,7 @@ function enterCar(car) {
       : '✈️ W opens the throttle (S closes it, and brakes on the ground). Roll down the runway, and when you\'re fast enough hold Space to lift off! It turns to where you look. Space climbs, Shift dives. Too slow and it stalls! Land gently on the runway, then hold S to brake. (Jump out up high and your parachute opens!)' });
     settings.planeTip = 1;
     saveSettings();
-  } else if (car.spec.flying && !car.spec.plane && settings.heliTip !== 3) { // shown again when the controls change (or there's something new)
+  } else if (car.spec.flying && !car.spec.plane && !car.spec.easy && settings.heliTip !== 3) { // shown again when the controls change (or there's something new)
     hud.addChat({ system: true, text: touch
       ? '🚁 Wait for the rotor to spin up, then hold ⬆ to lift off and ⬇ to come down. It turns to face where you look (drag on the right side). The joystick tilts it forward and back (it stays tilted until you push the other way) and slides it sideways. Land gently! Jump out up high and your parachute opens 🪂'
       : '🚁 Wait for the rotor to spin up, then hold Space to lift off. Steer with the mouse (it turns to where you look). W/S tilt it forward and back, and it stays tilted until you tilt it back (watch "Tilt" at the top). A/D slide sideways. Shift goes down. Land gently! Jump out (E) up high and your parachute opens 🪂' });
@@ -3626,10 +3672,33 @@ function enterRide(car) {
   hud.toast(`🚗 Riding along${driver ? ` with ${driver.name}` : ''}! Press E to get out.`);
 }
 
+// (Right out, not to be left standing inside the RV or the Chinook: see hopOut for that.)
 function getOut() {
   wakeInVan();
   if (myCar) leaveCar(true);
   else if (myRide) leaveRide(true);
+  leaveRV(true);
+}
+
+// E: out of your seat. Flying the Chinook, it lands itself first (E again: jump!). In the RV or the
+// Chinook you're still inside, on your feet.
+function hopOut() {
+  wakeInVan();
+  if (myCar?.spec.easy && !myCar.onGround && !myCar.autoland) {
+    myCar.autoland = true;
+    hud.toast('🛬');
+    return;
+  }
+  if (myCar) leaveCar(true);
+  else if (myRide) leaveRide(true);
+}
+
+// E inside the RV or the Chinook: outside (up in the air, out you jump: 🪂).
+function stepOutside() {
+  const car = rv.car;
+  if (!car.spec.flying || car.pos.y - groundBelow(car.pos.x, car.pos.y, car.pos.z) < 1.5) return leaveRV();
+  leaveRV(true);
+  bailOut(car);
 }
 
 // Ouch! A big fall or a hard crash: you're hurt (🤕: a bit slower) till you get better at the
@@ -3706,7 +3775,7 @@ function leaveCar(tell = false) {
   const heli = car.spec.flying && !car.spec.plane;
   const bail = tell && car.spec.flying && !car.onGround && car.pos.y - groundBelow(car.pos.x, car.pos.y, car.pos.z) > (heli ? HELI_JUMP : 2);
   if (bail && heli) bailOut(car);
-  if (tell && heli && !car.onGround) dropHelicopter(car, bail);
+  if (tell && heli && !car.onGround) dropHelicopter(car, bail || car.spec.easy);
   if (tell) {
     sendCarState();
     net.send(bail && !heli ? { t: 'car_exit', id: car.id, vel: [car.vel.x, car.vel.y, car.vel.z].map(v => Math.round(v * 100) / 100) } : { t: 'car_exit', id: car.id });
@@ -3716,8 +3785,10 @@ function leaveCar(tell = false) {
   car.driver = 0;
   car.speed = car.steer = 0;
   car.siren = car.siren && (car.kind === 'police' || car.kind === 'firetruck') ? 1 : 0; // (police and fire lights stay on: just the siren and hose stop)
-  car.braking = car.reversing = false;
-  if (car.kind === 'rv' && tell) enterRV(car, 'cab'); // (out of the RV's driver's seat: still inside it)
+  car.braking = car.reversing = car.autoland = car.cloaked = false;
+  car.stunting = null;
+  if (car.ghostLook) cars.setGhost(car, false);
+  if (car.spec.walkIn && tell && !bail) enterRV(car, 'cab'); // (out of the RV's driver's seat: still inside it)
   else if (bail && !heli) bailOut(car);
   else if (!bail) stepOut(car, -1); // the driver's door is on the left
   hud.setCarHelp(null);
@@ -3731,7 +3802,8 @@ const HELI_JUMP = 5; // (how high up a helicopter has to be for a parachute jump
 // open (you float gently down, and can steer). The plane flies on without you… and crashes.
 function bailOut(car) {
   const right = new THREE.Vector3(Math.cos(car.h), 0, -Math.sin(car.h));
-  player.pos.set(car.pos.x - right.x * 1.8, car.pos.y + 0.6, car.pos.z - right.z * 1.8);
+  const side = car.spec.walkIn ? car.spec.width / 2 + 0.8 : 1.8;
+  player.pos.set(car.pos.x - right.x * side, car.pos.y + 0.6, car.pos.z - right.z * side);
   player.vel.set(car.vel.x * 0.3 - right.x * 3, 2, car.vel.z * 0.3 - right.z * 3);
   player.flying = false;
   player.yaw = car.h;
@@ -3749,8 +3821,9 @@ function leaveRide(tell = false) {
   if (tell) net.send({ t: 'car_exit', id: car.id });
   myRide = null;
   car.passengers = car.passengers.filter(id => id !== myId);
+  if (car.spec.easy && tell) enterRV(car, 'cab'); // (off the bench, on your feet)
   // (Riding along in something flying, up high: jump, and the parachute opens.)
-  if (car.spec.flying && car.pos.y - groundBelow(car.pos.x, car.pos.y, car.pos.z) > HELI_JUMP) bailOut(car);
+  else if (car.spec.flying && car.pos.y - groundBelow(car.pos.x, car.pos.y, car.pos.z) > HELI_JUMP) bailOut(car);
   else stepOut(car, seat === 1 ? 1 : Math.random() < 0.5 ? -1 : 1);
   hud.setCarHelp(null);
   hud.setVehicleInfo(null);
@@ -3812,7 +3885,7 @@ function sendCarState() {
   net.send({
     t: 'car_state', id: myCar.id, ts: Math.round(performance.now()), x: r(myCar.pos.x), y: r(myCar.pos.y), z: r(myCar.pos.z), h: r(myCar.h),
     speed: r(myCar.speed), steer: r(myCar.steer), siren: myCar.siren, p: r(myCar.pitch), r: r(myCar.roll), rs: r(myCar.rotorSpin),
-    f: (myCar.braking ? 1 : 0) | (myCar.reversing ? 2 : 0) | (myCar.loaded ? 4 : 0) | (myCar.gearUp ? 8 : 0),
+    f: (myCar.braking ? 1 : 0) | (myCar.reversing ? 2 : 0) | (myCar.loaded ? 4 : 0) | (myCar.gearUp ? 8 : 0) | (myCar.cloaked ? 16 : 0),
   });
 }
 
@@ -4331,12 +4404,15 @@ function enterRV(car, at = 'door') {
   standUp(true);
   contraptions.end();
   rv.enter(car, at);
+  net.send({ t: 'inside', id: car.id });
   player.flying = false;
   player.vel.set(0, 0, 0);
   player.yaw = rv.turnWith(player.yaw);
   player.pitch = -0.1;
   sounds.click();
-  if (at === 'door') hud.toast(`🚐 Welcome aboard! Walk around, and right-click things (the couch, the bed, the kitchen, the TV, the driver's seat…). Walk out the door (or press E) to leave.`);
+  if (car.spec.easy) {
+    if (at === 'door') hud.toast('🚁 💺 🚗 ⛽');
+  } else if (at === 'door') hud.toast(`🚐 Welcome aboard! Walk around, and right-click things (the couch, the bed, the kitchen, the TV, the driver's seat…). Walk out the door (or press E) to leave.`);
 }
 
 function leaveRV(instant = false) {
@@ -4345,6 +4421,7 @@ function leaveRV(instant = false) {
   if (rv.bed >= 0) net.send({ t: 'sleep', on: false });
   const [x, , z] = rv.exitSpot();
   rv.leave();
+  net.send({ t: 'inside', id: 0 });
   myBody.lying = false;
   // Step out by the door (or somewhere else round it, if that's blocked).
   for (const [dx, dz] of [[0, 0], [0, 1.5], [0, -1.5], [1, 0], [0, 3], [0, -3]]) {
@@ -4359,9 +4436,18 @@ function rvAct(spot) {
   const car = rv.car;
   if (!spot) return;
   if (spot.id === 'drive') {
+    if (car.driver && car.spec.easy) return hud.toast('🚁 👋 💺');
     if (car.driver) return hud.toast("🚐 Somebody's driving! Sit on the couch and enjoy the ride.");
     requestEnter(car);
+  } else if (spot.id === 'panel') {
+    openChinook();
+  } else if (spot.id === 'rack') {
+    net.send({ t: 'can_rack', id: car.id });
+  } else if (spot.id === 'cargo') {
+    net.send({ t: 'load_out', id: spot.car.id, drive: true });
   } else if (spot.id === 'sit') {
+    // (Somebody flying the Chinook: a proper passenger, so everyone sees you in a seat.)
+    if (car.spec.easy && car.driver) return requestEnter(car);
     rv.sitOn(spot);
     sounds.land();
     hud.toast('🛋️ Comfy! (Move to get up)');
@@ -4398,7 +4484,7 @@ function rvAct(spot) {
 // Off to bed in the RV: it counts like any bed for sleeping through the night, and if the RV is
 // yours it's your home (Go Home brings you back to it).
 function rvSleep() {
-  if (!rv.inside) return;
+  if (!rv.inside || !rv.map.beds.length) return;
   if (rv.bed >= 0) return rvWake();
   rv.lieDown(0);
   myBody.lying = true;
@@ -4423,7 +4509,18 @@ function rvWake() {
 // you're pointing at.
 function updateRV(dt, held) {
   const car = rv.car;
-  if (!cars.list.has(car.id)) return leaveRV(true); // (it blew up, or went back to the town)
+  if (!cars.list.has(car.id)) {
+    leaveRV(true); // (it blew up, or went back to the town)
+    if (car.spec.flying && player.pos.y > 6) player.parachute = true;
+    return;
+  }
+  if (car.spec.easy) {
+    if (rv.sit && car.driver && car.passengers.length + npcsIn(car.id) < seatCount(car.spec) - 1 && !(rv.askedAt > performance.now() - 2000)) {
+      rv.askedAt = performance.now();
+      requestEnter(car); // (sitting down when somebody takes off: along for the ride)
+    }
+    rv.shut = car.pos.y - groundBelow(car.pos.x, car.pos.y, car.pos.z) > 0.8;
+  }
   player.yaw = rv.turnWith(player.yaw);
   const stick = touch?.enabled ? touch.stick : { x: 0, y: 0 };
   const fwd = (held.has('KeyW') ? 1 : 0) - (held.has('KeyS') ? 1 : 0) + (stick.y || 0);
@@ -4439,6 +4536,83 @@ function updateRV(dt, held) {
   player.onGround = true;
   rvSpot = rv.sit || rv.bed >= 0 ? null : rv.aim(eye, lookDir);
 }
+
+// ---------- The Chinook: its panel (G), and driving into it ----------
+const airRadar = new AirRadar(() => sounds.tone(1200, 1200, 0.08, 0.08, 'sine')); // (the Nighthawk's)
+let familyAlong = false; // (your family's out with you)
+const chinookHere = () => (rv.car?.spec.easy ? rv.car : riding()?.spec.easy ? riding() : null);
+const npcsIn = id => {
+  let k = 0;
+  for (const a of npcs.values()) if (a.ride === id) k++;
+  return k;
+};
+const callFamily = on => net.send({ t: 'family_along', on });
+const chinookUI = new ChinookUI({
+  onFamily: callFamily,
+  onUnload: car => net.send({ t: 'load_out', id: car.id, drive: !myCar }),
+  onRack: () => {
+    const car = chinookHere();
+    if (car) net.send({ t: 'can_rack', id: car.id });
+  },
+  onClose: () => {
+    lock();
+    updateOverlays();
+  },
+});
+function openChinook() {
+  const car = chinookHere();
+  if (!car) return;
+  keys.clear();
+  unlock();
+  chinookUI.show({ family: wallet.owned.includes('family'), along: familyAlong, cargo: car.cargo, cans: car.cans, max: car.spec.cans, carrying: carryingCan });
+  updateOverlays();
+}
+net.on('family_along', ({ on, n }) => {
+  familyAlong = on;
+  sounds.magic();
+  hud.toast(on ? `👨‍👩‍👧 ×${n} 🏃` : n ? '👋 🏡' : '👨‍👩‍👧 ❓ 🚩🏡');
+});
+// The hold: in you go (you're standing in the cabin now, your car behind you), or why not.
+net.on('hold', ({ into, no }) => {
+  if (no) {
+    sounds.tone(220, 180, 0.2, 0.2, 'square');
+    return hud.toast({ big: '🚁 🚚 🙅', full: '🚁 🚗🚗 🈵', air: '🚁 🛬❗', blocked: '🚁 ⬇️ 🚫', cans: '⛽ 🈵', nocans: '⛽ 0' }[no] || '🚫');
+  }
+  const car = cars.list.get(into);
+  if (myCar) leaveCar();
+  else if (myRide) leaveRide();
+  if (car) enterRV(car, 'cab');
+  sounds.land();
+  hud.toast('🚗 ➡️ 🚁 ✓');
+});
+net.on('car_cans', ({ id, cans, by, poured }) => {
+  const car = cars.list.get(id);
+  if (!car) return;
+  cars.showCans(car, cans);
+  if (car !== chinookHere() && by !== myId) return;
+  if (poured) sounds.glug();
+  else sounds.click();
+  hud.toast(`${poured ? '⛽ ➡️ 🚁 · ' : ''}⛽ ${cans} / ${car.spec.cans}`);
+});
+// Driving slowly up to the ramp of a Chinook that's on the ground, pressing W: in it goes.
+let loadAt = 0;
+function tryLoad() {
+  const now = performance.now();
+  if (now < loadAt || !keysHeldGo()) return;
+  const s = myCar.spec;
+  if (s.flying || s.boat || s.borer) return;
+  for (const c of cars.list.values()) {
+    if (!c.spec.cans || c.aboard || Math.abs(c.pos.y - myCar.pos.y) > 1.5) continue;
+    const dx = myCar.pos.x - c.pos.x, dz = myCar.pos.z - c.pos.z, cos = Math.cos(c.h), sin = Math.sin(c.h);
+    const x = dx * cos - dz * sin, z = dx * sin + dz * cos - (c.spec.length + s.length) / 2; // (z: how far its nose is from the end of the ramp)
+    if (Math.abs(x) > 1.5 || z > 0.9 || z < -3 || Math.cos(myCar.h - c.h) < 0.8) continue;
+    loadAt = now + 1200;
+    if (fitsHold(myCar.kind)) sendCarState();
+    net.send({ t: 'load_in', id: c.id });
+    return;
+  }
+}
+const keysHeldGo = () => keys.has('KeyW') || !!touch?.keys?.has('KeyW');
 
 // Go Home to your own camper van or RV (the one you last slept in): beside its door.
 function vanHome() {
@@ -5074,7 +5248,7 @@ function updateSnow(dt, time) {
 const PEOPLE_SHADOWS = 30;
 function showPerson(a, viewSq) {
   const d2 = a.pos.distanceToSquared(camera.position);
-  a.root.visible = d2 < viewSq;
+  a.root.visible = d2 < viewSq && !a.cloaked;
   const shade = d2 < PEOPLE_SHADOWS * PEOPLE_SHADOWS;
   if (a.shadows === shade && a.shadowParts === a.root.children.length) return;
   a.shadows = shade;
@@ -5724,7 +5898,7 @@ function interact() {
   }
   // Carrying a gas can to a vehicle that needs gas: pour it in.
   if (target?.car && carryingCan && usesFuel(target.car.kind) && target.car.fuel < 0.995) return net.send({ t: 'pour', id: target.car.id });
-  if (target?.car?.kind === 'rv' && !riding()) return enterRV(target.car);
+  if (target?.car?.spec.walkIn && !riding()) return enterRV(target.car);
   if (target?.car) return requestEnter(target.car);
   if (target?.pet) return target.avatar === myBody ? openPetMenu(target) : petThePet(target);
   if (target?.npc) {
@@ -7489,7 +7663,7 @@ function updateCamera(dt) {
       // (An aircraft's cockpit view: from up front, where you can see out, since v0.97. From the
       // seat you'd be looking at the inside of its nose.)
       camera.position.set(...s.eye).applyEuler(cockpitTurn.set(car.pitch, car.h, car.roll, 'YXZ')).add(car.pos);
-      camera.rotation.set(carCam.pitch * 0.6 + car.pitch, car.h + carCam.yaw, 0);
+      camera.rotation.set(carCam.pitch * 0.6 + car.pitch, car.h + carCam.yaw, car.stunting ? car.roll : 0); // (a barrel roll: over you go)
     } else if (carView === 0) {
       const seat = cars.seat(car, mySeat());
       camera.position.copy(seat.position).y += EYE_HEIGHT * (seat.stand ? 0.85 : SEAT_SCALE);
@@ -7498,7 +7672,7 @@ function updateCamera(dt) {
       if (Math.abs(car.speed) > 2 && !(car === myCar && s.flying)) carCam.yaw *= Math.exp(-1.5 * dt);
       const yaw = car.h + carCam.yaw + (carView === 2 ? Math.PI : 0);
       const deep = s.borer && car.pos.y < -0.5; // (down a tunnel: low and close, under the roof)
-      const dist = s.plane ? 15 : s.rotors ? 17 : s.flying ? 12 : deep ? 5 : s.length + 3.5;
+      const dist = s.plane ? 15 : s.rotors ? 21 : s.flying ? 12 : deep ? 5 : s.length + 3.5;
       const focus = car.pos.clone().add(new THREE.Vector3(0, s.height * 0.8, 0));
       const lift = deep ? 0.5 - carCam.pitch * 1.5 : (s.plane ? 3.5 : s.flying ? 3 : s.height + 1.2) - carCam.pitch * 4;
       const desired = focus.clone().add(new THREE.Vector3(Math.sin(yaw) * dist, lift, Math.cos(yaw) * dist));
@@ -7613,7 +7787,7 @@ function frame(timestamp) {
   // Keys held on the keyboard, plus the ones the touch joystick and pads are pressing.
   const held = touch?.enabled ? new Set([...keys, ...touch.keys]) : keys;
   if (touch) {
-    touch.setMode(myCar ? (myCar.spec.flying ? 'heli' : 'car') : myRide ? 'ride' : player?.flying ? 'fly' : 'walk', myCar?.kind === 'firetruck' ? (myCar.siren === 1 ? '💦' : '🚨') : myCar?.spec.borer ? borerIcon(myCar) : myCar && inHangar(myCar) ? '🚀' : myCar?.spec.plane ? (myCar.gearUp ? '🛬' : '🛫') : '⭐');
+    touch.setMode(myCar ? (myCar.spec.flying ? 'heli' : 'car') : myRide ? 'ride' : player?.flying ? 'fly' : 'walk', myCar?.kind === 'firetruck' ? (myCar.siren === 1 ? '💦' : '🚨') : myCar?.spec.borer ? borerIcon(myCar) : myCar && inHangar(myCar) ? '🚀' : myCar?.spec.stealth ? '👻' : myCar?.spec.easy ? '📻' : myCar?.spec.plane ? (myCar.gearUp ? '🛬' : '🛫') : '⭐');
     touch.update();
     if ((sleeping || seated) && !move && (touch.stick.x || touch.stick.y || touch.keys.has('Space'))) {
       wakeUp();
@@ -7629,6 +7803,16 @@ function frame(timestamp) {
       // The helicopter turns to face where you're looking, so keep the camera pointing there.
       const aim = myCar.h + carCam.yaw;
       for (const ev of cars.drive(myCar, dt, active && !vanSleep ? held : noKeys, aim)) vehicleEvent(ev, myCar);
+      if (myCar.stunted) {
+        const what = myCar.stunted;
+        myCar.stunted = null;
+        if (what === 'no') hud.toast('🌀 🚫');
+        else {
+          sounds.whoosh();
+          hud.toast(what === 'loop' ? '➰ 🤩' : '🌀 🤩');
+        }
+      }
+      if (active && !myCar.spec.flying) tryLoad();
       if (myCar.spec.flying) carCam.yaw = Math.atan2(Math.sin(aim - myCar.h), Math.cos(aim - myCar.h));
       if (myCar.spec.plane) {
         // The Sky Pilots: taking off, and landing (in one piece) after a proper flight.
@@ -7653,6 +7837,10 @@ function frame(timestamp) {
         // The engine note follows the revs smoothly (so you hear each gear change).
         myCar.rpmShown = (myCar.rpmShown ?? myCar.rpm) + (myCar.rpm - (myCar.rpmShown ?? myCar.rpm)) * Math.min(1, dt * 9);
         sounds.engine(myCar.rpmShown, myCar.load);
+      }
+      if (myCar.autoland && myCar.onGround) {
+        carCam.yaw = 0;
+        hopOut(); // (landed by itself: up out of your seat)
       }
     } else if (myRide) {
       player.pos.copy(vanSleep ? cars.bed(myRide, mySeat()).position : cars.seat(myRide, mySeat()).position);
@@ -7802,11 +7990,11 @@ function frame(timestamp) {
     } else if ((loopExpress.riding || !riding()) && (trainHint = loopExpress.hint(player, gameTime(worldDay, sky.time), eye, lookDir))) { // (not while driving over a station)
       hint = trainHint;
     } else if (rv.inside) {
-      hint = rv.bed >= 0 ? '😴 Zzz… (move to get up)' : rv.sit ? '🛋️ Move to get up' : rvSpot?.hint || '🚐 Walk around (WASD) · Right-click things · E: go outside';
+      hint = rv.bed >= 0 ? '😴 Zzz… (move to get up)' : rv.sit ? '🛋️ Move to get up' : rvSpot?.hint || (rv.car.spec.easy ? '🚁 G: 👨‍👩‍👧 🚗 ⛽ · E: 🚪' : '') || '🚐 Walk around (WASD) · Right-click things · E: go outside';
     } else if (rodOut) {
       hint = !fishing ? '🎣 Click to cast · Move to get up' : fishing.phase === 'bite' ? '❗ A bite! Click, quick!' : fishing.phase === 'reel' ? '🎣 Reeling in…' : '🎣 Wait for the bobber to dip…';
     } else if (target?.car) {
-      const what = target.car.spec.flying ? '🚁 Right-click or E to fly' : target.car.spec.boat ? '🚤 Right-click or E to drive the boat' : '🚗 Right-click or E to drive';
+      const what = target.car.spec.easy ? '🚁 Right-click or E to go inside' : target.car.spec.flying ? '🚁 Right-click or E to fly' : target.car.spec.boat ? '🚤 Right-click or E to drive the boat' : '🚗 Right-click or E to drive';
       const forSale = target.car.price && !target.car.driver ? `💰 Right-click to buy this ${target.car.spec.name}: ${target.car.price} 🪙` : '';
       const full = target.car.driver && target.car.passengers.length >= seatCount(target.car.spec) - 1;
       const owner = target.car.owner, mine = owner && nameKey(owner) === nameKey(settings.name);
@@ -7821,7 +8009,7 @@ function frame(timestamp) {
       else if (item === HAMMER && state) hint = `${state}Fix it with the 🔧 Wrench (Tools tab) · Click to whack it`;
       else {
         const noGas = !target.car.driver && cars.empty(target.car) ? `⛽ Out of gas! (Bring a gas can from a gas station) · ` : '';
-        hint = target.car.driver < 0 ? '🚗👋' : full ? "🚗 It's full" : target.car.driver ? '🚗 Right-click or E to ride along' : noGas + (mine ? `🔑 Your ${target.car.spec.name}! ` : '') + what + (item === HAMMER && !owner ? ' · Click to whack it' : '');
+        hint = target.car.driver < 0 ? '🚗👋' : target.car.spec.easy ? noGas + what : full ? "🚗 It's full" : target.car.driver ? '🚗 Right-click or E to ride along' : noGas + (mine ? `🔑 Your ${target.car.spec.name}! ` : '') + what + (item === HAMMER && !owner ? ' · Click to whack it' : '');
       }
     } else if (target?.pet) {
       hint = item === BALL && target.avatar === myBody ? '🎾 Click to throw the ball · Right-click to pet' : '🐾 Right-click to pet';
@@ -7976,7 +8164,7 @@ function frame(timestamp) {
       // Parked cars we knocked (or pushed): tell everyone where they are.
       const r = v => Math.round(v * 100) / 100;
       for (const car of cars.list.values()) {
-        if (!car.loose && !car.settled) continue;
+        if (car.aboard || (!car.loose && !car.settled)) continue;
         car.settled = false;
         net.send({ t: 'car_nudge', id: car.id, x: r(car.pos.x), y: r(car.pos.y), z: r(car.pos.z), h: r(car.h) });
       }
@@ -8045,7 +8233,9 @@ function frame(timestamp) {
         const gas = usesFuel(myCar.kind) ? ` · ⛽ ${'▮'.repeat(Math.ceil(myCar.fuel * 5))}${'▯'.repeat(5 - Math.ceil(myCar.fuel * 5))} ${pct}%${pct <= 0 ? ' OUT OF GAS' : pct <= 10 ? ' LOW!' : ''}` : '';
         const mud = myCar.dirt >= 0.5 ? ' · 🟫 Muddy' : '';
         hud.setVehicleInfo(myCar.spec.plane
-          ? `✈️ ⬆️ ${Math.max(0, Math.round(myCar.pos.y - ground))} m · ${kmh} km/h · 🔥 ${Math.round((myCar.throttle || 0) * 100)}% · ${health}${gas}`
+          ? `✈️ ⬆️ ${Math.max(0, Math.round(myCar.pos.y - ground))} m · ${kmh} km/h · 🔥 ${Math.round((myCar.throttle || 0) * 100)}% · ${myCar.spec.stealth ? `👻 ${Math.round((myCar.charge ?? 1) * 100)}% · ` : ''}${health}${gas}`
+          : myCar.spec.easy
+          ? `⬆️ ${Math.max(0, Math.round(myCar.pos.y - ground))} m · ${kmh} km/h${myCar.autoland ? ' · 🛬' : ''} · 🧍 ${1 + myCar.passengers.length + npcsIn(myCar.id)}${myCar.cargo.length ? ` · 🚗 ${myCar.cargo.length}` : ''} · ${health}${gas} · 🛢️ ${myCar.cans}`
           : myCar.spec.flying
           ? `⬆️ ${Math.max(0, Math.round(myCar.pos.y - ground))} m · ${kmh} km/h · Tilt: ${tilt} · Rotor ${Math.round(myCar.rotorSpin * 100)}% · ${health}${gas}`
           : myCar.spec.boat ? `🚤 ${kmh} km/h · ${health}`
@@ -8077,26 +8267,40 @@ function frame(timestamp) {
   }
 
   // Other players sit in the vehicles they drive or ride in.
-  for (const a of avatars.list.values()) a.seat = null;
+  for (const a of avatars.list.values()) {
+    a.seat = null;
+    a.cloaked = false;
+  }
   for (const car of cars.list.values()) {
     [car.driver, ...car.passengers].forEach((id, seat) => {
       const a = id && id !== myId && avatars.list.get(id);
+      if (a) a.cloaked = car.cloaked;
       if (a) a.seat = a.lying && car.spec.beds ? cars.bed(car, seat) : cars.seat(car, seat);
     });
   }
   // Passengers (passenger jobs): in the next free seat.
   // (One of a family driving: in the driver's seat. Since v1.10.)
+  // (Since v1.38 there can be lots of them, a whole family: each in the next seat along, and
+  // never in the one you're sitting in.)
+  for (const car of cars.list.values()) car.npcSeats = 0;
   for (const [id, a] of npcs) {
     if (!a.ride && !a.seat) continue;
     const car = a.ride && cars.list.get(a.ride);
-    a.seat = car ? cars.seat(car, car.driver === id ? 0 : Math.min((car.spec.seats?.length || 3) - 1, 1 + (car.passengers?.length || 0))) : null;
+    if (!car) {
+      a.seat = null;
+      continue;
+    }
+    let k = car.driver === id ? 0 : 1 + (car.passengers?.length || 0) + car.npcSeats++;
+    const mine = rv.car === car && rv.sit?.seat;
+    if (mine && k && car.spec.seats?.[k]?.[0] === mine[0] && car.spec.seats[k][2] === mine[2]) k = 1 + (car.passengers?.length || 0) + car.npcSeats++;
+    a.seat = cars.seat(car, Math.min((car.spec.seats?.length || 3) - 1, k));
   }
 
   // Other people's vehicles nearby: their engines (the nearest two that are being driven).
   if (inGame) {
     const near = [];
     for (const car of cars.list.values()) {
-      if (!car.driver || car.driver === myId || car === riding() || car.spec.flying && !car.spec.plane) continue;
+      if (!car.driver || car.driver === myId || car === riding() || car.cloaked || car.spec.flying && !car.spec.plane) continue;
       const level = loudness(car.pos.x, car.pos.y, car.pos.z, 45);
       if (level > 0.02) near.push({ car, level });
     }
@@ -8138,6 +8342,7 @@ function frame(timestamp) {
     lightPools.update(world, structures.version, sky.lampK || 0, camera.position);
     camera.getWorldDirection(mapLook);
     passengers.update(dt, myCar, time);
+    airRadar.update(dt, myCar?.spec.stealth && myCar.pos.y > 0 ? myCar : null, cars.list.values());
     secretSpots?.update(dt, camera.position);
     minimap.update(dt, myCar ? myCar.pos : player.pos, Math.atan2(mapLook.x, -mapLook.z), avatars.list);
     tvs.sync(structures);
@@ -8287,6 +8492,7 @@ window.buildzone = {
   get loopExpress() { return loopExpress; },
   get minimap() { return minimap; },
   get passengers() { return passengers; },
+  airRadar,
   get funRides() { return funRides; },
   get zooAnimals() { return zooAnimals; },
   get farmAnimals() { return farmAnimals; },
@@ -8363,6 +8569,9 @@ window.buildzone = {
   get perks() { return perks; },
   leaveCar: () => leaveCar(true),
   get carryingCan() { return carryingCan; },
+  hopOut: () => hopOut(),
+  enterRV: car => enterRV(car),
+  openChinook: () => openChinook(),
   carSpecial: () => carSpecial(),
   rv,
   get elevators() { return elevators; },
@@ -8370,7 +8579,6 @@ window.buildzone = {
   get weather() { return weather; },
   callElevator: (x, y, z) => callElevator(x, y, z),
   get rvSpot() { return rvSpot; },
-  enterRV: car => enterRV(car),
   rvAct: spot => rvAct(spot),
   sleepInVan: () => sleepInVan(),
   get vanSleep() { return vanSleep; },

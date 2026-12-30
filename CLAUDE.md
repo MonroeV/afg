@@ -79,7 +79,7 @@ build step: plain ES modules in `public/js`. Rules shared by the server and the 
   (deterministic) and, for saved worlds, from an `upgradeToN` using the same free-land checks.
 - **Vehicles:**
   - `shared/vehicles.js` holds the specs;
-  - `cars.js` builds the models (`buildCarModel`) and handles driving (`drive` → `driveCar`, `fly`,
+  - `cars.js` builds the models (`buildCarModel`) and handles driving (`drive` → `driveCar`, `fly`, `flyEasy`,
     `flyPlane`, `sail`, `driveSkate`, `driveBorer`);
   - the server takes `car_state`.
   - New vehicles are parked from `shared/farcountry.js` and `worldgen` (cars closer than 5 blocks

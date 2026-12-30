@@ -377,10 +377,35 @@ customize your character, drive cars, build anything and play with friends.
     the bottom.
     - A click, a tap or Space goes on to the next line; ⏭ (or Esc) skips the scene. You stand
       still while it's on, and only you see it.
+- **🚁 Everybody aboard, and jet tricks** (since v1.38):
+  - **The Chinook is much bigger, and easy to fly.** W/A/S/D go that way, the mouse turns, Space and
+    Shift go up and down. Let go and it stops and hovers. It lifts over buildings by itself, and
+    bumps don't hurt it. **E** lands it for you (E again in the air: jump out, 🪂).
+  - **Walk about inside**, like the RV: right-click it (or E) to go in by the ramp. There are two
+    seats up front and 17 on the benches. Friends can walk about in there while you fly.
+  - **Carry vehicles:** drive slowly up the ramp at the back and keep going (W). Two cars fit, or one
+    big one like the dump truck (not the monster truck, the RV, a bus, a boat or anything that
+    flies). Right-click it in the hold, or press G, to get it out again once you've landed.
+  - **Carry gas:** a far bigger tank, and a rack for 12 gas cans (it starts with 6). Take one to a
+    dry car, or put one back. With the tank full, a gas pump fills the rack too. Run dry in the air
+    and a can goes in by itself.
+  - **👨‍👩‍👧 Bring your family:** G in the Chinook (📻 on a touch screen), and they all come running and
+    get in. They stay with you, on foot and in anything with enough seats, until you press 👋. Then
+    each one goes back to exactly what they were doing (out driving, they start from home). There's
+    a 🚶 button for it in the 🏡 family panel too. They need land of yours to live on.
+  - **The Nighthawk's tricks:** Space twice for a loop ➰, A or D twice for a barrel roll 🌀, and G in
+    the air for 👻: nobody else can see you, and you fly much faster, for 15 seconds (it takes 20 to
+    charge up). Its wheels go up and down by themselves.
+  - **Its radar** 📡 shows every other aircraft for 350 blocks around: red if someone's flying it
+    (▲ above you, ▼ below), a small green dot if it's parked. A ping when a new one's in the air.
+  - **Bodyguards never stop the Nighthawk,** on anybody's land, flying over or landing. (Get out,
+    and they'll see you like anyone else.)
+  - **People who need a ride** 🤒🙋 don't fill up the map any more: **N** (or the 🤒🙋 button on the big
+    map) shows them, and hides them again.
+  - Nothing in saved worlds changes. What's in the hold, and on the rack, is saved.
 - **🚁 A Chinook, and a secret** (since v1.37):
   - **The Chinook** waits on its own heliport (🚁 on the map), near the town's helipad. It's a
-    great big helicopter with two rotors that turn opposite ways, and it flies just like the other
-    one. It seats ten: two up front, and eight friends on the benches down its sides.
+    great big helicopter with two rotors that turn opposite ways.
   - **The F-117A Nighthawk** 🦇, a black stealth jet, is hidden somewhere only a real secret agent
     could get to. (For grown-ups, how to get there: get Top Secret clearance, go through the laser
     hall in the Secret Agency's base to the gadget vault, and type *fly by night* in the chat
@@ -724,7 +749,8 @@ customize your character, drive cars, build anything and play with friends.
   views behind and in front are the same as before.)
 - **Passenger jobs** 🤒🙋 (since v0.95): ways to earn coins with a vehicle. Now and then someone
   around town needs a ride, with a 🤒 or 🙋 floating over them (you can see it through walls) and
-  on the map (at the map's edge, pointing the way, when they're far off).
+  on the map (at the map's edge, pointing the way, when they're far off). Since v1.38 press **N** to
+  see those marks (and again to hide them).
   - 🤒 **Someone poorly**, lying on the grass: land a **helicopter** (or stop an ambulance) right
     beside them and they climb in, then fly them to the 🏥 hospital and land: up to 16 🪙 (more the
     further it is). Stop by them in anything else and they say what they need: 🚁 🚑.
@@ -1863,6 +1889,8 @@ public/
     minimap.js         The map in the corner, and the big map (M)
     secretsui.js       The ✨ over secret spots you haven't found
     libraryui.js       The library's books: the shelf, checking out, and reading them
+    chinookui.js       The Chinook's panel (G): family, vehicles out of the hold, gas cans
+    radar.js           The Nighthawk's radar: other aircraft around you
     passengers.js      Passenger jobs on screen: 🤒/🙋 markers, the 📍 where to go, the map marks
     garage.js          🔑 My vehicles (pause menu): where yours are, 🧭 the way there, and selling them
     models.js          3D models for the lamps and furniture
@@ -1921,6 +1949,7 @@ public/
       food.js          Food and hunger: what there is to eat, how much it fills you, how hunger slows you
       church.js        The church: building it, and its meetings (when, who, what's said, the gifts)
       heliport.js      The heliport: the Chinook's landing pad
+      cargo.js         The Chinook's hold: vehicles in and out, and the gas can rack
       airport.js       The airport: finding room for it, the runway, terminal, tower and hangars
       park.js          Friendship Park: the paths, flowers, trees, swings and slides
       train.js         The Loop Express (two tracks) and the City Line (two straight ones): the timetable, where the trains are, the subway stations and their cells (and taking down the old elevated line)

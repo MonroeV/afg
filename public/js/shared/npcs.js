@@ -13,7 +13,7 @@ import { SHOWERS } from './weather.js';
 import { HOLIDAYS, nextGameHoliday } from './holidays.js';
 import { showAt } from './cinema.js';
 import { gameTime, stallPlaces } from './train.js';
-import { VEHICLES } from './vehicles.js';
+import { VEHICLES, seatCount, toWorld } from './vehicles.js';
 import { buildMap, route, nearestNode, cellKey, cellFlags, doorAt, nearGarage, STAND, DOOR, CLIMB, RIDE } from './homenav.js';
 import { inZone } from './secretbase.js';
 import { RESIDENTS } from './residents.js';
@@ -805,7 +805,8 @@ export class NpcCrew {
         continue;
       }
       if (n.follow) {
-        this.followFriend(n, dt, now); // (someone's best friend: they come everywhere with them)
+        if (n.def.home) this.followFamily(n, dt, now);
+        else this.followFriend(n, dt, now); // (someone's best friend: they come everywhere with them)
         continue;
       }
       if (n.leaveAt && now > n.leaveAt) {
@@ -1530,7 +1531,7 @@ export class NpcCrew {
         const w = this.room.wallet(c), id0 = this.familyIds?.get(n.def.home) ?? 0;
         // (Who's out, and whether someone's already off shopping for you: see outings.js.)
         const away = this.list.filter(m => m.def.home === n.def.home && m.trip).map(m => id0 - m.id);
-        c.send({ t: 'family_open', members: w.family || [], away, errand: !!w.errand, coins: w.coins });
+        c.send({ t: 'family_open', members: w.family || [], away, errand: !!w.errand, coins: w.coins, along: this.list.some(m => m.def.home === n.def.home && m.follow === c.id) });
       } else this.say(n, pickOne([`Hi ${c.name}! This is ${n.def.owner}'s house! 🏡`, `Hello! Are you a friend of ${n.def.owner}'s? 👋`]), true);
     } else if (n.def.library) {
       this.say(n, pickOne([`Pick a book, ${c.name}! 📚`, 'Happy reading! 📖', 'Shh… 🤫📚']), true);
@@ -1610,6 +1611,7 @@ export class NpcCrew {
     }
     const [px, py, pz] = c.pos;
     const dx = px - n.pos[0], dz = pz - n.pos[2], d = Math.hypot(dx, dz), dy = py - n.pos[1];
+    const near = n.def.pal ? 2.2 : 2.2 + (Math.abs(n.id) % 8) * 0.5; // (a whole family: not all in one spot)
     n.stuckT ??= 0;
     if (d > 28 || Math.abs(dy) > 4 || n.stuckT > 2.5) {
       // Too far behind: pop up just beside them.
@@ -1625,18 +1627,10 @@ export class NpcCrew {
       return;
     }
     const sitting = !!(c.flags & 2);
-    if (d > 2.2) {
+    if (d > near) {
       n.pose = 0;
-      const speed = d > 6 ? 5.6 : 3.4, step = Math.min(d - 1.8, speed * dt);
-      const nx = n.pos[0] + (dx / d) * step, nz = n.pos[2] + (dz / d) * step, y = Math.floor(n.pos[1] + 0.05);
-      const fy = [y, y + 1, y - 1].find(t => t >= 0 && this.standable(Math.floor(nx), t, Math.floor(nz), n.def));
-      if (fy === undefined) n.stuckT += dt;
-      else {
-        n.pos = [nx, fy, nz];
-        n.stuckT = Math.max(0, n.stuckT - dt);
-      }
-      n.yaw = turn(n.yaw, Math.atan2(-dx, -dz), dt * 8);
-      n.action = NPC_ACT.walk;
+      const k = 1 - (near - 0.4) / d; // (up to just beside them)
+      this.stepTo(n, n.pos[0] + dx * k, n.pos[2] + dz * k, d > 6 ? 5.6 : 3.4, dt);
     } else {
       n.stuckT = 0;
       if (n.action === NPC_ACT.walk) n.action = NPC_ACT.idle;
@@ -1645,20 +1639,125 @@ export class NpcCrew {
     }
     // A chat now and then.
     n.chatAt ??= now + 20 * SECOND;
-    if (now > n.chatAt) {
+    if (n.def.pal && now > n.chatAt) {
       n.chatAt = now + (35 + Math.random() * 40) * SECOND;
       this.say(n, pickOne(n.def.lines));
       if (Math.random() < 0.3) this.act(n, NPC_ACT.cheer, 1.5);
     }
     // Hanging out together (the Best Friends club counts the minutes), and a snack now and then
     // once you've got its badge.
-    if (d < 10) {
+    if (d < 10 && n.def.pal) {
       n.together = (n.together || 0) + dt;
       if (n.together >= 60) {
         n.together = 0;
         this.room.hangout(c, n);
       }
     }
+  }
+
+  // ---------- Your family, along for the ride (since v1.38) ----------
+  // Called over (from the Chinook, or their own panel), someone's whole family comes along: they
+  // get in whatever their person's in (as many as there are seats for), hop out when they do and
+  // walk with them, until they're sent back. Then each is right back where they were, carrying on
+  // with what they were doing (n.before; their walk or trip is kept just as it was meanwhile).
+
+  ridersIn(id) {
+    let k = 0;
+    for (const n of this.list) if (n.ride === id) k++;
+    return k;
+  }
+
+  // Here they all come. Returns how many.
+  callFamily(c) {
+    const key = nameKey(c.name), v = this.room.vehicles.get(c.car || c.inside);
+    let k = 0;
+    for (const n of this.list) {
+      if (n.def.home !== key || n.game) continue;
+      k++;
+      if (n.follow) continue;
+      if (n.drive || (typeof n.ride === 'number' && n.ride)) this.outings.cancel(n); // (out in the car: it's put back first)
+      this.joinIn(n, c);
+      // A few steps away (by the Chinook's ramp), so you see them come running.
+      const [x, , z] = v ? toWorld([(k - 3) * 1.3, 0, VEHICLES[v.kind].length / 2 + 6], v.x, v.y, v.z, v.h) : [c.pos[0] + (k - 3) * 1.3, 0, c.pos[2] + 5];
+      const spot = this.findStand(x, Math.max(0, Math.round(v ? v.y : c.pos[1])), z, n.def);
+      if (spot) n.pos = spot;
+      this.room.broadcast({ t: 'fx', kind: 'sparkle', x: n.pos[0], y: n.pos[1] + 0.5, z: n.pos[2] });
+      if (k === 1) this.say(n, pickOne([`Coming, ${c.name}! 🏃`, 'Wait for us! 🏃', 'Yay! A ride! 🎉']), true);
+    }
+    return k;
+  }
+
+  joinIn(n, c) {
+    n.before = { pos: n.pos.slice(), yaw: n.yaw, pose: n.pose || 0, action: n.action, ride: n.ride || null };
+    Object.assign(n, { follow: c.id, ride: 0, pose: 0, stuckT: 0, outT: 0, action: NPC_ACT.idle, chatAt: Date.now() + (10 + Math.random() * 40) * SECOND });
+  }
+
+  dismissFamily(c) {
+    let k = 0;
+    for (const n of this.list) {
+      if (!n.def.home || n.follow !== c.id) continue;
+      if (!k++) this.say(n, pickOne(['That was fun! 💖', 'See you at home! 👋']), true);
+      this.sendBack(n);
+    }
+    return k;
+  }
+
+  sendBack(n) {
+    const b = n.before;
+    n.follow = null;
+    n.before = null;
+    n.ride = b?.ride || null;
+    if (b) Object.assign(n, { pos: b.pos, yaw: b.yaw, pose: b.pose, action: b.action });
+  }
+
+  followFamily(n, dt, now) {
+    const c = this.room.clients.get(n.follow);
+    if (!c?.joined) return this.sendBack(n);
+    const v = this.room.vehicles.get(c.car || c.inside) || null;
+    if (now > n.chatAt) {
+      n.chatAt = now + (40 + Math.random() * 60) * SECOND;
+      this.say(n, pickOne(n.ride && VEHICLES[v?.kind]?.flying ? ['Wheee! 🚁', 'I can see our house! 🏡', 'Higher! ⬆️', '☁️😍'] : ['This is fun! 🎉', 'Love you! 💖', 'Where to next? 🗺️']));
+    }
+    if (n.ride) {
+      const in_ = this.room.vehicles.get(n.ride);
+      // (A moment after their person's out, or they'd hop out every time you get up from the wheel.)
+      n.outT = in_ && v === in_ ? 0 : n.outT + dt;
+      if (in_ && n.outT < 1) {
+        n.pos = [in_.x, in_.y, in_.z];
+        n.yaw = in_.h;
+        n.action = NPC_ACT.idle;
+        return;
+      }
+      n.ride = 0;
+      n.stuckT = 99; // (out: pop up beside them)
+    }
+    if (!v) return this.followFriend(n, dt, now);
+    const spec = VEHICLES[v.kind];
+    n.pose = 0;
+    n.action = NPC_ACT.idle;
+    if ((v.driver ? 1 : 0) + v.passengers.length + this.ridersIn(v.id) >= seatCount(spec) - (v.driver ? 0 : 1)) return; // (no room: they wait here)
+    const [x, , z] = toWorld(spec.cans ? [0, 0, spec.length / 2 + 0.4] : [spec.width / 2 + 0.6, 0, 0], v.x, v.y, v.z, v.h);
+    const d = Math.hypot(x - n.pos[0], z - n.pos[2]);
+    if (d < 1.3 || d > 28 || n.stuckT > 1.5 || Math.abs(v.speed || 0) > 3 || this.room.airborne(v)) {
+      n.ride = v.id;
+      n.outT = n.stuckT = 0;
+      return;
+    }
+    this.stepTo(n, x, z, 4.6, dt);
+  }
+
+  // A step toward (x, z), up and down steps. (n.stuckT: how long they've been stuck.)
+  stepTo(n, x, z, speed, dt) {
+    const dx = x - n.pos[0], dz = z - n.pos[2], d = Math.hypot(dx, dz) || 1, step = Math.min(d, speed * dt);
+    const nx = n.pos[0] + (dx / d) * step, nz = n.pos[2] + (dz / d) * step, y = Math.floor(n.pos[1] + 0.05);
+    const fy = [y, y + 1, y - 1].find(t => t >= 0 && this.standable(Math.floor(nx), t, Math.floor(nz), n.def));
+    if (fy === undefined) n.stuckT += dt;
+    else {
+      n.pos = [nx, fy, nz];
+      n.stuckT = Math.max(0, n.stuckT - dt);
+    }
+    n.yaw = turn(n.yaw, Math.atan2(-dx, -dz), dt * 8);
+    n.action = NPC_ACT.walk;
   }
 
   // ---------- The Secret Agency ----------
@@ -1753,6 +1852,7 @@ export class NpcCrew {
     const sig = JSON.stringify(families);
     if (sig === this.familySig) return false;
     this.familySig = sig;
+    const along = new Map(this.list.filter(n => n.def.home && n.follow).map(n => [n.def.home, n.follow])); // (out with someone: they still are)
     this.list = this.list.filter(n => !n.def.home);
     this.familyIds ??= new Map();
     for (const fam of families) {
@@ -1776,6 +1876,8 @@ export class NpcCrew {
         this.list.push(n);
         // (Indoors, if there's a house: tried from the middle of the land, and from its front door.)
         this.homeStart(n, [home, ...this.guardSpots({ rect: fam.rect }).map(s => s.slice(0, 3))]);
+        const c = this.room.clients.get(along.get(fam.key));
+        if (c) this.joinIn(n, c);
       });
     }
     return true;

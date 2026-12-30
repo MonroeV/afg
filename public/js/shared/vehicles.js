@@ -7,11 +7,14 @@ export const VEHICLES = {
   boat: { name: 'Boat', mass: 700, length: 3.8, width: 1.7, ride: 0, bodyH: 0.55, cabinH: 0.4, wheelR: 0.3, height: 0.95, maxSpeed: 13, accel: 5.5, boat: true, respawn: 30 },
   heli: { name: 'Helicopter', mass: 1800, length: 3.4, width: 2.0, tail: 3.0, height: 2.4, rotor: 3.6, flying: true, respawn: 300, eye: [0, 1.62, -1.7] }, // (eye: the cockpit view, up front in the bubble)
   // A Chinook (since v1.37, on the heliport): a great big helicopter with two rotors, one at each
-  // end, and no tail rotor. Two up front, and benches down both sides for eight friends. It flies
-  // just like the other one. (rotors: [z, y] of each; the two turn opposite ways.)
+  // end, and no tail rotor. Easy to fly (`easy`: see flyEasy in cars.js). Since v1.38 you walk about
+  // inside it (rvhome.js): two seats up front, benches down both sides for the whole gang, a rack
+  // for `cans` gas cans, and room to drive a car in up the ramp at the back (cargo.js).
+  // (rotors: [z, y] of each; the two turn opposite ways.)
   chinook: {
-    name: 'Chinook', mass: 9000, length: 8.4, width: 2.6, tail: 0, height: 3.9, rotor: 3.4, rotors: [[-3.2, 3.15], [3.3, 3.95]], flying: true, respawn: 300,
-    seats: [[-0.5, 1.12, -3.0], [0.5, 1.12, -3.0], ...[-1.5, -0.5, 0.5, 1.5].flatMap(z => [[-0.8, 1.0, z, -Math.PI / 2], [0.8, 1.0, z, Math.PI / 2]])], eye: [0, 2.0, -4.1],
+    name: 'Chinook', mass: 9000, length: 12, width: 4.6, tail: 0, height: 4.9, rotor: 4.6, rotors: [[-4.5, 4.05], [4.3, 4.95]], flying: true, easy: true, walkIn: true, cans: 12, respawn: 300,
+    seats: [[-0.75, 1.2, -4.7], [0.75, 1.2, -4.7], ...[0, 1, 2, 3, 4, 5, 6, 7, 8].flatMap(i => [[1.72, 1.12, 0.85 * i - 3.1, Math.PI / 2], [-1.72, 1.12, 0.85 * i - 3.1, -Math.PI / 2]]).filter(([x, , z]) => x > 0 || z > -3)], // (the rack's in the front left corner)
+    eye: [0, 2.35, -5.3],
   },
   // A little propeller plane (high wings, two seats side by side). Unlike the helicopter it needs
   // speed to fly: down the runway, then pull up (see flyPlane in cars.js). width: wingtip to
@@ -69,7 +72,7 @@ export const VEHICLES = {
   rv: {
     name: 'RV', mass: 7500, length: 8.2, width: 2.6, ride: 0.42, bodyH: 2.5, cabinH: 0, wheelR: 0.5, maxSpeed: 12, accel: 4.5, gears: 3, respawn: 60,
     seats: [[-0.6, 1.08, -3.15], [0.6, 1.08, -3.15], [-0.78, 1.15, -2.15, Math.PI], [-0.78, 1.15, -0.95, 0], [0.92, 1.15, -1.9, Math.PI / 2], [0.92, 1.15, -1.05, Math.PI / 2]],
-    beds: [[-0.45, 1.22, 3.9], [0.45, 1.22, 3.9], [0.92, 1.18, -0.6]], special: 'awning', lightY: 0.55, engine: 'diesel', pitch: 1.1,
+    walkIn: true, beds: [[-0.45, 1.22, 3.9], [0.45, 1.22, 3.9], [0.92, 1.18, -0.6]], special: 'awning', lightY: 0.55, engine: 'diesel', pitch: 1.1,
   },
   // A bumper car (at Fun Land): small, slow and round, with a rubber bumper all the way round.
   // Bump into each other as much as you like: they bounce, and never get hurt.
@@ -156,13 +159,16 @@ export function outlinePoints(spec) {
   if (spec.plane) return planePoints(spec);
   const pts = [];
   const hw = spec.width / 2 - 0.1, hl = spec.length / 2 - 0.1;
-  const heights = spec.rotors ? [0.02, 1.2, 2.5] : spec.flying ? [0.02, 1.2, 2.0] : spec.climb ? [0.3, 1.4, spec.height - 0.1] : [0.25, spec.height - 0.1];
+  const heights = spec.rotors ? [0.02, 1, 2, 3.2] : spec.flying ? [0.02, 1.2, 2.0] : spec.climb ? [0.3, 1.4, spec.height - 0.1] : [0.25, spec.height - 0.1];
   for (const y of heights)
     for (const x of [-hw, 0, hw])
       for (const z of [-hl, -hl / 2, 0, hl / 2, hl]) {
         if (x === 0 && Math.abs(z) < hl) continue; // only the outline matters
         pts.push([x, y, z]);
       }
+  // (The Chinook's so long and wide that a post could slip between those.)
+  if (spec.rotors) for (const y of heights) for (const z of [-hl * 0.75, -hl * 0.25, hl * 0.25, hl * 0.75]) pts.push([-hw, y, z], [hw, y, z]);
+  if (spec.rotors) for (const z of [-hl / 2, 0, hl / 2]) pts.push([0, heights[0], z], [0, heights[3], z]);
   if (spec.flying) {
     for (let t = 1; t <= 3; t++) pts.push([0, 1.3, hl + t * spec.tail / 3]);
   }
