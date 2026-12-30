@@ -377,6 +377,19 @@ customize your character, drive cars, build anything and play with friends.
     the bottom.
     - A click, a tap or Space goes on to the next line; ⏭ (or Esc) skips the scene. You stand
       still while it's on, and only you see it.
+- **🚁 Walk right on, and family in tow** (since v1.40):
+  - Walk up the Chinook's ramp and you're aboard: no button to press (right-click or E still work).
+    Walk back down it to get off.
+  - Your family follows you wherever you go once you're out: on foot, into other vehicles, down to
+    the subway, and onto any guarded land you're allowed on. A note in the 📋 To do list says how
+    many are following you, till you let them go: 👋 on the note, or **K**.
+  - Say 👋 up in the air and they **parachute out** 🪂: one after another they walk down the Chinook
+    and off the end of the ramp, fall clear of the rotors, then their parachutes open and they
+    float down (out of a plane or the little helicopter, they jump from the door). Then home.
+- **🔴🟢 Aircraft lights** (since v1.40): every plane and helicopter has lights like the real ones
+  while someone's flying it: red on the left, green on the right, swelling softly, a red beacon
+  blinking on the tail and a quick white double wink now and then. The Nighthawk goes dark when it
+  cloaks. (All the aircraft's lights are drawn together in one go, and there are no real lights.)
 - **🚁 The Chinook leans more** (since v1.39): nose down as it speeds up, and over to the side as it
   turns or slides (it stays flatter near the ground). Everyone walking about inside leans with it.
 - **🚁 Everybody aboard, and jet tricks** (since v1.38):

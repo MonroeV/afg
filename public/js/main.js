@@ -1015,6 +1015,7 @@ function startGame(welcome, resume = false) {
   landmarks = welcome.landmarks || [];
   minimap.setPlaces(landmarks);
   passengers?.setFares(welcome.fares);
+  setAlong(0); // (they went home if we were cut off)
   secretSpots?.set(welcome.secrets);
   hud.books = welcome.books || [];
   worldDay = welcome.day || 0;
@@ -1140,12 +1141,18 @@ net.on('states', ({ list, cars: carStates, npcs: npcStates, ts }) => {
   avatars.applyStates(list || [], myId);
   cars.applyStates(carStates || [], myCar?.id);
   // The town's people: where they are and what they're doing.
-  for (const [id, x, y, z, yaw, action, pose, ride] of npcStates || []) {
+  for (const [id, x, y, z, yaw, action, pose, ride, cabin] of npcStates || []) {
     const a = npcs.get(id);
     if (!a) continue;
     a.ride = ride || 0; // (a passenger, in a vehicle: they sit in its seat, below)
+    // (One of a family off for a parachute jump: walking down the Chinook, then falling, then 🪂.)
+    if (!cabin) a.cabin = null;
+    else if (a.cabin) [a.cabin.tx, a.cabin.tz] = cabin;
+    else a.cabin = { x: cabin[0], z: cabin[1], tx: cabin[0], tz: cabin[1] };
+    a.stepping = action === NPC_ACT.walk;
+    a.flying = pose === NPC_POSE.fall;
     // Sitting on a chair or the couch (maybe with a book), lying in bed, reading at a bookshelf.
-    const flags = (pose === NPC_POSE.lie ? FLAG.sleeping : pose === NPC_POSE.sit || pose === NPC_POSE.read ? FLAG.sitting : 0) | (action === NPC_ACT.pet ? FLAG.crouching : 0);
+    const flags = (pose === NPC_POSE.lie ? FLAG.sleeping : pose === NPC_POSE.sit || pose === NPC_POSE.read ? FLAG.sitting : 0) | (action === NPC_ACT.pet ? FLAG.crouching : 0) | (pose === NPC_POSE.chute ? FLAG.parachute : 0);
     a.setState(x, y, z, yaw, 0, Number.isFinite(ts) ? ts : null, flags);
     if (!Number.isFinite(ts)) a.applyFlags(flags);
     a.reading = pose === NPC_POSE.read || pose === NPC_POSE.readStanding;
@@ -1666,7 +1673,7 @@ let familyOut = { away: [], errand: false, coins: 0 };
 function openFamily(members, out = {}) {
   if (familyEdit || !inGame) return;
   familyOut = { away: out.away || [], errand: !!out.errand, coins: out.coins || 0 };
-  familyAlong = !!out.along;
+  setAlong(out.along || 0);
   $('family-along').textContent = familyAlong ? '👋' : '🚶';
   familyEdit = members.map((m, i) => ({ name: m.name, look: sanitizeLook(m.look), orig: i }));
   keys.clear();
@@ -2130,7 +2137,7 @@ function pauseTodo() {
 }
 $('pause-todo-list').addEventListener('click', e => {
   if (!e.target.closest('.todo-quit')) return;
-  (e.target.closest('.todo-row')?.dataset.row === 'find' ? findRow : jobBanner).querySelector('.todo-quit').click();
+  ({ find: findRow, family: familyRow }[e.target.closest('.todo-row')?.dataset.row] || jobBanner).querySelector('.todo-quit').click();
   pauseTodo();
 });
 
@@ -2896,6 +2903,7 @@ window.addEventListener('keydown', e => {
     return;
   }
   if (e.code === 'KeyN') return showRides(!settings.rides);
+  if (e.code === 'KeyK' && familyAlong) return callFamily(false);
   if (e.code === 'Space') capeTap();
   keys.add(e.code);
   if (vanSleep && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].includes(e.code)) {
@@ -4398,20 +4406,22 @@ let rvSpot = null; // what you're pointing at in there
 let rvTV = 0;
 const RV_SHOWS = [['📺 Cartoons!', 0xffb74d], ['📺 A nature show: look, a bear! 🐻', 0x81c784], ['📺 BZ News, with Skye Summers 🎤', 0x5ec8ff], ['📺 A cooking show: pancakes! 🥞', 0xffe082], ['📺 Off', 0x111111]];
 
-function enterRV(car, at = 'door') {
+function enterRV(car, at = 'door', x = 0) {
   if (riding() || sleeping || seated) return;
   wakeUp(true);
   standUp(true);
   contraptions.end();
-  rv.enter(car, at);
+  rv.enter(car, at, x, player.yaw);
   net.send({ t: 'inside', id: car.id });
   player.flying = false;
   player.vel.set(0, 0, 0);
   player.yaw = rv.turnWith(player.yaw);
-  player.pitch = -0.1;
-  sounds.click();
+  if (at !== 'ramp') {
+    player.pitch = -0.1;
+    sounds.click();
+  }
   if (car.spec.easy) {
-    if (at === 'door') hud.toast('🚁 💺 🚗 ⛽');
+    if (at !== 'cab') hud.toast('🚁 💺 🚗 ⛽');
   } else if (at === 'door') hud.toast(`🚐 Welcome aboard! Walk around, and right-click things (the couch, the bed, the kitchen, the TV, the driver's seat…). Walk out the door (or press E) to leave.`);
 }
 
@@ -4543,7 +4553,7 @@ let familyAlong = false; // (your family's out with you)
 const chinookHere = () => (rv.car?.spec.easy ? rv.car : riding()?.spec.easy ? riding() : null);
 const npcsIn = id => {
   let k = 0;
-  for (const a of npcs.values()) if (a.ride === id) k++;
+  for (const a of npcs.values()) if (a.ride === id && !a.cabin) k++;
   return k;
 };
 const callFamily = on => net.send({ t: 'family_along', on });
@@ -4567,10 +4577,25 @@ function openChinook() {
   chinookUI.show({ family: wallet.owned.includes('family'), along: familyAlong, cargo: car.cargo, cans: car.cans, max: car.spec.cans, carrying: carryingCan });
   updateOverlays();
 }
-net.on('family_along', ({ on, n }) => {
-  familyAlong = on;
+// The note in the 📋 list all the while they're with you: how many, and 👋 (or K) to let them go.
+const familyRow = document.createElement('div');
+familyRow.className = 'todo-row hidden';
+familyRow.dataset.row = 'family';
+familyRow.innerHTML = `<span class="todo-icon">👨‍👩‍👧</span><span class="todo-body"><span class="todo-what"></span><span class="todo-sub">${touch ? '' : 'K: '}👋 🏡</span></span>`
+  + '<button class="todo-quit" title="Bye for now! (K)">👋</button>';
+familyRow.querySelector('.todo-quit').addEventListener('click', () => callFamily(false));
+$('todo').append(familyRow);
+function setAlong(n) {
+  familyAlong = n > 0;
+  familyRow.querySelector('.todo-what').textContent = `×${n} following you`;
+  familyRow.classList.toggle('hidden', !n);
+  showTodo();
+}
+net.on('family_along', ({ on, n, quiet, jump }) => {
+  setAlong(on ? n : 0);
+  if (quiet) return;
   sounds.magic();
-  hud.toast(on ? `👨‍👩‍👧 ×${n} 🏃` : n ? '👋 🏡' : '👨‍👩‍👧 ❓ 🚩🏡');
+  hud.toast(on ? `👨‍👩‍👧 ×${n} 🏃` : n ? (jump ? '👋 🪂' : '👋 🏡') : '👨‍👩‍👧 ❓ 🚩🏡');
 });
 // The hold: in you go (you're standing in the cabin now, your car behind you), or why not.
 net.on('hold', ({ into, no }) => {
@@ -4594,6 +4619,23 @@ net.on('car_cans', ({ id, cans, by, poured }) => {
   else sounds.click();
   hud.toast(`${poured ? '⛽ ➡️ 🚁 · ' : ''}⛽ ${cans} / ${car.spec.cans}`);
 });
+// Walking up to the ramp of a Chinook that's on the ground: on you go, no buttons.
+function tryWalkOn(held) {
+  if (player.flying || (player.size ?? 1) > 1 || player.parachute) return;
+  for (const c of cars.list.values()) {
+    if (!c.spec.cans) continue;
+    const dx = player.pos.x - c.pos.x, dz = player.pos.z - c.pos.z;
+    if (dx * dx + dz * dz > 64 || Math.abs(player.pos.y - c.pos.y) > 0.8) continue;
+    const cos = Math.cos(c.h), sin = Math.sin(c.h), x = dx * cos - dz * sin, z = dx * sin + dz * cos;
+    if (Math.abs(x) > 1.6 || z < 5.4 || z > 6.6) continue;
+    // (Only walking in, not away from it or past it.)
+    const stick = touch?.enabled ? touch.stick : null, rel = player.yaw - c.h;
+    const fwd = (held.has('KeyW') ? 1 : 0) - (held.has('KeyS') ? 1 : 0) + (stick?.y || 0), right = (held.has('KeyD') ? 1 : 0) - (held.has('KeyA') ? 1 : 0) + (stick?.x || 0);
+    if (Math.cos(rel) * fwd + Math.sin(rel) * right < 0.35 || c.pos.y - groundBelow(c.pos.x, c.pos.y, c.pos.z) > 0.8) continue;
+    enterRV(c, 'ramp', x);
+    return;
+  }
+}
 // Driving slowly up to the ramp of a Chinook that's on the ground, pressing W: in it goes.
 let loadAt = 0;
 function tryLoad() {
@@ -7866,6 +7908,7 @@ function frame(timestamp) {
       player.vel.set(0, 0, 0);
       if (!BLOCKS[blockId(itemOf(world.get(seated.x, seated.y, seated.z)))]?.seat) standUp(true);
     } else if (!sleeping) {
+      if (active) tryWalkOn(held);
       const wasOnGround = player.onGround;
       const vyBefore = player.vel.y;
       player.stick = touch?.enabled && active ? touch.stick : null;
@@ -8288,6 +8331,13 @@ function frame(timestamp) {
     const car = a.ride && cars.list.get(a.ride);
     if (!car) {
       a.seat = null;
+      continue;
+    }
+    if (a.cabin) {
+      const c = a.cabin, e = Math.min(1, dt * 12);
+      c.x += (c.tx - c.x) * e;
+      c.z += (c.tz - c.z) * e;
+      a.seat = cars.cabinSpot(car, c.x, c.z);
       continue;
     }
     let k = car.driver === id ? 0 : 1 + (car.passengers?.length || 0) + car.npcSeats++;

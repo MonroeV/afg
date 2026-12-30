@@ -91,6 +91,30 @@ function haloTexture() {
   return HALO;
 }
 
+// Aircraft lights, like real ones: red on the left wingtip, green on the right, a red beacon and a
+// small white strobe on the tail. [x, y, z] of each: left, right, beacon, strobe.
+const AIR_LIGHTS = {
+  heli: [[-1.05, 1.1, 0.9], [1.05, 1.1, 0.9], [0, 2.56, 5.2], [0, 1.75, 5.4]],
+  chinook: [[-2.35, 1.7, 3.9], [2.35, 1.7, 3.9], [0, 4.62, 5.36], [0, 3.5, 5.75]],
+  plane: [[-4.28, 2.06, -0.45], [4.28, 2.06, -0.45], [0, 2.75, 3.1], [0, 1.4, 3.6]],
+  cub: [[-5.22, 2.1, -0.5], [5.22, 2.1, -0.5], [0, 2.75, 3.0], [0, 1.4, 3.4]],
+  jet: [[-3.42, 0.95, 1.55], [3.42, 0.95, 1.55], [0, 2.75, 3.9], [0, 1.3, 4.5]],
+  nighthawk: [[-4.18, 0.9, 3.0], [4.18, 0.9, 3.0], [0, 2.3, -0.4], [0, 1.1, 4.0]],
+};
+const AIR_COLORS = [[1, 0.05, 0.04], [0.03, 0.85, 0.16], [1, 0.05, 0.04], [1, 1, 1]];
+const AIR_GLOWS = 24; // (aircraft lit at once: 4 lights each, all drawn together in one go)
+
+// How bright each is at t (0..1): the red and green swell softly, the beacon blinks between them,
+// and the strobe gives a quick double wink now and then.
+export function airFlash(t, out) {
+  const p = ((t % 1.6) + 1.6) % 1.6, w = ((t % 3.2) + 3.2) % 3.2;
+  out[0] = out[1] = 0.35 + 0.65 * Math.max(0, Math.sin((p / 1.6) * Math.PI * 2));
+  out[2] = 0.9 * Math.max(0, Math.sin(((p - 0.9) / 0.4) * Math.PI)) * (p > 0.9 && p < 1.3 ? 1 : 0);
+  out[3] = w < 0.07 || (w > 0.2 && w < 0.27) ? 0.7 : 0;
+  return out;
+}
+const airK = [0, 0, 0, 0], airV = new THREE.Vector3();
+
 // Police lights flash like the real thing: three quick red flashes, then three blue, over and
 // over (and a little of the other color glowing in between). 0..1 for each.
 export function policeFlash(t) {
@@ -1677,6 +1701,14 @@ export class Cars {
     const local = new THREE.Vector3(sx, (s.flying ? 0.62 : s.ride + 0.12) - 0.72 * SEAT_SCALE, index === 2 ? back : front);
     local.applyEuler(new THREE.Euler(car.pitch, car.h, car.roll, 'YXZ'));
     return { position: local.add(car.pos), yaw: car.h };
+  }
+
+  // Somebody walking down the Chinook's cabin, (x, z) in its own space: standing on its floor,
+  // facing the ramp.
+  cabinSpot(car, x, z) {
+    const y = z > 4.4 ? Math.max(0.05, HOLD.y * (1 - (z - 4.4) / 1.6)) : HOLD.y;
+    const local = new THREE.Vector3(x, y, z).applyEuler(new THREE.Euler(car.pitch, car.h, car.roll, 'YXZ'));
+    return { position: local.add(car.pos), yaw: car.h + Math.PI, stand: true, walk: true };
   }
 
   // Where someone in seat `index` lies down to sleep (campers and the RV): their feet, and the way
@@ -3326,6 +3358,7 @@ export class Cars {
         car.model.blur.material.opacity = car.model.jet ? Math.max(0, car.rotorSpin - 0.3) * 1.4 : Math.max(0, car.rotorSpin - 0.4) * 0.45;
         car.model.headMat.emissiveIntensity = car.driver ? 0.6 + nightK * 2 : 0.2;
         foldGear(car, dt);
+        this.airGlow(car, time, nightK);
         continue;
       }
       if (s.flying) {
@@ -3334,6 +3367,7 @@ export class Cars {
         if (car.model.tandem) car.model.tailRotor.rotation.y = -car.rotorAngle; // (the Chinook's back rotor: the other way round)
         else car.model.tailRotor.rotation.x = car.rotorAngle * 1.7;
         car.model.blur.material.opacity = Math.max(0, car.rotorSpin - 0.5) * 0.35;
+        this.airGlow(car, time, nightK);
         continue;
       }
       if (car.model.cutter) {
@@ -3391,6 +3425,7 @@ export class Cars {
     }
     for (const car of this.list.values()) if (car.aboard) this.placeAboard(car, dt);
     this.flashLights(flashing, time, nightK);
+    this.showAirGlows();
   }
 
   // Real red and blue light from the police car nearest you with its lights on, splashing over
@@ -3408,6 +3443,44 @@ export class Cars {
       this.scene.add(l);
       return l;
     });
+  }
+
+  // An aircraft someone's flying: its lights go in the list of glows (none while it's cloaked).
+  airGlow(car, time, nightK) {
+    const at = AIR_LIGHTS[car.kind];
+    if (!at || !car.driver || car.cloaked) return;
+    const g = (this.airGlows ||= this.makeAirGlows());
+    if (g.n >= AIR_GLOWS * 4) return;
+    airFlash(time + car.id * 0.37, airK);
+    const pos = g.points.geometry.attributes.position, col = g.points.geometry.attributes.color, m = car.model.group;
+    for (let i = 0; i < 4; i++, g.n++) {
+      airV.set(at[i][0], at[i][1], at[i][2]).applyQuaternion(m.quaternion).add(m.position);
+      pos.setXYZ(g.n, airV.x, airV.y, airV.z);
+      const c = AIR_COLORS[i];
+      col.setXYZW(g.n, c[0], c[1], c[2], airK[i] * (0.8 + 0.2 * nightK));
+    }
+  }
+
+  makeAirGlows() {
+    const geo = new THREE.BufferGeometry();
+    // (The color's 4th number is how strong it is. Not added to what's behind like the police
+    // lights' glow: against a bright sky, that comes out white.)
+    for (const [name, size] of [['position', 3], ['color', 4]]) geo.setAttribute(name, new THREE.BufferAttribute(new Float32Array(AIR_GLOWS * 4 * size), size).setUsage(THREE.DynamicDrawUsage));
+    const points = new THREE.Points(geo, new THREE.PointsMaterial({ map: haloTexture(), size: 1.1, vertexColors: true, transparent: true, depthWrite: false, fog: false }));
+    points.frustumCulled = false;
+    this.scene.add(points);
+    return { points, n: 0 };
+  }
+
+  showAirGlows() {
+    const g = this.airGlows;
+    if (!g) return;
+    g.points.visible = g.n > 0;
+    if (g.n) {
+      g.points.geometry.setDrawRange(0, g.n);
+      g.points.geometry.attributes.position.needsUpdate = g.points.geometry.attributes.color.needsUpdate = true;
+    }
+    g.n = 0;
   }
 
   flashLights(flashing, time, nightK) {

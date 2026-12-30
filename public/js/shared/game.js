@@ -3785,7 +3785,7 @@ export class GameRoom {
     family_along(client, { on }) {
       if (!this.wallet(client).owned.includes('family') || !this.allow(client, 'family', 1, 3)) return;
       const n = on ? this.npcs.callFamily(client) : this.npcs.dismissFamily(client);
-      client.send({ t: 'family_along', on: !!on && n > 0, n });
+      client.send({ t: 'family_along', on: !!on && n > 0, n, jump: !on && this.npcs.list.some(m => m.jump && m.def.home === nameKey(client.name)) });
     },
 
     car_exit(client, msg) {

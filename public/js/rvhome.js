@@ -106,17 +106,22 @@ export class RVHome {
     return !!this.car;
   }
 
-  // In through the door (or, from the driver's seat, standing just behind it).
-  enter(car, at = 'door') {
+  // In through the door (or, from the driver's seat, standing just behind it). 'ramp': walked up
+  // the Chinook's ramp, `x` across it, looking along `yaw` (and you carry on just as you were).
+  enter(car, at = 'door', x0 = 0, yaw = 0) {
     this.car = car;
     this.sit = null;
     this.bed = -1;
     const m = (this.map = LAYOUTS[car.kind] || LAYOUTS.rv);
     // (Something wide in the hold, with no room to squeeze past: straight to the front.)
-    if (m.ramp && car.cargo.some(c => c.spec.width > 2.4)) at = 'cab';
+    if (at === 'door' && m.ramp && car.cargo.some(c => c.spec.width > 2.4)) at = 'cab';
     const [x, z] = at === 'cab' ? m.cab : m.door;
     Object.assign(this.local, { x, y: this.floorAt(z), z });
     this.relYaw = at === 'cab' ? Math.PI : m.door[2]; // (facing back into the RV, or across it from the door)
+    if (at === 'ramp') {
+      Object.assign(this.local, { x: Math.max(-1.4, Math.min(1.4, x0)), y: this.floorAt(5.75), z: 5.75 });
+      this.relYaw = yaw - car.h;
+    }
     this.lastYaw = undefined;
   }
 

@@ -509,7 +509,8 @@ export class Avatar {
       this.yaw += dy * k;
     }
 
-    const moved = Math.hypot(this.pos.x - before.x, this.pos.z - before.z) / Math.max(dt, 1e-4);
+    // (Walking about in something that's flying along: just their own steps.)
+    const moved = this.seat?.walk ? (this.stepping ? 2.8 : 0) : Math.hypot(this.pos.x - before.x, this.pos.z - before.z) / Math.max(dt, 1e-4);
     this.speed += (Math.min(moved / 6, 1) - this.speed) * Math.min(1, dt * 10);
     this.walk += dt * Math.min(moved, 10) * 1.6;
     this.dance = Math.max(0, this.dance - dt);
@@ -559,7 +560,7 @@ export class Avatar {
     animateCharacter(this.character, {
       walk: this.walk, speed: sitting || this.lying ? 0 : this.speed, pitch: this.lieK > 0.5 ? 0 : this.pitch, time,
       dance: this.dance, wave: this.wave, swing: this.swing, sit, swim: this.swimming && !sitting,
-      flying: this.flying, crouch: (this.crouching && !sitting) || !!this.seat?.stand, // (knees bent, riding a board)
+      flying: this.flying, crouch: (this.crouching && !sitting) || (!!this.seat?.stand && !this.seat.walk), // (knees bent, riding a board)
     });
     if (this.holdMic) this.updateMic();
     if (this.reading || this.book) this.updateBook();
