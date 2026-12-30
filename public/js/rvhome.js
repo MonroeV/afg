@@ -129,6 +129,12 @@ export class RVHome {
   // A spot in the RV, in the world.
   toWorld(lx, ly, lz) {
     const c = this.car;
+    if (this.map.ramp) {
+      // (The Chinook leans as it flies, and the floor with it: rolled, then pitched, then turned.)
+      const cr = Math.cos(c.roll), sr = Math.sin(c.roll), cp = Math.cos(c.pitch), sp = Math.sin(c.pitch);
+      const y = lx * sr + ly * cr;
+      [lx, ly, lz] = [lx * cr - ly * sr, y * cp - lz * sp, y * sp + lz * cp];
+    }
     return toWorld([lx, ly, lz], c.pos.x, c.pos.y, c.pos.z, c.h);
   }
 
@@ -136,7 +142,11 @@ export class RVHome {
   toLocal(x, y, z, dir = false) {
     const c = this.car, cos = Math.cos(c.h), sin = Math.sin(c.h);
     const dx = dir ? x : x - c.pos.x, dz = dir ? z : z - c.pos.z;
-    return [dx * cos - dz * sin, dir ? y : y - c.pos.y, dx * sin + dz * cos];
+    const lx = dx * cos - dz * sin, ly = dir ? y : y - c.pos.y, lz = dx * sin + dz * cos;
+    if (!this.map.ramp) return [lx, ly, lz];
+    const cr = Math.cos(c.roll), sr = Math.sin(c.roll), cp = Math.cos(c.pitch), sp = Math.sin(c.pitch);
+    const v = ly * cp + lz * sp;
+    return [lx * cr + v * sr, v * cr - lx * sr, lz * cp - ly * sp];
   }
 
   // Keeps which way you face turning with the RV (it may be driving round a corner), given your

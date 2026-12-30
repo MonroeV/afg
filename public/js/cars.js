@@ -2210,11 +2210,12 @@ export class Cars {
       v.x *= Math.exp(-6 * dt);
       v.z *= Math.exp(-6 * dt);
     }
-    // A little lean the way it's going, for looks.
+    // It leans the way it's going, for looks (less near the ground, so its nose stays out of it).
     const fwd = -v.x * sin - v.z * cos, right = v.x * cos - v.z * sin;
     car.stickPitch = 0;
-    car.pitch += ((car.onGround ? 0 : -fwd * 0.007) - car.pitch) * Math.min(1, 3 * dt);
-    car.roll += ((car.onGround ? 0 : -right * 0.012 + car.yawRate * 0.08) - car.roll) * Math.min(1, 3 * dt);
+    const lean = car.onGround ? 0 : Math.min(1, room / 4);
+    car.pitch += (-fwd * 0.013 * lean - car.pitch) * Math.min(1, 3 * dt);
+    car.roll += ((-right * 0.022 + car.yawRate * 0.15) * lean - car.roll) * Math.min(1, 3 * dt);
     car.collective = 0.5 + v.y * 0.03;
     car.speed = Math.hypot(v.x, v.z);
     car.target.copy(car.pos);

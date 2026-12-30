@@ -377,6 +377,8 @@ customize your character, drive cars, build anything and play with friends.
     the bottom.
     - A click, a tap or Space goes on to the next line; ⏭ (or Esc) skips the scene. You stand
       still while it's on, and only you see it.
+- **🚁 The Chinook leans more** (since v1.39): nose down as it speeds up, and over to the side as it
+  turns or slides (it stays flatter near the ground). Everyone walking about inside leans with it.
 - **🚁 Everybody aboard, and jet tricks** (since v1.38):
   - **The Chinook is much bigger, and easy to fly.** W/A/S/D go that way, the mouse turns, Space and
     Shift go up and down. Let go and it stops and hovers. It lifts over buildings by itself, and
