@@ -39,7 +39,7 @@ import { Network } from './network.js';
 import { Avatar, Avatars, FLAG } from './avatars.js';
 import { Cars, SEAT_SCALE, planeFlight, inHangar } from './cars.js';
 import { MAX_HP, FIRE_HP, SMOKE_HP, PERSON_MASS, seatCount, toWorld } from './shared/vehicles.js';
-import { normalizeRect, claimSizeOk, rectsOverlap, canBuild, claimAt, nameKey, CLAIM_MAX, possessive } from './shared/claims.js';
+import { normalizeRect, claimSizeOk, rectsOverlap, canBuild, claimAt, nameKey, CLAIM_MAX, landMax, growRect, possessive } from './shared/claims.js';
 import { Structures } from './structures.js';
 import { TVs, CHANNELS, LIVE_ASPECT } from './tv.js';
 import { Reflections, Glow } from './lighting.js';
@@ -1267,7 +1267,7 @@ net.on('secret_file', ({ again, found, need, clear, left = [] }) => {
   }
 });
 net.on('shop_open', ({ store }) => openShop(store));
-net.on('wallet', ({ coins, owned, vacation, found = [], agent, can, clubs, badges, tricks, hunger: h, pantry, tacoDay, tacos }) => {
+net.on('wallet', ({ coins, owned, vacation, found = [], land = 0, agent, can, clubs, badges, tricks, hunger: h, pantry, tacoDay, tacos }) => {
   setHunger(h);
   lunchbox.set({ pantry });
   if (Number.isInteger(tacoDay)) tacoTuesday = { day: tacoDay, n: tacos || 0 };
@@ -1310,7 +1310,7 @@ net.on('wallet', ({ coins, owned, vacation, found = [], agent, can, clubs, badge
     if (agent.clear !== agency.agent.clear) myBody.petNav?.cache.clear(); // (your pet may go in now)
     agency.agent = agent;
   }
-  wallet = { coins, owned, loaded: true };
+  wallet = { coins, owned, land, loaded: true };
   hud.setOwned(owned, found);
   // (Gold paint is only for those who bought it.)
   if (settings.paint === GOLD_PAINT && !owned.includes(GOLDPAINT)) {
@@ -1328,7 +1328,7 @@ net.on('wallet', ({ coins, owned, vacation, found = [], agent, can, clubs, badge
     settings.gearMoved = [];
     saveSettings();
   }
-  shop.update(coins, owned, !!vacation, !!agent?.clear);
+  shop.update(coins, owned, !!vacation, !!agent?.clear, land);
   // A Vacation Flag that's been planted is used up: the Land Flag takes its place.
   if (!owned.includes(VACATION) && hud.settings.hotbar.includes(VACATION)) {
     hud.settings.hotbar = hud.settings.hotbar.map(i => (i === VACATION ? CLAIM : i));
@@ -1341,6 +1341,10 @@ net.on('wallet', ({ coins, owned, vacation, found = [], agent, can, clubs, badge
     el.classList.add('bump');
     setTimeout(() => el.classList.remove('bump'), 180);
   }
+});
+net.on('land_more', ({ max }) => {
+  sounds.claim();
+  hud.toast(`🏡 ➡️ ${max} × ${max}! 🚩`);
 });
 net.on('coin_new', ({ id, x, y, z, value }) => coinMap.set(id, { x, y, z, value }));
 // Hunger: the server counts it down as you play, and back up when you eat.
@@ -4131,8 +4135,19 @@ function notifyLand(x, z) {
 const isFlag = item => item === CLAIM || item === VACATION;
 const myLand = (vacation = false) => claims.find(c => c.key === nameKey(settings.name) && !!c.vacation === vacation) || null;
 
+// How long a side of your land can be (More Land, from the Luxe Store: home land only), and the
+// land being marked out: from the first corner to here, with the land you have (see growRect).
+const claimMax = vacation => (vacation ? CLAIM_MAX : landMax(wallet.land));
+function claimRect(cell) {
+  const rect = normalizeRect(claimTool.a[0], claimTool.a[1], cell[0], cell[1]);
+  if (claimTool.vacation) return rect;
+  const both = growRect(rect, myLand(), claimMax(false));
+  return claimProblem(both) ? rect : both; // (somebody's in the way of the two together)
+}
+
 function claimProblem(rect, vacation = false) {
-  if (!claimSizeOk(rect)) return `🚩 Too big! Land can be at most ${CLAIM_MAX} × ${CLAIM_MAX} blocks.`;
+  const max = claimMax(vacation);
+  if (!claimSizeOk(rect, max)) return `🚩 Too big! Land can be at most ${max} × ${max} blocks.${!vacation && max < landMax(Infinity) ? ' 🏡🛍️' : ''}`;
   const me = nameKey(settings.name);
   const clash = claims.find(c => (c.key !== me || !!c.vacation !== vacation) && rectsOverlap(c, rect));
   if (!clash) return null;
@@ -4164,12 +4179,12 @@ function claimClick() {
     claimTool.vacation = vacation;
     sounds.click();
     hud.toast(vacation ? '🏖️ Now click the opposite corner of your vacation land.'
-      : myLand() ? '🚩 Now click the opposite corner. (You already have land: claiming new land gives the old land up.)'
+      : myLand() ? '🚩 Now click the opposite corner. (Start on your land to make it bigger. Anywhere else, your land moves there.)'
         : '🚩 Now click the opposite corner of your land.');
     return;
   }
   if (!claimTool.confirm) {
-    const rect = normalizeRect(claimTool.a[0], claimTool.a[1], cell[0], cell[1]);
+    const rect = claimRect(cell);
     const problem = claimProblem(rect, claimTool.vacation);
     if (problem) {
       hud.toast(problem);
@@ -4192,8 +4207,8 @@ function claimClick() {
     ask('🏖️ Claim your vacation land here?',
       `This ${size} spot becomes your vacation land, and it stays here for good: it can't be moved later. You can give it up, but then you'd need a new Vacation Flag to claim somewhere else.`,
       '🏖️ Claim it!', 'Not yet', send, resetClaimTool);
-  } else if (myLand()) {
-    // You already have land: this would give it up, for anyone to build on or claim.
+  } else if (myLand() && !(rect.x0 <= myLand().x0 && rect.z0 <= myLand().z0 && rect.x1 >= myLand().x1 && rect.z1 >= myLand().z1)) {
+    // You already have land, and it's not all in this (that's just making it bigger): this would give it up, for anyone to build on or claim.
     ask('⚠️ Move your land here?',
       `You already have land. If you claim this ${size} spot instead, your old land is given up, and anyone could build there or claim it. (Everything you built stays, but it won't be protected any more.)`,
       '🚩 Move my land here', 'Keep my old land', send, () => {
@@ -8105,7 +8120,7 @@ function frame(timestamp) {
       hint = '🪜 W / Space: up · S: down';
     } else if (isFlag(item) && claimTool.a) {
       hint = claimTool.confirm ? '🚩 Click to claim · Right-click to cancel'
-        : `🚩 Click the opposite corner${claimTool.live ? ` (${describeSize(claimTool.live)}, max ${CLAIM_MAX} × ${CLAIM_MAX})` : ''}`;
+        : `🚩 Click the opposite corner${claimTool.live ? ` (${describeSize(claimTool.live)}, max ${claimMax(claimTool.vacation)} × ${claimMax(claimTool.vacation)})` : ''}`;
     } else if (item === FILL) {
       hint = wand.b ? `✨ Click: fill with ${BLOCKS[lastBlock]?.name} · Scroll: taller / shorter · Right-click: empty it`
         : wand.a ? '✨ Click the opposite corner · Right-click to cancel' : `✨ Click a corner of the box to fill (with ${BLOCKS[lastBlock]?.name}, the last block you held)`;
@@ -8161,7 +8176,7 @@ function frame(timestamp) {
       else if (item === LEVER) hint = '🕹️ Put the Lever right next to one end of your Drawbridge blocks';
       else if (hit && blockId(hit.value) === GATE_BLOCK) hint = spaceGate && Math.hypot(hit.block[0] + 0.5 - spaceGate[0], hit.block[2] + 0.5 - spaceGate[1]) < 6 ? '🚀 Right-click to fly to space!' : '🎟️ Right-click to ride!';
       else if (s?.type === 'tv') hint = tvs.onGame(s) ? '🎮 Right-click to play Block Hopper!' : '📺 Right-click to change the channel';
-      else if (item === CLAIM) hint = `🚩 Click a corner to start claiming land (max ${CLAIM_MAX}×${CLAIM_MAX})` + (myVehicles().length ? ` · 🔑 ${whereMyVehicles()}` : '');
+      else if (item === CLAIM) hint = `🚩 Click a corner to start claiming land (max ${claimMax(false)}×${claimMax(false)})` + (myVehicles().length ? ` · 🔑 ${whereMyVehicles()}` : '');
       else if (item === VACATION) hint = myLand(true) ? '🏖️ You have vacation land already' : `🏖️ Click a corner to claim your vacation land (max ${CLAIM_MAX}×${CLAIM_MAX}). It stays put for good!`;
       else if (item === WATER_BALLOON) hint = '💦 Click to throw a water balloon!';
       else if (item === BUBBLES) hint = '🫧 Hold the mouse button to blow bubbles';
@@ -8183,7 +8198,7 @@ function frame(timestamp) {
     if (isFlag(item) && claimTool.a && !claimTool.confirm) {
       const cell = claimCell();
       if (cell) {
-        const rect = normalizeRect(claimTool.a[0], claimTool.a[1], cell[0], cell[1]);
+        const rect = claimRect(cell);
         claimTool.live = rect;
         landView.preview(rect, !claimProblem(rect, claimTool.vacation));
       }

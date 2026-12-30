@@ -1,6 +1,7 @@
 // The Luxe Store's window: everything for sale, what it costs, and a Buy button. (The server
 // keeps everyone's coins and decides what they can buy.)
 import { BLOCKS, SHOP_ITEMS, SHOP_TOOLS, SHOP_ABOUT, STORES, storeOf } from './shared/blocks.js';
+import { LAND_STEPS, landMax } from './shared/claims.js';
 import { itemName } from './items.js';
 
 const $ = id => document.getElementById(id);
@@ -38,7 +39,8 @@ export class Shop {
   }
 
   // The wallet changed (bought something, picked up a coin).
-  update(coins, owned, vacation = false, agent = false) {
+  update(coins, owned, vacation = false, agent = false, land = 0) {
+    this.land = land; // (how much More Land they've bought: see claims.js)
     this.agent = agent; // (has Top Secret clearance: the bodyguards are for agents only)
     this.coins = coins;
     this.owned = new Set(owned);
@@ -62,10 +64,15 @@ export class Shop {
       const about = document.createElement('div');
       about.className = 'shop-about';
       about.textContent = typeof item === 'number' ? SHOP_ABOUT[item] || BLOCKS[item].name : SHOP_TOOLS[item].about;
+      if (item === 'moreland') about.textContent += ` ${[...new Set([landMax(this.land), landMax(this.land + 1)])].map(n => `${n} × ${n}`).join(' ➡️ ')}`;
       const button = document.createElement('button');
       const owned = this.owned.has(item) && !SHOP_TOOLS[item]?.again;
       if (owned) {
         button.textContent = '✓ YOURS';
+        button.disabled = true;
+        card.classList.add('owned');
+      } else if (item === 'moreland' && this.land >= LAND_STEPS) {
+        button.textContent = '✓ MAX';
         button.disabled = true;
         card.classList.add('owned');
       } else if (item === 'vacationflag' && this.vacation) {

@@ -31,7 +31,7 @@ const PARK_NEAR = 14; // (park this near where they're going)
 export const ERRAND_COINS = [10, 25, 50];
 export const ERRAND_LATE = 6 * 60 * 1000; // (back by then however they went: see deliverErrand)
 // Things nobody buys for you: vehicles, land, your family and bodyguards, mystery boxes.
-const NOT_GIFTS = new Set(['mysterybox', 'vacationflag', 'family', 'bodyguards', 'goldpaint']);
+const NOT_GIFTS = new Set(['mysterybox', 'vacationflag', 'moreland', 'family', 'bodyguards', 'goldpaint']);
 
 // The town folk out shopping (they start on the town square).
 export const SHOPPERS = [

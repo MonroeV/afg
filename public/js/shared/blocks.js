@@ -311,6 +311,8 @@ export const SHOP_TOOLS = {
   ride_cub: { name: 'Your Own Sky Cub', price: 350, store: 'hangar', vehicle: 'cub', again: true, about: '🛩️ A slow little sightseeing plane, all yours. Easy to fly, lands almost anywhere!', got: '' },
   ride_plane: { name: 'Your Own Airplane', price: 600, store: 'hangar', vehicle: 'plane', again: true, about: '✈️ A propeller plane that\'s all yours (a friend can fly with you).', got: '' },
   ride_jet: { name: 'Your Own Jet', price: 900, store: 'hangar', vehicle: 'jet', again: true, about: '🚀 A super fast jet, all yours. It needs lots of runway!', got: '' },
+  // (Since v1.42: the same easy one as on the heliport.)
+  ride_chinook: { name: 'Your Own Chinook', price: 800, store: 'hangar', vehicle: 'chinook', again: true, about: '🚁🚁 A giant helicopter, all yours! Easy to fly. Walk inside, and bring your cars and family!', got: '' },
   ride_bmx: { name: 'Your Own BMX Bike', price: 35, store: 'sports', vehicle: 'bmx', again: true, about: '🚲 A BMX bike that\'s all yours (only you can ride it). Hit the ramps!', got: '' },
   ...Object.fromEntries(Object.entries(PREMIUM_HAIR).map(([style, price]) => [hairItem(style), { name: OPTION_LABELS[style], price, store: 'salon', hair: style, about: `✂️ A cool new hairdo: ${OPTION_LABELS[style]}!`, got: '💇 Your new hairdo is on! (Change it any time: 🎨 Customize.)' }])),
   ...Object.fromEntries(Object.entries(FOODS).filter(([, f]) => f.store).map(([id, f]) => [foodItem(id), { name: f.name, price: f.price, store: f.store, again: true, food: id, about: `${f.icon} Fills you up (+${f.fill}). It goes in your lunchbox 🍱 till you eat it.`, got: '' }])),
@@ -321,6 +323,9 @@ export const SHOP_TOOLS = {
   // building goes up (shared/toys.js). Yours to keep: build it as often as you like.
   ...Object.fromEntries(Object.entries(BLUEPRINTS).map(([id, [, name, icon, price]]) => [blueprintItem(id), { name: `${name} Blueprint`, price, store: 'blueprints', icon, blueprint: id, about: `🖱️ ➡️ ${icon} A whole ${name}, again and again!`, got: 'Hold it (press E, 🧰 Tools tab) and click where it should go! 📐' }])),
   vacationflag: { name: 'Vacation Flag', price: 150, about: 'Claim a second piece of land for a vacation home! It stays where you plant it.', got: 'Hold your Land Flag and press X to switch it to vacation land.' },
+  // (Since v1.42: your home land can be bigger, a step at a time. How many you have is `land` in
+  // your wallet: see landMax in claims.js.)
+  moreland: { name: 'More Land', price: 150, icon: '🏡', again: true, about: '🚩 ➡️ 🏡 Your home land can be bigger!', got: '' },
   // Superpowers (since v1.19), at Captain Comet's Hero HQ on the town square: big things to save up for.
   teleport: { name: 'Teleport', price: 1000, store: 'heroes', icon: '✨', about: '✨ Click anywhere you can see, and ZAP: you\'re there!', got: "It's in your items (press E, 🎉 Fun tab). Hold it and click where to go! ✨" },
   lightning: { name: 'Lightning Speed', price: 1200, store: 'heroes', icon: '⚡', gear: true, about: '⚡ Run super, SUPER fast, with lightning at your feet!', got: 'Put it on in 🎒 Gear (press E, then the 🎉 Fun tab). ⚡' },

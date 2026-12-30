@@ -59,7 +59,7 @@ import { Strays } from './strays.js';
 import { MAP_PLACES } from './mapplaces.js';
 import { CASES, CASE } from './mysteries.js';
 import { CLUBS, clubById, PIZZA_TIP, MAGNET, STREAK_MAX } from './clubs.js';
-import { normalizeRect, claimSizeOk, rectsOverlap, canBuild, claimAt, nameKey, CLAIM_EXPIRE_DAYS, CLAIM_MAX, possessive } from './claims.js';
+import { normalizeRect, claimSizeOk, rectsOverlap, canBuild, claimAt, nameKey, CLAIM_EXPIRE_DAYS, CLAIM_MAX, LAND_STEPS, landMax, possessive } from './claims.js';
 
 const PLANE_HOME_AFTER = 300; // seconds a town airplane sits idle away from the airport before it's taken back
 export const SAVE_VERSION = 65;
@@ -121,6 +121,7 @@ const PASSIVE = new Set(['state', 'ping', 'car_state', 'fx', 'snack', 'splashed'
 // (upgradeTo64: who gets coins back for an aircraft that never showed up, by name key.)
 const AIRCRAFT_REFUNDS = { bash: 175 };
 const AIRCRAFT_SPOTS = [116.5, 124.5, 102.5, 90.5, 30.5, 16.5, 8.5, 66.5, 42.5]; // (u, along the airport's apron: where a bought aircraft waits) // (how far round guarded land Skye keeps away)
+const CHINOOK_SPOTS = [[119.5, 1], [9.5, -1], [66.5, 1], [102, 1], [29, -1]]; // (a bought Chinook: u, and which way along the apron its nose goes)
 export const MAX_OWNED_VEHICLES = 5; // vehicles one person can have of their own
 // Selling a vehicle you bought back to BuildZone Motors: half what you paid. (atDealer: parked
 // at the dealership, or a few blocks from it.)
@@ -485,6 +486,8 @@ export class GameRoom {
         maze: typeof w.maze === 'string' ? w.maze.slice(0, 10) : '', // (the last day they found the middle of the hedge maze)
         noAsk: Array.isArray(w.noAsk) ? w.noAsk.filter(k => typeof k === 'string').slice(0, 50) : [], // (people who can't ask your bodyguards to let them in)
         challenges: Array.isArray(w.challenges) ? w.challenges.filter(id => CHALLENGES.some(c => c.id === id)) : [], // Builder Bea's cards done
+        cardParts: Array.isArray(w.cardParts) ? w.cardParts.filter(k => CHALLENGES.some(c => c.parts.some((_, i) => k === `${c.id}:${i}`))) : [], // and the parts of the others she's seen
+        land: Number.isInteger(w.land) ? Math.max(0, Math.min(LAND_STEPS, w.land)) : 0, // More Land bought (claims.js)
         // Pet tricks: how many tries at each (learned at TRICK_TRIES).
         tricks: Object.fromEntries(TRICKS.map(t => [t.id, Math.min(TRICK_TRIES, Math.max(0, Math.floor(Number(w.tricks?.[t.id]) || 0)))]).filter(([, n]) => n > 0)),
         // Clubs: how far along each club's tasks are, and the badges earned. And how many days in
@@ -1408,14 +1411,19 @@ export class GameRoom {
     // (Where it rolls out: beside you; an airplane or a helicopter, out on the airport's apron,
     // nose toward the runway.)
     const frame = spec.flying && airportFrame(this.places?.airport);
-    const spots = frame ? AIRCRAFT_SPOTS.map(u => [...frame.pos(u, 23.5), frame.h]) : [[Math.floor(x) + 2, Math.floor(z), 0]];
+    // (A Chinook's too long to stand across the apron, with the terminal behind it: it stands along
+    // it, nose to the end, so there's room to drive up its ramp.)
+    const spots = frame && spec.easy ? CHINOOK_SPOTS.map(([u, way]) => {
+      const [x0, z0] = frame.pos(u, 23.5), [x1, z1] = frame.pos(u + way, 23.5);
+      return [x0, z0, Math.atan2(x0 - x1, z0 - z1)];
+    }) : frame ? AIRCRAFT_SPOTS.map(u => [...frame.pos(u, 23.5), frame.h]) : [[Math.floor(x) + 2, Math.floor(z), 0]];
     // (Spots with nothing parked on them first: an airplane is 7 to 10 blocks across, so it can
     // overlap one parked at the next spot along. Since v0.79.)
     const size = sp => Math.max(sp.length, sp.width);
     const clear = ([sx, sz]) => [...this.vehicles.values()].every(v => !VEHICLES[v.kind] || Math.abs(v.y) > 3 || Math.hypot(v.x - sx, v.z - sz) > (size(spec) + size(VEHICLES[v.kind])) / 2);
     spots.sort((a, b) => clear(b) - clear(a));
     let home = null, v = null;
-    for (const [sx, sz, h] of spots) {
+    for (const [sx, sz, h] of spec.easy ? spots.filter(clear) : spots) { // (a Chinook: only with nothing in the way)
       home = this.addHome({ kind, color, x: sx, y: frame ? 0 : Math.max(0, Math.floor(y)), z: sz, h, owner: client.name, key, paid: price });
       if ((v = this.spawn(home))) break;
       this.homes.delete(home.id);
@@ -2680,7 +2688,7 @@ export class GameRoom {
 
   sendWallet(client) {
     const w = this.wallet(client);
-    client.send({ t: 'wallet', coins: w.coins, owned: w.owned, found: w.found, vacation: !!this.vacationOf(client), agent: { files: w.agent.files.length, need: this.filesNeeded(), clear: w.agent.clear }, can: w.can, clubs: w.clubs, badges: w.badges, streak: w.streak, tricks: w.tricks || {}, hunger: Math.round(w.hunger ?? HUNGER_FULL), pantry: w.pantry || {}, tacoDay: w.tacoDay ?? -1, tacos: w.tacos || 0 });
+    client.send({ t: 'wallet', coins: w.coins, owned: w.owned, found: w.found, vacation: !!this.vacationOf(client), land: w.land || 0, agent: { files: w.agent.files.length, need: this.filesNeeded(), clear: w.agent.clear }, can: w.can, clubs: w.clubs, badges: w.badges, streak: w.streak, tricks: w.tricks || {}, hunger: Math.round(w.hunger ?? HUNGER_FULL), pantry: w.pantry || {}, tacoDay: w.tacoDay ?? -1, tacos: w.tacos || 0 });
   }
 
   // ---------- Build challenges (Builder Bea's cards) ----------
@@ -2717,8 +2725,18 @@ export class GameRoom {
   sendChallenges(client) {
     const counts = this.landCounts(client), w = this.wallet(client), won = [];
     w.challenges ??= [];
+    w.cardParts ??= [];
     const list = CHALLENGES.map(ch => {
-      const have = counts ? ch.parts.map(p => partCount(p, counts)) : ch.parts.map(() => 0);
+      // (A part she's seen before stays ticked, even if it's been cleared away to make room.)
+      const have = ch.parts.map((p, i) => {
+        const key = `${ch.id}:${i}`, n = counts ? partCount(p, counts) : 0;
+        if (w.cardParts.includes(key)) return Math.max(n, p.n);
+        if (n >= p.n) {
+          w.cardParts.push(key);
+          this.onDirty();
+        }
+        return n;
+      });
       if (counts && !w.challenges.includes(ch.id) && ch.parts.every((p, i) => have[i] >= p.n)) {
         w.challenges.push(ch.id);
         w.coins += ch.coins;
@@ -3623,6 +3641,18 @@ export class GameRoom {
       if (SHOP_TOOLS[item]?.vehicle) return this.buyRide(client, item, price);
       if (w.owned.includes(item)) return reply(`🛍️ You already have the ${name}!`);
       if (item === 'mysterybox') return this.openMysteryBox(client, price);
+      if (item === 'moreland') {
+        // More Land: your home land can be a step bigger (mark it out again with the Land Flag).
+        if ((w.land || 0) >= LAND_STEPS) return reply(`🏡 ${landMax(LAND_STEPS)} × ${landMax(LAND_STEPS)} ✓`);
+        if (w.coins < price) return reply(`🪙 ${price}`);
+        w.coins -= price;
+        w.land = (w.land || 0) + 1;
+        this.sendWallet(client);
+        client.send({ t: 'land_more', max: landMax(w.land) });
+        this.progress(client, 'gold', 'shop');
+        this.onDirty();
+        return;
+      }
       if (item === VACATION && this.vacationOf(client)) return reply('🏖️ You already have vacation land! Give it up first if you want to buy a flag for somewhere new.');
       if (SHOP_TOOLS[item]?.clearance && !this.cleared(client)) return reply(`🕶️ The ${name} are for Secret Agency agents only! Get Top Secret clearance first (Agent Shadow on the town square knows how).`);
       if (w.coins < price) return reply(`🪙 The ${name} costs ${price} coins, and you have ${w.coins}. Find more coins around town!`);
@@ -4055,9 +4085,9 @@ export class GameRoom {
       const rect = normalizeRect(...coords);
       const key = nameKey(client.name);
       const reply = text => client.send({ t: 'chat', system: true, text });
-      if (!claimSizeOk(rect)) return reply(`🚧 Land can be at most ${CLAIM_MAX} by ${CLAIM_MAX} blocks.`);
+      const vacation = !!msg.vacation, max = vacation ? CLAIM_MAX : landMax(this.wallet(client).land);
+      if (!claimSizeOk(rect, max)) return reply(`🚧 Land can be at most ${max} by ${max} blocks.`);
       // (Your two pieces of land can't overlap each other, either.)
-      const vacation = !!msg.vacation;
       const clash = this.claims.find(c => (c.key !== key || !!c.vacation !== vacation) && rectsOverlap(c, rect));
       if (clash) return reply(clash.key === key ? `🚧 That overlaps your ${clash.vacation ? 'vacation ' : ''}land. Try somewhere else!` : `🚧 That overlaps ${possessive(clash.owner)} land. Try somewhere else!`);
       if (vacation) {
@@ -4071,10 +4101,11 @@ export class GameRoom {
         this.sendWallet(client);
         reply(`🏖️ Welcome to your vacation land, ${client.name}! Only you can build here. (It stays here for good, unless you give it up.)`);
       } else {
-        const had = !!this.homeOf(client);
+        const old = this.homeOf(client), had = !!old;
+        const grown = had && rect.x0 <= old.x0 && rect.z0 <= old.z0 && rect.x1 >= old.x1 && rect.z1 >= old.z1; // (all the old land's still in it)
         this.claims = this.claims.filter(c => c.key !== key || c.vacation);
         this.claims.push({ owner: client.name, key, ...rect, createdAt: Date.now() });
-        reply(`🏠 This land is now yours, ${client.name}!${had ? ' (Your old land is free again.)' : ''} Only someone named ${client.name} can build here.`);
+        reply(`🏠 This land is now yours, ${client.name}!${had && !grown ? ' (Your old land is free again.)' : ''} Only someone named ${client.name} can build here.`);
         if (!had) this.npcs.headline(`${client.name} has a brand new home in BuildZone! Welcome to the neighborhood! 🏠`);
       }
       this.seen(client.name);

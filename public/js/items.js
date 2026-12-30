@@ -204,7 +204,7 @@ export function makeIcon(item, textures, paint = 1) {
     ctx.font = '46px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(t.vehicle ? { bmx: '🚲', skateboard: '🛹', heli: '🚁', cub: '🛩️', plane: '✈️', jet: '🚀' }[t.vehicle] || '🚗' : WEAR_ICONS[t.hat || t.wear?.[1]] || '🎩', 32, 34);
+    ctx.fillText(t.vehicle ? { bmx: '🚲', skateboard: '🛹', heli: '🚁', cub: '🛩️', plane: '✈️', jet: '🚀', chinook: '🚁' }[t.vehicle] || '🚗' : WEAR_ICONS[t.hat || t.wear?.[1]] || '🎩', 32, 34);
     return canvas;
   }
   if (itemFood(item) || SHOP_TOOLS[item]?.hair) {

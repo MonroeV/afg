@@ -377,6 +377,16 @@ customize your character, drive cars, build anything and play with friends.
     the bottom.
     - A click, a tap or Space goes on to the next line; ⏭ (or Esc) skips the scene. You stand
       still while it's on, and only you see it.
+- **🏡 More land, your own Chinook, and fairer picture cards** (since v1.42):
+  - **More Land** (150 🪙 at the Luxe Store): your home land can be 6 blocks longer each way, up to
+    5 times: 18 × 18, then 24, 30, 36, 42 and 48 × 48. To make your land bigger, click a corner on
+    it with the Land Flag, then one outside it. What you have stays yours. (Vacation land stays at
+    18 × 18.)
+  - **Your Own Chinook** (800 🪙 from Ace at the airport): it waits on the apron, and only you can fly
+    it. It does everything the heliport's does.
+  - **Builder Bea's cards** don't have to fit on your land all at once: once she's seen a part, it
+    stays ticked ✓. Show her, then clear it away to make room for the next.
+  - Nothing in saved worlds changes.
 - **🚁 Walk right on, and family in tow** (since v1.40):
   - Walk up the Chinook's ramp and you're aboard: no button to press (right-click or E still work).
     Walk back down it to get off.
@@ -968,7 +978,7 @@ customize your character, drive cars, build anything and play with friends.
   its wind blows dust (or sand, or spray off the water) out in a ring, tears leaves off trees,
   flattens the flowers and pushes the ball and people away. Easy to learn, tricky to master. If
   it's destroyed, a new one arrives after 5 minutes
-- **Claim your own land** (up to 18 × 18 blocks) with the Land Flag so only you can build there
+- **Claim your own land** (up to 18 × 18 blocks, or 48 × 48 with More Land) with the Land Flag so only you can build there
 - **Logs grow into trees**: put a lone log on the grass and watch it grow
 - **Build Book**: special things you can make out of blocks: beds, trampolines, campfires,
   teleporters, cannons, fountains, dance floors and TVs (with cartoons, news, weather, silly
@@ -1145,7 +1155,7 @@ customize your character, drive cars, build anything and play with friends.
   dog house or cat tree), 🚀 a science fair (a rocket, a volcano, a fish tank) and 🎉 a party (a disco
   floor, 4 music blocks, a campfire). Build them on your own land (home or vacation), talk to Bea
   (or press 🔄 on the cards, wherever you are) and the server counts what's there: each part shows
-  how many you have, ✓ when there's enough. A finished card pays 15-20 🪙, and all six make you a
+  how many you have, ✓ when there's enough (for good, since v1.42, so you can clear it away). A finished card pays 15-20 🪙, and all six make you a
   **Master Builder** (a club: +25 🪙 and a super hammer that breaks blocks in one hit)
 - **Pet tricks and hats** 🐾: right-click your own pet for its menu: ❤️ to pet it, six tricks
   (🪑 sit, 🌀 spin, ⬆️ jump, 🔄 roll over, 💤 play dead, 💃 dance) and the hats you've bought for it.
@@ -1215,7 +1225,8 @@ customize your character, drive cars, build anything and play with friends.
   left parked somewhere else, with nobody about, goes back to the airport after 5 minutes.) Planes use gas,
   like everything else that drives
 - **Your own aircraft** 🛩️ (since v0.72): **Ace** at the airport sells them (Sky High Aircraft):
-  a Helicopter 🚁 400 🪙, a Sky Cub 🛩️ 350, an Airplane ✈️ 600 or a Jet 🚀 900. It waits for you on
+  a Helicopter 🚁 400 🪙, a Sky Cub 🛩️ 350, an Airplane ✈️ 600, a Jet 🚀 900 or (since v1.42) a
+  Chinook 🚁🚁 800. It waits for you on
   the apron, by the runway; only you can fly it (friends can ride along), and it counts as one of
   your 5 vehicles. BuildZone Motors buys it back for half
 - **Swimming** 🏊 (since v0.73): water on the ground (lakes, the sea, the castle's moat, or water you
