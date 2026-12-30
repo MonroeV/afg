@@ -6,6 +6,13 @@ export const VEHICLES = {
   monster: { name: 'Monster Truck', mass: 3000, length: 4.0, width: 2.5, ride: 1.05, bodyH: 0.7, cabinH: 0.85, wheelR: 0.8, maxSpeed: 14, accel: 8, gears: 3, climb: true, respawn: 30 },
   boat: { name: 'Boat', mass: 700, length: 3.8, width: 1.7, ride: 0, bodyH: 0.55, cabinH: 0.4, wheelR: 0.3, height: 0.95, maxSpeed: 13, accel: 5.5, boat: true, respawn: 30 },
   heli: { name: 'Helicopter', mass: 1800, length: 3.4, width: 2.0, tail: 3.0, height: 2.4, rotor: 3.6, flying: true, respawn: 300, eye: [0, 1.62, -1.7] }, // (eye: the cockpit view, up front in the bubble)
+  // A Chinook (since v1.37, on the heliport): a great big helicopter with two rotors, one at each
+  // end, and no tail rotor. Two up front, and benches down both sides for eight friends. It flies
+  // just like the other one. (rotors: [z, y] of each; the two turn opposite ways.)
+  chinook: {
+    name: 'Chinook', mass: 9000, length: 8.4, width: 2.6, tail: 0, height: 3.9, rotor: 3.4, rotors: [[-3.2, 3.15], [3.3, 3.95]], flying: true, respawn: 300,
+    seats: [[-0.5, 1.12, -3.0], [0.5, 1.12, -3.0], ...[-1.5, -0.5, 0.5, 1.5].flatMap(z => [[-0.8, 1.0, z, -Math.PI / 2], [0.8, 1.0, z, Math.PI / 2]])], eye: [0, 2.0, -4.1],
+  },
   // A little propeller plane (high wings, two seats side by side). Unlike the helicopter it needs
   // speed to fly: down the runway, then pull up (see flyPlane in cars.js). width: wingtip to
   // wingtip.
@@ -29,6 +36,15 @@ export const VEHICLES = {
     seats: [[0, 0.82, -2.3], [0, 0.95, -1.15]], engine: 'sport', pitch: 1.5, eye: [0, 1.95, -2.5],
     flight: { thrust: 17, dragK: 0.0034, liftSpeed: 32, stall: 23, rotate: 25, maxTurn: 1.0, turnBoost: 2.2, crash: 16, hardLanding: 7 },
     frame: { nose: -5.0, tail: 4.2, bodyY: 1.1, finTop: 2.6, wingY: 0.95, half: 3.3, wingZ: [-0.6, 1.8], mainZ: 0.6, wheel: 'nose' },
+  },
+  // The F-117A Nighthawk (since v1.37): the stealth jet, all flat black facets and a V tail. Just
+  // the one, down in the secret hangar under the Secret Agency's base (secretbase.js), and only
+  // for agents. It can't roll out of there: G launches it (Cars.launch). One seat.
+  nighthawk: {
+    name: 'F-117A Nighthawk', mass: 1500, length: 9.4, width: 8.4, height: 2.7, flying: true, plane: true, stealth: true, respawn: 120,
+    seats: [[0, 0.72, -1.9]], engine: 'sport', pitch: 1.25, eye: [0, 2.0, -3.0],
+    flight: { thrust: 15, dragK: 0.0036, liftSpeed: 27, stall: 19, rotate: 21, maxTurn: 1.1, turnBoost: 2.4, crash: 16, hardLanding: 7 },
+    frame: { nose: -4.8, tail: 3.7, bodyY: 1.1, finTop: 2.6, wingY: 0.9, half: 4.0, wingZ: [1.6, 2.8], mainZ: 0.6, wheel: 'nose' },
   },
   // A camper van: four seats (two up front, two in the back), and G pops the roof up.
   camper: {
@@ -140,7 +156,7 @@ export function outlinePoints(spec) {
   if (spec.plane) return planePoints(spec);
   const pts = [];
   const hw = spec.width / 2 - 0.1, hl = spec.length / 2 - 0.1;
-  const heights = spec.flying ? [0.02, 1.2, 2.0] : spec.climb ? [0.3, 1.4, spec.height - 0.1] : [0.25, spec.height - 0.1];
+  const heights = spec.rotors ? [0.02, 1.2, 2.5] : spec.flying ? [0.02, 1.2, 2.0] : spec.climb ? [0.3, 1.4, spec.height - 0.1] : [0.25, spec.height - 0.1];
   for (const y of heights)
     for (const x of [-hw, 0, hw])
       for (const z of [-hl, -hl / 2, 0, hl / 2, hl]) {
@@ -184,10 +200,11 @@ export function densePoints(spec) {
 
 export function rotorPoints(spec) {
   const pts = [];
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    pts.push([Math.cos(a) * spec.rotor * 0.9, spec.height + 0.05, Math.sin(a) * spec.rotor * 0.9]);
-  }
+  for (const [z, y] of spec.rotors || [[0, spec.height + 0.05]])
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      pts.push([Math.cos(a) * spec.rotor * 0.9, y, z + Math.sin(a) * spec.rotor * 0.9]);
+    }
   return pts;
 }
 

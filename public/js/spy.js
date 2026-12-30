@@ -110,6 +110,13 @@ export class SecretAgency {
         this.escortT = 3;
       }
     }
+    // Down in the secret hangar: through the green arch, and back up to the vault.
+    this.archT = Math.max(0, (this.archT || 0) - dt);
+    const arch = this.base?.hangar?.arch;
+    if (arch && !busy && p.y < -2 && this.archT <= 0 && p.x >= arch[0] && p.x < arch[2] + 1 && p.z >= arch[1] && p.z < arch[3] + 1) {
+      this.archT = 2;
+      this.net.send({ t: 'hangar', up: true });
+    }
     // The security scan, just inside the door.
     if (near && this.clear) {
       const inHall = this.inside(p) && p.z < this.base.scan + 2;
@@ -298,6 +305,7 @@ export class SecretAgency {
       ctx.fillText(PLACE_NAMES[key].replace(/^(at|on) (the )?/, ''), px, py - 6);
     }
     for (const v of this.vehicles()) {
+      if (v.spec?.stealth) continue; // (the Nighthawk: radar can't see it!)
       const [px, py] = at(v.pos.x, v.pos.z);
       ctx.fillStyle = 'rgba(255,255,255,0.45)';
       ctx.fillRect(px - 1.5, py - 1.5, 3, 3);

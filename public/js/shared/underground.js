@@ -16,12 +16,19 @@ export const tunnelKey = (x, y, z) => `${x},${y},${z}`;
 // stations are (subwayCells in train.js; set by the server and by everyone's game). "x,y,z",
 // the ground layer (y -1: the tops of the stairs) too. PORTALS: where the trains' tunnels carry
 // on out of a station (solid, but not drawn as earth: the tunnel's there).
-export const SUBWAY = new Set(), SUBWAY_PORTALS = new Set();
-export function setSubway({ cells, portals }) {
+// HANGAR (since v1.37): the ones that are the secret hangar's (hangarCells in secretbase.js). It's
+// in SUBWAY too, and only drawn differently.
+export const SUBWAY = new Set(), SUBWAY_PORTALS = new Set(), HANGAR = new Set();
+export function setSubway({ cells, portals }, hangar = []) {
   SUBWAY.clear();
   SUBWAY_PORTALS.clear();
   for (const k of cells) SUBWAY.add(k);
   for (const k of portals) SUBWAY_PORTALS.add(k);
+  HANGAR.clear();
+  for (const k of hangar) {
+    HANGAR.add(k);
+    SUBWAY.add(k);
+  }
 }
 
 // Is the underground cell (x, y, z) open (dug out)? holes: "x,z" of dug-out ground; tunnels:

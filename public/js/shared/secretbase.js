@@ -7,8 +7,14 @@
 // table that shows where everybody is), the drone bay (drones to fly all over town, up through a
 // hatch in the roof), and the laser hall (dodge the blinking lasers!) with the gadget vault at the
 // end: night-vision goggles, and a big red button that says DO NOT PRESS.
+//
+// And under it all (since v1.37), a secret nobody tells you about: a hangar with the F-117A
+// Nighthawk in it. There's no door and no stairs. An agent has to get through the lasers to the
+// gadget vault and say the magic words there (NIGHT_CODE in main.js: a library book has them),
+// and down they go. The green arch down there brings you back up. See buildHangar.
 import { WORLD, SIGN, DOOR_TOP, makeBlock, isSolidBlock, itemOf, shapeOf, stack } from './blocks.js';
 import { QUARRY } from './farcountry.js';
+import { TUNNEL_TOP, TUNNEL_BOTTOM, tunnelKey } from './underground.js';
 
 // The base's land: nobody's name can have a # in it, so no player can ever build there.
 export const AGENCY = { owner: 'Secret Agency', key: '#agency' };
@@ -144,6 +150,51 @@ export function buildSecretBase({ get, set, canUse }) {
   };
   const claim = { ...AGENCY, x0: x0 - 4, z0: z0 - 5, x1: x0 + W + 3, z1: z0 + D + 3, createdAt: 0, permanent: true };
   return { places, claim, signs, area: [x0 - 4, z0 - 5, x0 + W + 3, z0 + D + 3], count };
+}
+
+// ---------- The secret hangar ----------
+// Right under the base (the same walls, y -9 to -3), open underground for everyone like the
+// subway's stations are, but with no way in except the magic words (`hangar` in game.js). Only
+// into empty spots. base: places.base. Returns { hangar (for places.base.hangar), signs, car }.
+const HANGAR_TOP = TUNNEL_TOP - 1;
+export function buildHangar({ get, set, base }) {
+  if (!Array.isArray(base?.zone)) return null;
+  const x0 = base.zone[0] - 1, z0 = base.zone[1] - 1, F = TUNNEL_BOTTOM, signs = [];
+  const put = (u, y, v, b) => {
+    if (get(x0 + u, y, z0 + v)) return false;
+    set(x0 + u, y, z0 + v, b);
+    return true;
+  };
+  const sign = (u, y, v, facing, text, style) => {
+    if (put(u, y, v, makeBlock(SIGN, facing | (style << 2)))) signs.push([x0 + u, y, z0 + v, text]);
+  };
+  // The Nighthawk's parking spot, lights in the ceiling, and blue lights up the corners.
+  for (let u = 7; u <= 17; u++) for (let v = 3; v <= 16; v++) put(u, F, v, u === 7 || u === 17 || v === 3 || v === 16 ? B.sidewalk : 22);
+  for (const u of [3, 12, 21]) for (const v of [3, 10, 17]) put(u, HANGAR_TOP, v, B.ceilingLight);
+  for (const u of [0, W - 1]) for (const v of [0, D - 1]) for (let y = F; y <= HANGAR_TOP; y++) put(u, y, v, B.neonBlue);
+  // The way back up: a green arch in the corner.
+  for (const v of [16, 19]) for (let y = F; y <= F + 2; y++) put(2, y, v, B.neonGreen);
+  for (let v = 16; v <= 19; v++) put(2, F + 3, v, B.neonGreen);
+  sign(0, F + 1, 17, 1, '⬆️ 🕶️', 3);
+  sign(12, F + 2, 0, 0, '🦇 F-117A NIGHTHAWK 🤫', 1);
+  return {
+    signs,
+    hangar: {
+      rect: [x0, z0, x0 + W - 1, z0 + D - 1], floor: F,
+      vault: [x0 + 10, z0 + 17, x0 + 14, z0 + D - 2], // (where the magic words work)
+      down: [x0 + 5.5, F, z0 + 18, -Math.PI / 2], up: [x0 + 12.5, 0, z0 + 17.5, 0], // (where you come out: x, y, z, the way you face)
+      arch: [x0, z0 + 17, x0 + 1, z0 + 18],
+    },
+    car: { kind: 'nighthawk', x: x0 + 12.5, y: F, z: z0 + 10.2, h: 0, color: '#23262b', landmark: true },
+  };
+}
+
+// Its open cells ("x,y,z"), for setSubway (underground.js).
+export function hangarCells(base) {
+  const r = base?.hangar?.rect, out = [];
+  if (!Array.isArray(r)) return out;
+  for (let x = r[0]; x <= r[2]; x++) for (let z = r[1]; z <= r[3]; z++) for (let y = TUNNEL_BOTTOM; y <= HANGAR_TOP; y++) out.push(tunnelKey(x, y, z));
+  return out;
 }
 
 // Somewhere out in the south-east with nothing on it (and nobody's land), for the base and a

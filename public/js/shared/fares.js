@@ -19,7 +19,7 @@ const SECOND = 1000;
 const WAIT = 8 * 60 * SECOND; // nobody came: they go home (and someone else needs a ride)
 const RIDE_MAX = 12 * 60 * SECOND; // (taken for a ride and never brought: they hop out and walk)
 const PICKUP = 7; // how close (blocks) a stopped vehicle has to be to pick someone up
-const NO_TAXI = new Set(['plane', 'cub', 'jet', 'kart', 'bumper', 'skateboard', 'bmx', 'borer']);
+const NO_TAXI = new Set(['plane', 'cub', 'jet', 'nighthawk', 'kart', 'bumper', 'skateboard', 'bmx', 'borer']);
 // Where they wait, and want to go: the places on the map (not the hospital: that's for 🤒).
 const NAMES = ['Pat', 'Sam', 'Robin', 'Alex', 'Jamie', 'Casey', 'Morgan', 'Riley', 'Quinn', 'Charlie', 'Frankie', 'Jordan'];
 const SHIRTS = ['#e53935', '#1e88e5', '#43a047', '#fb8c00', '#8e24aa', '#00acc1', '#fdd835'];

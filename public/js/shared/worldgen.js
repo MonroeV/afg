@@ -4,7 +4,8 @@ import { WORLD, DOOR_TOP, BED_FOOT, ELEVATOR, makeBlock, blockId, blockMeta, tur
 import { liftColumn, liftStops, liftDoors } from './elevator.js';
 import { buildFrontier, buildPizzeria, buildSignposts, addFishingSpots } from './frontier.js';
 import { buildFarCountry, moreVehicles, borers } from './farcountry.js';
-import { buildSecretBase, hideSecretFiles, AGENT_SPOT } from './secretbase.js';
+import { buildHeliport } from './heliport.js';
+import { buildSecretBase, buildHangar, hideSecretFiles, AGENT_SPOT } from './secretbase.js';
 import { buildGasStations } from './fuel.js';
 import { buildShops, buildOuterShops } from './shops.js';
 import { buildChurch } from './church.js';
@@ -661,6 +662,19 @@ export function generateWorld(seed = 2024) {
   const trainLine = buildTrainLine({ get: getB, set: put, canUse: free, under: (x, z) => !claimAt(placeClaims, x, z), places });
   for (const c of trainLine.claims) markUsed(c.x0, c.z0, c.x1, c.z1);
   places.train = { stations: trainLine.stations };
+  // The heliport, with the Chinook on it, and the secret hangar under the Secret Agency's base,
+  // with the Nighthawk in it (since v1.37).
+  const heliport = buildHeliport({ get: getB, set: put, canUse: landFree });
+  if (heliport) {
+    markUsed(...heliport.area);
+    places.heliport = heliport.place;
+    cars.push(heliport.car);
+  }
+  const hangar = base && buildHangar({ get: getB, set: put, base: places.base });
+  if (hangar) {
+    places.base = { ...places.base, hangar: hangar.hangar };
+    cars.push(hangar.car);
+  }
   // The three TOP SECRET files (find them all for Top Secret clearance).
   places.files = hideSecretFiles({ get: getB, set: put, canUse: () => true, places });
 
@@ -720,7 +734,7 @@ export function generateWorld(seed = 2024) {
     const [x, y, z] = k.split(',').map(Number);
     blocks.push([x, y, z, v]);
   }
-  return { blocks, cars: placed, places, claims: [...placeClaims, ...trainLine.claims].filter(Boolean), signs: [...meadows.flatMap(m => m.signs), ...posts.signs, ...fishing.signs, ...far.signs, ...(base?.signs || []), ...gas.signs, ...shops.signs, ...(weather?.signs || []), ...(buildPark?.signs || []), ...outer.signs, ...outerShops.signs, ...(church?.signs || []), ...(airport?.signs || []), ...(friendPark?.signs || []), ...(funLand?.signs || []), ...(zoo?.signs || []), ...(fireStation?.signs || []), ...(dealer?.signs || []), ...(farm?.signs || []), ...(raceway?.signs || []), ...(space?.signs || []), ...(stadium?.signs || []), ...(golf?.signs || []), ...(skatepark?.signs || []), ...(hospital?.signs || []), ...(school?.signs || []), ...(mall?.signs || []), ...(cinema?.signs || []), ...(castle?.signs || []), ...trainLine.signs, ...(library?.signs || [])] };
+  return { blocks, cars: placed, places, claims: [...placeClaims, ...trainLine.claims, heliport?.claim].filter(Boolean), signs: [...meadows.flatMap(m => m.signs), ...posts.signs, ...fishing.signs, ...far.signs, ...(base?.signs || []), ...gas.signs, ...shops.signs, ...(weather?.signs || []), ...(buildPark?.signs || []), ...outer.signs, ...outerShops.signs, ...(church?.signs || []), ...(airport?.signs || []), ...(friendPark?.signs || []), ...(funLand?.signs || []), ...(zoo?.signs || []), ...(fireStation?.signs || []), ...(dealer?.signs || []), ...(farm?.signs || []), ...(raceway?.signs || []), ...(space?.signs || []), ...(stadium?.signs || []), ...(golf?.signs || []), ...(skatepark?.signs || []), ...(hospital?.signs || []), ...(school?.signs || []), ...(mall?.signs || []), ...(cinema?.signs || []), ...(castle?.signs || []), ...trainLine.signs, ...(library?.signs || []), ...(heliport?.signs || []), ...(hangar?.signs || [])] };
 }
 
 // Saved worlds from before the new lamps: put proper lamp heads on the town's street lamps

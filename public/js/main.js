@@ -37,7 +37,7 @@ import { World, createBlockMaterials, blockMaterial, RAILING, WIND, rayBox } fro
 import { Player, EYE_HEIGHT, CROUCH_DROP } from './player.js';
 import { Network } from './network.js';
 import { Avatar, Avatars, FLAG } from './avatars.js';
-import { Cars, SEAT_SCALE, planeFlight } from './cars.js';
+import { Cars, SEAT_SCALE, planeFlight, inHangar } from './cars.js';
 import { MAX_HP, FIRE_HP, SMOKE_HP, PERSON_MASS, seatCount, toWorld } from './shared/vehicles.js';
 import { normalizeRect, claimSizeOk, rectsOverlap, canBuild, claimAt, nameKey, CLAIM_MAX, possessive } from './shared/claims.js';
 import { Structures } from './structures.js';
@@ -95,6 +95,7 @@ import { Weather } from './weather.js';
 import { usesFuel, fillPrice, GAS_CAN_PRICE, PUMP_REACH } from './shared/fuel.js';
 import { TURBO, MAGNET } from './shared/clubs.js';
 import { isTunnelY, earthAt, setSubway } from './shared/underground.js';
+import { hangarCells } from './shared/secretbase.js';
 import { BadgeBook } from './badges.js';
 import { detectPower, lowerOf, stepDown, LEVELS, LEVEL_NAMES } from './power.js';
 import { HOLIDAYS } from './shared/holidays.js';
@@ -975,7 +976,7 @@ function startGame(welcome, resume = false) {
     clearTreats();
   }
   myId = welcome.id;
-  setSubway(subwayCells(welcome.train)); // (the subway's stations: open underground for everyone)
+  setSubway(subwayCells(welcome.train), hangarCells(welcome.base)); // (the subway's stations, and the secret hangar: open underground for everyone)
   if (resume) world.sync(welcome.world);
   else world.load(welcome.world);
   world.loadPaints(welcome.paints);
@@ -2429,6 +2430,55 @@ const TINY = 0.34;
 const GIANT_CODE = 'ginormousme';
 const GIANT = 2.5;
 
+// The secret hangar (since v1.37), under the Secret Agency's base, with the F-117A Nighthawk in
+// it. Said by an agent in the gadget vault (past the lasers), down you go; anywhere else, 🦇❓.
+// The words are in the library book about the bird nobody saw (library.js).
+const NIGHT_CODE = 'flybynight';
+net.on('hangar', ({ to }) => {
+  if (!to) return hud.toast('🦇❓');
+  if (!player || riding()) return;
+  standUp(true);
+  player.pos.set(to[0], to[1] + 0.02, to[2]);
+  player.vel.set(0, 0, 0);
+  player.flying = false;
+  player.yaw = to[3];
+  player.pitch = 0;
+  sounds.whoosh();
+  effects.sparkle(to[0], to[1] + 1, to[2], 24);
+  hud.toast(to[1] < 0 ? '🦇⬇️🤫' : '⬆️🕶️');
+});
+
+// The Nighthawk's launch (G down in its hangar): 3, 2, 1, and out it shoots, high over the base.
+let launchIn = 0;
+function launchNighthawk() {
+  if (launchIn > 0) return;
+  if (cars.empty(myCar)) return hud.toast('⛽❌');
+  launchIn = 3;
+  hud.toast('3️⃣');
+  sounds.tone(440, 440, 0.15, 0.12, 'square');
+}
+function updateLaunch(dt) {
+  if (!launchIn) return;
+  if (!myCar || !inHangar(myCar)) return void (launchIn = 0);
+  const was = Math.ceil(launchIn);
+  launchIn = Math.max(0, launchIn - dt);
+  const now = Math.ceil(launchIn);
+  if (now === was) return;
+  if (now) {
+    hud.toast(now === 2 ? '2️⃣' : '1️⃣');
+    sounds.tone(440, 440, 0.15, 0.12, 'square');
+    return;
+  }
+  const { x, z } = myCar.pos;
+  if (!cars.launch(myCar, x, z)) return hud.toast('🦇❌');
+  carCam.yaw = 0;
+  sounds.whoosh();
+  sounds.boom(0.4);
+  effects.sparkle(myCar.pos.x, myCar.pos.y, myCar.pos.z, 30);
+  hud.toast('🦇🚀');
+  sendCarState();
+}
+
 // Change size, if there's room for it (shrinking always fits). Growing up against a wall, you're
 // nudged out from it a little (or up onto it), so you only need room nearby.
 // (Nearest first, so you're never nudged through a wall when there's room on this side of it.)
@@ -2457,6 +2507,14 @@ function cheat(text) {
     resize((player.size ?? 1) === want ? 1 : want);
     sounds.magic();
     hud.addChat({ name: settings.name, color: settings.look?.shirtColor, text });
+    return true;
+  }
+  if (said === NIGHT_CODE) {
+    hud.addChat({ name: settings.name, color: settings.look?.shirtColor, text });
+    if (!riding() && !rv.inside) {
+      sendState(); // (so the server knows just where you're standing)
+      net.send({ t: 'hangar' });
+    }
     return true;
   }
   if (said !== FLY_CODE) return false;
@@ -3011,6 +3069,7 @@ function hornStyle(car) {
 
 // G while driving: the police car's siren, the camper van's pop-up roof, the dump truck's bed.
 function carSpecial() {
+  if (inHangar(myCar)) return launchNighthawk();
   if (myCar.spec.plane) {
     // The landing gear: up and in once you're flying (and it drops by itself when you land).
     if (myCar.onGround) return hud.toast('🛬');
@@ -3495,6 +3554,7 @@ function requestEnter(car) {
     hud.toast('⛏️🔒 Digger Dot 🚚'); // (Tunnel Diggers only: see the club at Big Rock Quarry)
     return;
   }
+  if (car.spec.stealth && !agency.clear) return hud.toast('🕶️🔒'); // (the Nighthawk: agents only)
   if (car.driver && car.passengers.length >= seatCount(car.spec) - 1) {
     hud.addChat({ system: true, text: "It's full! Every seat is taken." });
     return;
@@ -3522,7 +3582,8 @@ function enterCar(car) {
   carCam.yaw = 0;
   carCam.pitch = car.spec.flying ? -0.25 : -0.15;
   danceView = 0;
-  hud.setCarHelp(car.spec.plane ? 'plane' : car.kind);
+  hud.setCarHelp(car.spec.plane ? 'plane' : car.spec.flying ? 'heli' : car.kind);
+  if (inHangar(car)) hud.toast(touch ? '🦇 ⭐ 🚀' : '🦇 G: 🚀');
   if (car.kind === 'kart') hud.toast('🏎️ ➡ 🏁 · ⏱️ 🏆');
   if (car.spec.borer) {
     car.mode = 0;
@@ -3713,7 +3774,7 @@ function stepOut(car, side) {
   const grounded = p => dry(p) && (p.y < 0.05 || world.isSolid(Math.floor(p.x), Math.floor(p.y - 0.05), Math.floor(p.z)) ||
     world.isSolid(Math.floor(p.x), Math.floor(p.y - 1.05), Math.floor(p.z)));
   const fits = (off, dy) => {
-    player.pos.set(car.pos.x + off.x, (car.spec.borer ? car.pos.y : Math.max(0, car.pos.y)) + dy, car.pos.z + off.z); // (the borer: maybe down a tunnel)
+    player.pos.set(car.pos.x + off.x, (car.spec.borer || inHangar(car) ? car.pos.y : Math.max(0, car.pos.y)) + dy, car.pos.z + off.z); // (the borer: maybe down a tunnel)
     return !player.overlapsSomething();
   };
   let found = false;
@@ -3763,6 +3824,7 @@ function unstuck() {
   const now = performance.now();
   if (now - unstuckAt < 2000) return; // (not a teleporter: once every couple of seconds)
   unstuckAt = now;
+  if (inHangar(myCar)) return launchNighthawk(); // (the only way out of there)
   if (!cars.forceFree(myCar)) return hud.toast('🆘❌');
   vehicleEvent({ type: 'freed' }, myCar);
   sendCarState();
@@ -7436,7 +7498,7 @@ function updateCamera(dt) {
       if (Math.abs(car.speed) > 2 && !(car === myCar && s.flying)) carCam.yaw *= Math.exp(-1.5 * dt);
       const yaw = car.h + carCam.yaw + (carView === 2 ? Math.PI : 0);
       const deep = s.borer && car.pos.y < -0.5; // (down a tunnel: low and close, under the roof)
-      const dist = s.plane ? 15 : s.flying ? 12 : deep ? 5 : s.length + 3.5;
+      const dist = s.plane ? 15 : s.rotors ? 17 : s.flying ? 12 : deep ? 5 : s.length + 3.5;
       const focus = car.pos.clone().add(new THREE.Vector3(0, s.height * 0.8, 0));
       const lift = deep ? 0.5 - carCam.pitch * 1.5 : (s.plane ? 3.5 : s.flying ? 3 : s.height + 1.2) - carCam.pitch * 4;
       const desired = focus.clone().add(new THREE.Vector3(Math.sin(yaw) * dist, lift, Math.cos(yaw) * dist));
@@ -7551,7 +7613,7 @@ function frame(timestamp) {
   // Keys held on the keyboard, plus the ones the touch joystick and pads are pressing.
   const held = touch?.enabled ? new Set([...keys, ...touch.keys]) : keys;
   if (touch) {
-    touch.setMode(myCar ? (myCar.spec.flying ? 'heli' : 'car') : myRide ? 'ride' : player?.flying ? 'fly' : 'walk', myCar?.kind === 'firetruck' ? (myCar.siren === 1 ? '💦' : '🚨') : myCar?.spec.borer ? borerIcon(myCar) : myCar?.spec.plane ? (myCar.gearUp ? '🛬' : '🛫') : '⭐');
+    touch.setMode(myCar ? (myCar.spec.flying ? 'heli' : 'car') : myRide ? 'ride' : player?.flying ? 'fly' : 'walk', myCar?.kind === 'firetruck' ? (myCar.siren === 1 ? '💦' : '🚨') : myCar?.spec.borer ? borerIcon(myCar) : myCar && inHangar(myCar) ? '🚀' : myCar?.spec.plane ? (myCar.gearUp ? '🛬' : '🛫') : '⭐');
     touch.update();
     if ((sleeping || seated) && !move && (touch.stick.x || touch.stick.y || touch.keys.has('Space'))) {
       wakeUp();
@@ -7562,6 +7624,7 @@ function frame(timestamp) {
   let fire = 0;
 
   if (inGame) {
+    updateLaunch(dt);
     if (myCar) {
       // The helicopter turns to face where you're looking, so keep the camera pointing there.
       const aim = myCar.h + carCam.yaw;

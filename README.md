@@ -377,6 +377,22 @@ customize your character, drive cars, build anything and play with friends.
     the bottom.
     - A click, a tap or Space goes on to the next line; ⏭ (or Esc) skips the scene. You stand
       still while it's on, and only you see it.
+- **🚁 A Chinook, and a secret** (since v1.37):
+  - **The Chinook** waits on its own heliport (🚁 on the map), near the town's helipad. It's a
+    great big helicopter with two rotors that turn opposite ways, and it flies just like the other
+    one. It seats ten: two up front, and eight friends on the benches down its sides.
+  - **The F-117A Nighthawk** 🦇, a black stealth jet, is hidden somewhere only a real secret agent
+    could get to. (For grown-ups, how to get there: get Top Secret clearance, go through the laser
+    hall in the Secret Agency's base to the gadget vault, and type *fly by night* in the chat
+    there. Down you go, to a hangar under the base. The words are in a library book, *The Bird
+    Nobody Saw*; they're `NIGHT_CODE` in `public/js/main.js`. Said anywhere else, or without
+    clearance, all you get is 🦇❓.)
+    - Get in and press G (⭐ on a touch screen): 3, 2, 1, and it shoots out, already flying high
+      over the base. It's fast, has one seat, and doesn't show on the Agency's radar.
+    - The green arch in the hangar takes you back up to the vault. Left somewhere with nobody near
+      for 5 minutes, the jet goes back to its hangar (or 2 minutes after a crash).
+  - Saved worlds get both (save version 65): the heliport on empty land nobody owns, the hangar
+    under the base's own land. Nothing anyone built changes.
 - **🛡️ Guest list fix** (since v1.36): someone let in for 🚪 just this visit shows up ticked on
   your guest list with a 🚪. Untick them and the visit's over: the guards walk them out. (Before,
   they stayed ticked and stayed let in, whatever you did.) Left ticked, they're still just a
@@ -1878,7 +1894,7 @@ public/
       frontier.js      The ski resort, the woods, cabins, lake and mountains, and the Pizza Palace
       farcountry.js    The far country: the beach and campground, the quarry and the farm
       elevator.js      Elevators: their shafts, where they stop, their doors and floor names
-      secretbase.js    The Secret Agency's base, its TOP SECRET files, and who may be inside
+      secretbase.js    The Secret Agency's base, its TOP SECRET files, who may be inside, and the secret hangar under it
       fuel.js          Gas, mud, the gas stations and their car washes
       clubs.js         The clubs: their leaders, tasks and prizes
       underground.js   Under the ground: holes, and the Tunnel Diggers' secret tunnels
@@ -1904,6 +1920,7 @@ public/
       outerlands.js    The outer lands: the Outer Loop and the roads out to it, the far beach, trees and meadows
       food.js          Food and hunger: what there is to eat, how much it fills you, how hunger slows you
       church.js        The church: building it, and its meetings (when, who, what's said, the gifts)
+      heliport.js      The heliport: the Chinook's landing pad
       airport.js       The airport: finding room for it, the runway, terminal, tower and hangars
       park.js          Friendship Park: the paths, flowers, trees, swings and slides
       train.js         The Loop Express (two tracks) and the City Line (two straight ones): the timetable, where the trains are, the subway stations and their cells (and taking down the old elevated line)

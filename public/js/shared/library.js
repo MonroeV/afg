@@ -37,6 +37,17 @@ export const BOOKS = [
     ],
   },
   {
+    id: 'nightbird', icon: '🦇', title: 'The Bird Nobody Saw', color: '#263238', pages: [
+      ['🌑🐦‍⬛', 'Once there was a bird as black as midnight. Nobody ever saw it.'],
+      ['📡❓', 'Not the owls. Not the radar. Nobody!'],
+      ['🕶️🤫', 'Only the secret agents knew: it slept deep, deep under their feet.'],
+      ['🔴🔴🔴', '"Dance past the red lights," they said, "to the room with the red button."'],
+      ['🙅🔴', '"But don\'t press it! Just whisper…"'],
+      ['🌙', '"…FLY BY NIGHT."'],
+      ['🦇✨', 'Whoosh! 🤫'],
+    ],
+  },
+  {
     id: 'dragon', icon: '🐉', title: 'The Kind Dragon', color: '#43a047', pages: [
       ['🏰🐉', 'Everyone in the castle was scared of the dragon.'],
       ['🐉😔', 'But the dragon just wanted a friend.'],

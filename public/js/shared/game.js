@@ -4,7 +4,8 @@
 import { blockKey, inBounds, isValidBlock, isSolidBlock, blocksVehicles, blockId, shapeOf, itemOf, floorOf, validFaces, carryPaint, isWaterBlock, isExclusive, DOOR_OPEN, DOOR_TOP, DAY_LENGTH, WORLD, isNightTime, SHOP_ITEMS, BLOCKS, SHOP_TOOLS, FOUND_GEAR, HOLE_HEAL, SIGN, cleanSignText, cleanWords, isCrop, cropStage, cropWet, CROP_RIPE, CROP_WET, makeBlock, blockMeta, toggleDoorValue, isFlower, flowerFits, FLOWER_POT, stack, storeOf } from './blocks.js';
 import { sanitizeLook, cleanName, randomLook, ownedOnly } from './avatar.js';
 import { generateWorld, helipadBlocks, upgradeLamps, buildLandmarks, buildLake, orientRoadLines, buildStore, furnishHouses, furnishTowers, elevatorTowers, buildOuterTowers } from './worldgen.js';
-import { buildSecretBase, hideSecretFiles, AGENCY, AGENT_SPOT, FILES_NEEDED, FILE_HINTS, inZone } from './secretbase.js';
+import { buildHeliport } from './heliport.js';
+import { buildSecretBase, buildHangar, hangarCells, hideSecretFiles, AGENCY, AGENT_SPOT, FILES_NEEDED, FILE_HINTS, inZone } from './secretbase.js';
 import { NpcCrew, NPC_ACT } from './npcs.js';
 import { buildFrontier, buildPizzeria, buildSignposts, refurnish, addFishingSpots } from './frontier.js';
 import { buildFarCountry, moreVehicles, borers } from './farcountry.js';
@@ -60,7 +61,7 @@ import { CLUBS, clubById, PIZZA_TIP, MAGNET, STREAK_MAX } from './clubs.js';
 import { normalizeRect, claimSizeOk, rectsOverlap, canBuild, claimAt, nameKey, CLAIM_EXPIRE_DAYS, CLAIM_MAX, possessive } from './claims.js';
 
 const PLANE_HOME_AFTER = 300; // seconds a town airplane sits idle away from the airport before it's taken back
-export const SAVE_VERSION = 64;
+export const SAVE_VERSION = 65;
 const MAX_FAMILY = 5; // people in a family (from the Luxe Store)
 const MAX_HOLES = 3000; // holes in the ground at once
 const JOB_TIP = 2; // extra coins for a quick pizza delivery
@@ -271,7 +272,7 @@ export class GameRoom {
 
   // People at work, and coins lying about.
   populate() {
-    setSubway(subwayCells(this.places?.train?.stations)); // (the subway's stations: open for everyone)
+    setSubway(subwayCells(this.places?.train?.stations), hangarCells(this.places?.base)); // (the subway's stations, and the secret hangar: open underground for everyone)
     this.findSecrets();
     this.registerFarmCrops();
     this.npcs.setup(this.places);
@@ -312,7 +313,8 @@ export class GameRoom {
 
   // Puts a home's vehicle back in the world (somewhere nearby if its spot is built on).
   spawn(home) {
-    const spot = findVehicleSpot(this.isSolid, VEHICLES[home.kind], home, [...this.vehicles.values()], this.isWater);
+    // (The Nighthawk: down in its hangar, right on its spot. Nothing else can ever be there.)
+    const spot = VEHICLES[home.kind].stealth && home.y < 0 ? { x: home.x, y: home.y, z: home.z, h: home.h } : findVehicleSpot(this.isSolid, VEHICLES[home.kind], home, [...this.vehicles.values()], this.isWater);
     if (!spot) return null;
     // (A new car at the dealership goes right in its spot: not till the last one's driven off.)
     if (home.dealer && Math.hypot(spot.x - home.x, spot.z - home.z) > 0.5) return null;
@@ -415,6 +417,7 @@ export class GameRoom {
       this.upgradeTo62(gen);
       this.upgradeTo63();
       this.upgradeTo64();
+      this.upgradeTo65();
       this.setOriginal(gen);
       this.populate();
       return true;
@@ -569,6 +572,7 @@ export class GameRoom {
     if (data.version < 62) this.upgradeTo62(gen);
     if (data.version < 63) this.upgradeTo63();
     if (data.version < 64) this.upgradeTo64();
+    if (data.version < 65) this.upgradeTo65();
     this.setOriginal(gen, data.damaged);
     this.populate();
     return true;
@@ -1529,6 +1533,33 @@ export class GameRoom {
       n++;
     }
     this.log(`Paid back ${n} aircraft that never showed up`);
+    this.onDirty();
+  }
+
+  // Worlds saved before version 65: the heliport with the Chinook on it (on empty land nobody
+  // owns), and the secret hangar under the Secret Agency's base with the Nighthawk in it (only
+  // into empty spots, under the base's own land).
+  upgradeTo65() {
+    const get = (x, y, z) => this.get(x, y, z);
+    const set = (x, y, z, v) => {
+      if (inBounds(x, Math.max(0, y), z) && y >= TUNNEL_BOTTOM && v && !this.world.has(blockKey(x, y, z))) this.world.set(blockKey(x, y, z), v);
+    };
+    // (Not over a hole or a tunnel anyone's dug.)
+    const land = this.siteLand(), dug = new Set(this.holes.keys());
+    for (const k of this.tunnels) dug.add(k.split(',').filter((_, i) => i !== 1).join());
+    const heliport = this.places?.heliport ? null : buildHeliport({ get, set, canUse: (x, z) => land(x, z) && !dug.has(`${x},${z}`) });
+    if (heliport) {
+      this.claims.push(heliport.claim);
+      this.places = { ...this.places, heliport: heliport.place };
+    }
+    const base = this.places?.base, hangar = !base || base.hangar ? null : buildHangar({ get, set, base });
+    if (hangar) this.places = { ...this.places, base: { ...base, hangar: hangar.hangar } };
+    for (const made of [heliport, hangar]) {
+      if (!made) continue;
+      for (const [x, y, z, text] of made.signs) this.signs.set(blockKey(x, y, z), cleanSignText(text));
+      this.spawn(this.addHome(made.car));
+    }
+    this.log(`Added the heliport (${heliport ? 'yes' : 'no room'}) and the secret hangar (${hangar ? 'yes' : 'no base'})`);
     this.onDirty();
   }
 
@@ -3157,14 +3188,14 @@ export class GameRoom {
     for (const v of [...this.vehicles.values()]) {
       const home = this.homes.get(v.home);
       if (!home || home.key || v.key || v.driver || v.passengers.length || !(VEHICLES[v.kind].plane || VEHICLES[v.kind].borer)) continue;
-      if (now - (v.idleAt || now) < PLANE_HOME_AFTER * 1000 || (Math.hypot(v.x - home.x, v.z - home.z) < 10 && v.y > -0.5)) continue;
+      if (now - (v.idleAt || now) < PLANE_HOME_AFTER * 1000 || (Math.hypot(v.x - home.x, v.z - home.z) < 10 && (home.y < 0 ? Math.abs(v.y - home.y) < 1 : v.y > -0.5))) continue;
       if (players.some(c => Math.hypot(c.pos[0] - v.x, c.pos[2] - v.z) < 40)) continue;
       this.vehicles.delete(v.id);
       this.broadcast({ t: 'car_gone', id: v.id });
       const back = this.spawn(home);
       if (back) this.broadcast({ t: 'car', car: publicVehicle(back) });
       else this.respawns.push({ home: home.id, at: now + 10000 });
-      this.log(`A ${VEHICLES[v.kind].name} went back ${VEHICLES[v.kind].plane ? 'to the airport' : 'home'}`);
+      this.log(`A ${VEHICLES[v.kind].name} went back ${VEHICLES[v.kind].plane && !VEHICLES[v.kind].stealth ? 'to the airport' : 'home'}`);
       this.onDirty();
     }
   }
@@ -3388,6 +3419,18 @@ export class GameRoom {
       // (The magic words, by the waterfall cave: a secret.)
       const cave = this.places?.mountain?.cave;
       if (SESAME.test(text) && Array.isArray(cave) && client.pos && Math.hypot(client.pos[0] - cave[0] - 0.5, client.pos[2] - cave[2] - 0.5) < 14) this.foundSecret(client, 'sesame');
+    },
+
+    // The secret hangar under the Secret Agency's base: an agent said the magic words (the words
+    // themselves never leave their game: NIGHT_CODE in main.js). In the gadget vault, down they
+    // go; `up`: through the green arch, back up to the vault. Anywhere else (or without clearance):
+    // no, and nothing more.
+    hangar(client, { up }) {
+      if (!this.allow(client, 'hangar', 1, 3) || !client.pos) return;
+      const h = this.places?.base?.hangar, [x, y, z] = client.pos;
+      const within = r => x >= r[0] && x < r[2] + 1 && z >= r[1] && z < r[3] + 1;
+      const ok = h && !client.car && (up ? y < -2 && within(h.rect) : this.cleared(client) && y > -1 && y < 4 && within(h.vault));
+      client.send({ t: 'hangar', to: ok ? (up ? h.up : h.down) : null });
     },
 
     // A new look, and optionally a new name (when someone picks a saved character).
@@ -3686,6 +3729,7 @@ export class GameRoom {
       if (!v || client.car || v.falling) return;
       if (v.price) return client.send({ t: 'chat', system: true, text: `💰 This ${VEHICLES[v.kind].name} is for sale: ${v.price} 🪙. Right-click it to buy it!` });
       if (VEHICLES[v.kind].borer && !this.perk(client, 'tunnel')) return; // (Tunnel Diggers only)
+      if (VEHICLES[v.kind].stealth && !this.cleared(client)) return; // (the Nighthawk: agents only)
       if (v.npc) return client.send({ t: 'chat', system: true, text: '🚗👋' }); // (one of the town's people is driving it)
       if (v.npcFrom && !v.driver) {
         // (Parked by someone out shopping: it's yours now, they'll walk home.)
@@ -5434,8 +5478,8 @@ function isDoorToggle(old, b) {
   return shapeOf(old) === 'door' && (old ^ b) === DOOR_OPEN << 8;
 }
 
-// How low a vehicle can go: the tunnel borer, down to the bedrock; everything else, the ground.
-const lowest = kind => (VEHICLES[kind]?.borer ? TUNNEL_BOTTOM : 0);
+// How low a vehicle can go: the tunnel borer (and the Nighthawk, in its hangar), down to the bedrock; everything else, the ground.
+const lowest = kind => (VEHICLES[kind]?.borer || VEHICLES[kind]?.stealth ? TUNNEL_BOTTOM : 0);
 
 const publicPlayer = c => ({ id: c.id, name: c.name, look: c.look, pos: c.pos, rot: c.rot });
 const publicVehicle = ({ id, kind, color, x, y, z, h, driver, passengers, hp, owner, loaded, fuel, dirt, siren, price, paid }) => ({ id, kind, color, x, y, z, h, driver, passengers, hp: Math.round(hp), owner: owner || '', loaded: !!loaded, fuel: round3(fuel), dirt: round3(dirt), siren: siren === 2 ? 2 : siren ? 1 : 0, price: price || 0, paid: paid || 0 });

@@ -141,6 +141,8 @@ function ownerTag(text) {
 
 export function buildCarModel(kind, color) {
   if (kind === 'heli') return buildHeliModel(color);
+  if (kind === 'chinook') return buildChinookModel(color);
+  if (kind === 'nighthawk') return buildNighthawkModel(color);
   if (kind === 'plane') return buildPlaneModel(color);
   if (kind === 'cub') return buildCubModel(color);
   if (kind === 'jet') return buildJetModel(color);
@@ -755,6 +757,73 @@ function buildHeliModel(color) {
   };
 }
 
+// The Chinook: a long hollow body (you can see everyone on the benches through its windows, and in
+// at the open ramp at the back), a glass nose, fat fuel tanks along its sides, four wheels, and a
+// tall pylon at each end with a big three-bladed rotor on top.
+function buildChinookModel(color) {
+  const s = VEHICLES.chinook, g = new THREE.Group();
+  const mats = {
+    paint: new THREE.MeshPhysicalMaterial({ color, metalness: 0.1, roughness: 0.6, clearcoat: 0.3, clearcoatRoughness: 0.4 }),
+    dark: new THREE.MeshStandardMaterial({ color: 0x24272d, roughness: 0.6 }),
+    seat: new THREE.MeshStandardMaterial({ color: 0xb5473a, roughness: 0.8 }),
+    glass: new THREE.MeshStandardMaterial({ color: 0x223344, metalness: 0.6, roughness: 0.08, transparent: true, opacity: 0.45 }),
+    head: new THREE.MeshStandardMaterial({ color: 0xfff6d8, emissive: 0xfff2c0, emissiveIntensity: 0.4 }),
+    tail: new THREE.MeshStandardMaterial({ color: 0xaa1111, emissive: 0xff2020, emissiveIntensity: 0.6 }),
+  };
+  const parts = {};
+  const add = (geo, mat, x, y, z) => (parts[mat] ??= []).push(geo.translate(x, y, z));
+  const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+  add(B(2.4, 0.16, 7.4), 'paint', 0, 0.52, -0.1); // the floor
+  add(B(2.5, 0.2, 6.2), 'paint', 0, 2.64, 0.4); // the roof
+  for (const x of [-1, 1]) {
+    // The sides: solid below and above, a row of windows between.
+    add(B(0.1, 0.85, 6.2), 'paint', x * 1.2, 1.0, 0.4);
+    add(B(0.1, 0.5, 6.2), 'paint', x * 1.18, 2.35, 0.4);
+    for (let i = 0; i <= 5; i++) add(B(0.1, 0.7, 0.4), 'paint', x * 1.2, 1.76, -2.5 + i * 1.16);
+    add(B(0.05, 0.7, 5.8), 'glass', x * 1.19, 1.76, 0.4);
+    add(new THREE.CapsuleGeometry(0.34, 4.0, 4, 10).rotateX(Math.PI / 2), 'paint', x * 1.36, 0.78, 0.3); // the fuel tanks
+    add(B(0.45, 0.1, 4.4), 'seat', x * 0.88, 0.94, 0); // the benches
+    add(B(0.42, 0.1, 0.45), 'seat', x * 0.5, 1.06, -2.95); // the pilots' seats
+    add(B(0.42, 0.6, 0.1), 'seat', x * 0.5, 1.36, -2.7);
+    // An engine either side of the back pylon.
+    add(new THREE.CylinderGeometry(0.27, 0.27, 1.5, 12).rotateX(Math.PI / 2), 'paint', x * 0.72, 2.98, 2.9);
+    add(new THREE.CylinderGeometry(0.2, 0.2, 1.56, 12).rotateX(Math.PI / 2), 'dark', x * 0.72, 2.98, 2.9);
+    for (const z of [-2.0, 2.5]) {
+      add(new THREE.CylinderGeometry(0.26, 0.26, 0.2, 12).rotateZ(Math.PI / 2), 'dark', x * 1.25, 0.26, z);
+      add(B(0.1, 0.35, 0.1), 'dark', x * 1.1, 0.42, z);
+    }
+    add(B(0.16, 0.12, 0.06), 'head', x * 0.45, 0.62, -4.16);
+  }
+  // The nose: painted below, glass above.
+  add(B(2.2, 0.5, 1.3), 'paint', 0, 0.78, -3.5);
+  add(B(2.1, 1.45, 0.95).applyMatrix4(new THREE.Matrix4().makeShear(0, 0, 0, 0.3, 0, 0)), 'glass', 0, 1.74, -3.3);
+  add(B(0.08, 1.45, 0.08).rotateX(0.29), 'dark', 0, 1.74, -3.78);
+  // The ramp at the back, down a little.
+  add(B(2.1, 0.1, 1.2).rotateX(-0.18), 'dark', 0, 0.64, 4.0);
+  // The pylons: a low one in front, a tall one at the back.
+  add(B(2.1, 0.2, 1.2), 'paint', 0, 2.55, -3.05);
+  add(B(1.1, 0.7, 1.7), 'paint', 0, 2.75, -3.0);
+  add(B(0.75, 1.35, 1.7), 'paint', 0, 3.2, 3.2);
+  add(B(0.12, 0.12, 0.12), 'tail', 0, 3.7, 4.1);
+  for (const [z, y] of s.rotors) add(new THREE.CylinderGeometry(0.12, 0.16, 0.4, 8), 'dark', 0, y - 0.15, z);
+  const meshes = mergeParts(g, parts, mats);
+  // The rotors: three blades each, one mesh, turning opposite ways.
+  const blurMat = new THREE.MeshBasicMaterial({ color: 0x222222, transparent: true, opacity: 0, depthWrite: false });
+  const [rotor, tailRotor] = s.rotors.map(([z, y]) => {
+    const r = new THREE.Group();
+    r.position.set(0, y, z);
+    const blades = new THREE.Mesh(mergeGeometries([0, 1, 2].map(i => B(s.rotor, 0.05, 0.26).translate(s.rotor / 2, 0, 0).rotateY((i * Math.PI * 2) / 3))), mats.dark);
+    blades.castShadow = true;
+    r.add(blades, new THREE.Mesh(new THREE.CircleGeometry(s.rotor, 32).rotateX(-Math.PI / 2), blurMat));
+    g.add(r);
+    return r;
+  });
+  return {
+    group: g, wheels: [], steerers: [], rotor, tailRotor, tandem: true, blur: rotor.children[1], paint: mats.paint, paintMesh: meshes.paint,
+    baseColor: new THREE.Color(color), headMat: mats.head, tailMat: mats.tail, siren: null,
+  };
+}
+
 // A bumper car: a round shiny tub with a fat black rubber bumper all round, a seat and a steering
 // wheel, and a pole up the back with a spark on top (it touches the ceiling at real fairs!).
 function buildBumperModel(color) {
@@ -1114,6 +1183,65 @@ function buildJetModel(color) {
   };
 }
 
+// The F-117A Nighthawk: flat black panels like a cut gem (that's what hides it from radar), wings
+// swept right back from the nose, a V tail, gold-tinted windows, and wide flat exhausts.
+function buildNighthawkModel(color) {
+  const g = new THREE.Group(), { mats, parts, add, B, strut, wheel } = planeKit(color);
+  Object.assign(mats.paint, { roughness: 0.75, clearcoat: 0.15, metalness: 0.2, side: THREE.DoubleSide });
+  mats.gold = new THREE.MeshStandardMaterial({ color: 0x8a6a1c, metalness: 0.7, roughness: 0.2, transparent: true, opacity: 0.75, side: THREE.DoubleSide });
+  // Flat triangles, both halves (x and -x), each facing away from the middle of the body.
+  const facets = (mat, tris) => {
+    const pos = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), mid = new THREE.Vector3(0, 1.05, 0);
+    for (const t of tris)
+      for (const side of [1, -1]) {
+        const [p, q, r] = t.map(([x, y, z]) => [x * side, y, z]);
+        a.set(...p), b.set(...q), c.set(...r);
+        n.crossVectors(b.clone().sub(a), c.clone().sub(a));
+        pos.push(...p, ...(n.dot(a.clone().sub(mid)) < 0 ? [...r, ...q] : [...q, ...r]));
+      }
+    const geo = new THREE.BufferGeometry(), count = pos.length / 3;
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(count * 2), 2));
+    geo.setIndex([...Array(count).keys()]);
+    geo.computeVertexNormals();
+    add(geo, mat, 0, 0, 0);
+  };
+  const N = [0, 1.0, -4.8], A = [0, 1.95, -1.5], C = [1.79, 0.94, -1.6], T1 = [4.2, 0.85, 2.7], T2 = [4.0, 0.85, 3.4], R = [1.0, 1.4, 0.6];
+  const W = [1.5, 0.95, 2.2], Q = [0.7, 1.0, 3.6], Z = [0, 1.05, 3.7], S = [0, 1.75, 0.9], B1 = [0, 0.62, -1.6], B2 = [0, 0.62, 2.0];
+  facets('paint', [
+    [N, C, A], [A, C, R], [C, T1, R], [T1, T2, R], [T2, W, R], [W, Q, R], [R, Q, S], [Q, Z, S], [A, R, S], // the top
+    [N, C, B1], [C, B1, B2], [C, T1, B2], [T1, T2, B2], [T2, W, B2], [W, Q, B2], [Q, Z, B2], // the bottom
+  ]);
+  // The V tail.
+  const V = [[0.2, 1.3, 2.3], [0.3, 1.1, 3.5], [1.5, 2.6, 4.2], [1.4, 2.65, 3.6]];
+  facets('paint', [[V[0], V[1], V[2]], [V[0], V[2], V[3]]]);
+  // The canopy: gold windows to a point.
+  const F = [0, 1.5, -3.1], K = [0, 2.2, -1.75], E = [0.58, 1.62, -2.05], H = [0, 1.92, -0.7];
+  facets('gold', [[F, E, K], [E, H, K]]);
+  for (const x of [-1, 1]) {
+    add(B(0.55, 0.26, 0.7).rotateZ(x * -0.45), 'dark', x * 0.86, 1.5, -0.85); // the air intakes
+    add(B(0.62, 0.1, 0.3), 'dark', x * 0.36, 1.1, 3.6); // the exhausts
+    add(B(0.14, 0.05, 0.14), x < 0 ? 'red' : 'green', x * 4.05, 0.88, 3.0);
+    strut([x * 0.25, 0.98, -4.6], [x * 0.25, 0.98, -5.2], 0.02); // (probes on the nose)
+    strut([x * 0.9, 0.85, 0.6], [x * 1.1, 0.26, 0.6], 0.05, 'gear');
+    wheel(0.26, x * 1.1, 0.26, 0.6);
+  }
+  strut([0, 0.8, -3.0], [0, 0.2, -3.0], 0.05, 'gear');
+  wheel(0.2, 0, 0.2, -3.0);
+  add(B(0.3, 0.06, 0.06), 'head', 0, 0.8, -3.6);
+  const meshes = mergeParts(g, parts, mats);
+  // (No propeller. The exhausts glow, wide and flat.)
+  const rotor = new THREE.Group();
+  g.add(rotor);
+  const blur = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 0.1), new THREE.MeshBasicMaterial({ color: 0xff8a3c, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+  blur.position.set(0, 1.1, 3.77);
+  g.add(blur);
+  return {
+    group: g, wheels: [], steerers: [], rotor, tailRotor: null, blur, paint: mats.paint, paintMesh: meshes.paint, gear: meshes.gear,
+    baseColor: new THREE.Color(color), headMat: mats.head, tailMat: mats.red, siren: null, plane: true, jet: true,
+  };
+}
+
 // A little motorboat: a pointed hull, a wooden deck with two benches, a windshield and an
 // outboard motor at the back that turns when you steer. The hull sits a little way down in
 // the water.
@@ -1228,6 +1356,9 @@ function borerCells(spec, x, y, z, h, height) {
     }
   return [...out.values()];
 }
+
+// Is it the Nighthawk, down in its hangar under the Secret Agency's base?
+export const inHangar = car => !!car.spec.stealth && car.pos.y < -0.5;
 
 export class Cars {
   constructor(scene, world, effects) {
@@ -1805,6 +1936,14 @@ export class Cars {
   // aimYaw: for the helicopter, the direction the pilot is looking (it turns to face it).
   drive(car, dt, keys, aimYaw = car.h) {
     this.myCarId = car.id;
+    if (inHangar(car)) {
+      // (Down in the secret hangar: the engine idles, but it's going nowhere till it's launched.)
+      car.rotorSpin += ((this.empty(car) ? 0 : 0.35) - car.rotorSpin) * Math.min(1, dt * 1.5);
+      car.vel.set(0, 0, 0);
+      car.throttle = car.speed = 0;
+      car.onGround = true;
+      return [];
+    }
     this.updatePassing(car);
     const events = (car.spec.boat ? this.sail(car, dt, keys)
       : car.spec.plane ? this.flyPlane(car, dt, keys, aimYaw)
@@ -1813,6 +1952,29 @@ export class Cars {
             : car.spec.flying ? this.fly(car, dt, keys, aimYaw) : this.driveCar(car, dt, keys)) || [];
     if (!car.spec.borer) this.rescue(car, dt, keys, events); // (the borer digs its own way out)
     return events;
+  }
+
+  // The Nighthawk's launch, up out of the secret hangar: there it is, high over (x, z), already
+  // flying flat out, pointing whichever way is clearest (the way it's facing, if it can).
+  launch(car, x, z) {
+    const D = Math.PI / 4, fits = (y, h) => {
+      for (let d = 0; d <= 90; d += 3) if (this.blocked(car.spec, x - Math.sin(h) * d, y, z - Math.cos(h) * d, h, car.id, car.outline)) return false;
+      return true;
+    };
+    let spot = null;
+    for (const y of [45, 65, 90, WORLD.maxY + 6]) {
+      for (const turn of [0, 1, -1, 2, -2, 3, -3, 4]) if (!spot && fits(y, car.h + turn * D)) spot = { x, y, z, h: car.h + turn * D };
+      if (spot) break;
+    }
+    if (!spot) return false;
+    this.placeAt(car, spot);
+    car.throttle = car.rotorSpin = 1;
+    car.vel.set(-Math.sin(car.h) * 42, 3, -Math.cos(car.h) * 42);
+    car.pitch = 0.1;
+    car.roll = 0;
+    car.onGround = false;
+    car.gearUp = true;
+    return true;
   }
 
   // Skateboards and BMX bikes: push off (W), brake (S), steer (A/D). Ride up a ramp (the Stairs
@@ -2899,7 +3061,7 @@ export class Cars {
 
       const d2 = this.viewer ? car.pos.distanceToSquared(this.viewer) : 0;
       // (A tunnel borer down in its tunnels: only Tunnel Diggers know it's there.)
-      const far = (this.viewer && d2 > this.viewDistance ** 2) || (car.pos.y < -0.6 && !this.world.digger);
+      const far = (this.viewer && d2 > this.viewDistance ** 2) || (car.pos.y < -0.6 && !(s.stealth ? this.viewer?.y < 0 : this.world.digger)); // (and the Nighthawk in its hangar: only from down there)
       car.model.group.visible = !far;
       const shade = d2 < VEHICLE_SHADOWS ** 2;
       if (!far && (car.shadows !== shade || car.shadowsFor !== car.model)) this.setShadows(car, shade);
@@ -2920,7 +3082,8 @@ export class Cars {
       if (s.flying) {
         car.rotorAngle += car.rotorSpin * 28 * dt;
         car.model.rotor.rotation.y = car.rotorAngle;
-        car.model.tailRotor.rotation.x = car.rotorAngle * 1.7;
+        if (car.model.tandem) car.model.tailRotor.rotation.y = -car.rotorAngle; // (the Chinook's back rotor: the other way round)
+        else car.model.tailRotor.rotation.x = car.rotorAngle * 1.7;
         car.model.blur.material.opacity = Math.max(0, car.rotorSpin - 0.5) * 0.35;
         continue;
       }

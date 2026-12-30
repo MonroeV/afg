@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { lampLit } from './lightpools.js';
 import { WORLD, SNOW_LINE, WATER_DEPTH } from './shared/blocks.js';
-import { TUNNEL_TOP, TUNNEL_BOTTOM, tunnelKey, earthAt, SUBWAY, SUBWAY_PORTALS } from './shared/underground.js';
+import { TUNNEL_TOP, TUNNEL_BOTTOM, tunnelKey, earthAt, SUBWAY, SUBWAY_PORTALS, HANGAR } from './shared/underground.js';
 
 // The six sides of an underground cell: the direction to the neighbor, and the face's corners
 // (seen from inside the cell, so the tunnel's walls face into it).
@@ -68,6 +68,8 @@ export class Ground {
     // walls and ceiling, a concrete floor.
     this.tunnelMaterials.tile = new THREE.MeshStandardMaterial({ map: textures.subway_tile.map, normalMap: textures.subway_tile.normalMap, roughness: 0.5, color: 0xffffff, side: THREE.DoubleSide });
     this.tunnelMaterials.floor = new THREE.MeshStandardMaterial({ map: textures.concrete.map, normalMap: textures.concrete.normalMap, roughness: 0.9, color: 0x9a9ea4, side: THREE.DoubleSide });
+    // The secret hangar's walls (since v1.37): dark steel.
+    this.tunnelMaterials.steel = new THREE.MeshStandardMaterial({ map: textures.concrete.map, normalMap: textures.concrete.normalMap, roughness: 0.6, color: 0x4a5564, side: THREE.DoubleSide });
     this.subwayHoles = new Set(); // "x,z": the tops of the subway's stairs (the grass isn't drawn there)
     this.tunnelChunks = new Map(); // chunk -> its meshes
     this.tunnelIndex = new Map(); // chunk -> the tunnels in it ("x,y,z")
@@ -164,7 +166,7 @@ export class Ground {
       this.tunnelIndex.delete(c);
       return;
     }
-    const parts = { dirt: { pos: [], uv: [], idx: [] }, stone: { pos: [], uv: [], idx: [] }, bedrock: { pos: [], uv: [], idx: [] }, lamp: { pos: [], uv: [], idx: [] }, tile: { pos: [], uv: [], idx: [] }, floor: { pos: [], uv: [], idx: [] } };
+    const parts = { dirt: { pos: [], uv: [], idx: [] }, stone: { pos: [], uv: [], idx: [] }, bedrock: { pos: [], uv: [], idx: [] }, lamp: { pos: [], uv: [], idx: [] }, tile: { pos: [], uv: [], idx: [] }, floor: { pos: [], uv: [], idx: [] }, steel: { pos: [], uv: [], idx: [] } };
     // (Where the trains' tunnels go on out of a station: no wall there.)
     const solid = (x, y, z) => (y === -1 ? !this.isHole(`${x},${z}`) : y < TUNNEL_BOTTOM || (y <= TUNNEL_TOP && !this.isTunnel(tunnelKey(x, y, z)) && !SUBWAY_PORTALS.has(tunnelKey(x, y, z))));
     const quad = (p, corners) => {
@@ -179,7 +181,7 @@ export class Ground {
       for (const [[dx, dy, dz], corners] of SIDES) {
         const ny = y + dy;
         if (!solid(x + dx, ny, z + dz)) continue;
-        quad(parts[station ? (dy < 0 ? 'floor' : 'tile') : ny < TUNNEL_BOTTOM ? 'bedrock' : earthAt(ny)], corners.map(([cx, cy, cz]) => [x + cx, y + cy, z + cz]));
+        quad(parts[station ? (dy < 0 ? 'floor' : HANGAR.has(k) ? 'steel' : 'tile') : ny < TUNNEL_BOTTOM ? 'bedrock' : earthAt(ny)], corners.map(([cx, cy, cz]) => [x + cx, y + cy, z + cz]));
         if (station) continue; // (lit by its own lights)
         // A lamp on the wall: one block up off the floor, every 5 blocks along.
         const along = dx ? z : x;
