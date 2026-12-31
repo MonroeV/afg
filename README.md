@@ -326,10 +326,17 @@ customize your character, drive cars, build anything and play with friends.
   (walls hide it: you have to go looking). Each player finds each one once (`shared/secrets.js`,
   `secretsui.js`). Since v1.1 there are two more on Misty Mountain: its snowy peak, and the cave
   behind the waterfall.
+- **🧸 Little Kid Mode: earning and spending coins** (since v1.48):
+  - Look at a person, a till, a gas pump, a pizza oven, a ripe crop or a castle treasure and press
+    Space or E, right-click it, or tap ✋. Shops open, jobs start, and the 📋 job arrow shows.
+  - Vehicles for sale can be bought (it asks first). Esc closes a shop.
+  - The builders, a guard's guest list and changing your family still wait for the normal mode:
+    here they only say hello. Tools can be bought, but are for using in the normal mode (the
+    hotbar's hidden here).
 - **🧸 Little Kid Mode: driving and flying** (since v1.47):
   - Look at a vehicle and press Space or E, right-click it, or tap ✋: in you get, right into the
-    driver's seat. It drives (or flies) just like it does for everyone. Vehicles for sale only get
-    a wave, so no coins are spent.
+    driver's seat. It drives (or flies) just like it does for everyone. (Buying one:
+    since v1.48.)
   - E (or 🚪) gets out, also when Little Kid Mode was switched on while you were already in
     something (before, you were stuck in there). Out of the RV or the Chinook you go right outside.
   - The Super Flight Cape works, and so does F once flying is switched on.
@@ -353,8 +360,8 @@ customize your character, drive cars, build anything and play with friends.
     - plays with the Build Park's toys (not the rocket);
     - goes down a slide;
     - on your own land, flicks a light switch, changes a picture or a music block's note.
-  - Looking at nothing like that, Space is a hop, as before. Nothing opens a menu, talks to anyone,
-    spends coins or takes you anywhere.
+  - Looking at nothing like that, Space is a hop, as before. (People, shops and
+    coins: since v1.48.)
   - Moving the mouse up and down now tilts the camera a little: about 30° up and 25° down. A
     moment after you stop, it eases back to straight ahead.
 - **🔍 Inspector Ivy's cases** (since v1.30): the mysteries are real stories now, that a kid

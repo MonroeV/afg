@@ -1200,7 +1200,7 @@ body.touch .todo-sub { font-size: 11px; }
 
 /* In Little Kid Mode: only the fun bits on the screen, and a giant Play button when paused
    (a click anywhere plays again). */
-body.toddler #hotbar, body.toddler #target-hint, body.toddler #todo, body.toddler #chat,
+body.toddler #hotbar, body.toddler #target-hint, body.toddler #chat,
 body.toddler #car-help, body.toddler #item-name, body.toddler #gear-hud { display: none !important; }
 body.toddler #pause .panel > :not(#resume):not(.toddler-toggle):not(.toddler-only) { display: none; }
 .toddler-only { display: none; }

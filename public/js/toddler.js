@@ -18,8 +18,10 @@
 // - Driving and flying (since v1.47): Space, E, a right click (or the ✋) on a vehicle gets in, right
 //   into the driver's seat, and it drives like it does for everyone. E (or 🚪) gets out. F and the
 //   Flight Cape fly as they do for everyone too.
-// - Any other key: a wave, a dance, a hop, hearts. Nothing that opens a menu, breaks anyone's
-//   builds, or types in the chat.
+// - Coins (since v1.48): the same way, talk to people, shop, buy a vehicle, do the pizza and
+//   package jobs, buy gas, pick ripe crops and find the castle's treasures.
+// - Any other key: a wave, a dance, a hop, hearts. Nothing that breaks anyone's builds, or types in
+//   the chat.
 // - The busy bits of the screen are hidden. (You still see through your own eyes: V changes it.)
 // - How fast the mouse turns you: its own slider, on the pause screen (sens).
 // Grown-ups switch it on and off from the menu (turning it off is press-and-hold, so a toddler
@@ -37,7 +39,7 @@ const SPIN = 1.4; // how fast you turn when you're stuck (radians a second: gent
 
 export class Toddler {
   // game: { player, keys, solid(x, y, z), fun(kind), build(), pop(), use(), riding(),
-  // vehicle(), inside(), spying(), canFly() }
+  // vehicle(), inside(), spying(), canFly(), menu() }
   constructor(game) {
     this.game = game;
     this.on = false;
@@ -64,6 +66,7 @@ export class Toddler {
   key(e) {
     if (!this.on) return false;
     const { game } = this, car = game.vehicle();
+    if (game.menu()) return false; // (a shop or someone's question is open: its own keys, Esc to close)
     if (game.spying()) return false; // (a drone or the spy screens: their own keys, E to stop)
     if (car ? RIDE.has(e.code) : game.inside() ? e.code === 'KeyE' : game.player?.flying ? FLY.has(e.code) : e.code === 'KeyF' && game.canFly()) return false;
     if (e.code === 'KeyG' && car?.spec.easy) return true; // (the Chinook's menu: not for little ones)

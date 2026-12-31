@@ -1255,7 +1255,7 @@ net.on('npcs', ({ list }) => {
   }
   for (const n of list) if (!npcs.has(n.id)) npcs.set(n.id, new Avatar(scene, { id: n.id, name: n.name, look: n.look }));
 });
-net.on('guests_open', ({ guests, skye, visit }) => openGuestList(guests, skye, visit));
+net.on('guests_open', ({ guests, skye, visit }) => !toddler.on && openGuestList(guests, skye, visit));
 // A TOP SECRET file (and maybe Top Secret clearance).
 net.on('secret_file', ({ again, found, need, clear, left = [] }) => {
   if (again) return hud.toast(clear ? '🗂️ You\'ve read this one, agent. Your clearance is good!' : `🗂️ You've already found this one (${found} of ${need}). ${need - found} to go!`);
@@ -1678,7 +1678,7 @@ net.on('quest_visited', () => {
 // ---------- Your family (from the Luxe Store) ----------
 let familyEdit = null; // the members, while you're changing them
 const familyThumbs = new Thumbnails();
-net.on('family_open', msg => openFamily(msg.members, msg));
+net.on('family_open', msg => !toddler.on && openFamily(msg.members, msg));
 // (since v1.3, `out`: who's out, whether someone's already shopping for you, and your coins:
 // for the 🛒 buttons. See outings.js.)
 let familyOut = { away: [], errand: false, coins: 0 };
@@ -2622,6 +2622,7 @@ const toddler = new Toddler({
   inside: () => !!rv.inside,
   spying: () => !!agency.active,
   canFly: () => canFly,
+  menu: () => shopOpen || !!(book?.open || cards?.open || gameUI?.pickerOpen || library?.open || weatherPicker?.open || lunchbox?.open || hopper?.open || palAsk?.open || guardAsk?.open),
   fun: toddlerFun,
   build: toddlerBuild,
   pop: toddlerPop,
@@ -2640,7 +2641,7 @@ net.on('toy', ({ cells }) => {
 // yours popped it, whichever button). Nothing of theirs there? A hop.
 function toddlerPop() {
   if (!player || riding() || rv.inside) return;
-  if (target?.car && toddlerUse()) return; // (a right click on a vehicle: in you get)
+  if (target && toddlerUse()) return; // (a right click on a vehicle: in you get; on a person: hello)
   if (target) return toddlerFun('wave'); // (a person, a pet or a car: hello!)
   // Looking at one of yours (anywhere along the way, through a doorway too)?
   let mine = hit && !hit.ground && myToys.has(hit.block.join(',')) ? hit.block : null;
@@ -2658,14 +2659,16 @@ function toddlerPop() {
   toddlerFun('hop');
 }
 // Space (or the ✋ on a touch screen, since v1.29): use what they're looking at, but only the safe
-// things: vehicles (since v1.47), doors, seats, teddies, pianos, music blocks, light switches and pictures (on land you
-// can build on), pets, farm animals, the Build Park's toys and slides. Nothing that opens a menu,
-// talks to anyone, spends anything or goes anywhere. True if it did something (else it's a hop).
+// things: vehicles (since v1.47), doors, seats, teddies, pianos, music blocks, light switches and
+// pictures (on land you can build on), pets, farm animals, the Build Park's toys and slides, and
+// (since v1.48) everything that earns or spends coins: people, tills, gas pumps, ovens, ripe crops
+// and treasures. True if it did something (else it's a hop).
 function toddlerUse() {
   if (!player || riding() || seated || sleeping || sliding || rv.inside) return false;
   // A vehicle: straight into the driver's seat (the RV's and the Chinook's too), or a passenger's.
-  // Not one that's for sale (that asks about coins).
-  if (target?.car) return target.car.price && !target.car.driver ? false : (requestEnter(target.car), true);
+  // (One that's for sale: buy it?)
+  if (target?.car) return requestEnter(target.car), true;
+  if (target?.npc) return net.send({ t: 'npc_talk', id: target.npc.id }), true;
   if (target?.pet) return petThePet(target), true;
   const farmAnimal = farmAnimals.aimed(camera);
   if (farmAnimal) return net.send({ t: 'farm_pet', kind: farmAnimal.kind, i: farmAnimal.i }), true;
@@ -2691,6 +2694,13 @@ function toddlerUse() {
   if (def?.music && mine) return changeNote(x, y, z, v), true;
   if (def?.shape === 'picture' && mine) return nextPicture(x, y, z, v), true;
   if (BLOCKS[blockId(v)]?.slide) return startSlide(x, y, z), true;
+  // Coins: a till, a gas pump, the pizza oven, a ripe crop, the castle's treasures.
+  if (def?.shop) return openShop(storeAt(x, z)), true;
+  if (def?.gasPump) return usePump(x, y, z), true;
+  if (def?.oven) return net.send({ t: 'job' }), true;
+  if (isCrop(v) && cropStage(v) >= CROP_RIPE) return net.send({ t: 'harvest', x, y, z }), true;
+  const treasure = castlePlace ? castlePlace.treasures.findIndex(t => t[0] === x && t[1] === y && t[2] === z) : -1;
+  if (treasure >= 0) return net.send({ t: 'treasure', i: treasure }), true;
   return false;
 }
 // A left click: build something. Mostly a whole building; now and then a little toy.
@@ -3318,7 +3328,7 @@ builderUI = new BuilderUI(scene, {
 });
 net.on('site', msg => builderUI.set(msg));
 net.on('hired', msg => builderUI.answer(msg));
-net.on('builders_open', () => builderUI.show());
+net.on('builders_open', () => !toddler.on && builderUI.show()); // (Little Kid Mode: just a hello, like the guest list and the family)
 $('pause-builders').addEventListener('click', () => builderUI.show());
 
 // Where your own vehicles are, from here: "Camper Van 85 m north-east".
