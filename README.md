@@ -359,6 +359,19 @@ customize your character, drive cars, build anything and play with friends.
     vacation land. The builders never touch it, and it's yours until you give it up. If they'd already built
     something there, it's yours too. Anything you build on land you haven't claimed is left alone for
     about 10 minutes, then it's fair game: claim it to keep it!
+  - **Move it whenever you like** (since v1.52): plant the Land Flag somewhere else on the island and
+    say yes, and your spot moves there. Or right-click with the flag anywhere on the island to give
+    it up. The builders take over the old spot, so whatever you built there goes.
+  - **Paradise Market** 🛍️ (since v1.52): three thatched huts by the airport road. What they sell only
+    works on the island, and you can only buy it there.
+    - **Tiki Treasures** 🗿 (Nalu): Sandcastle, Pink Flamingo, Surfboard, Tiki Statue, Treasure Chest
+      and Mini Volcano (the last two glow). They only go down on the island.
+    - **The Coconut Hut** 🥥 (Lani): Zoom Smoothie 🍹 (run fast), Bouncy Coconut 🥥 (jump high) and
+      Power Pineapple 🍍 (both), for a minute.
+    - **City Builders' Office** 🏗️ (Mika): choose what the city builders put up next, near you: a
+      maze, Ferris wheel, water park, castle, rocket, dragon or skyscraper. Turbo Builders ⚡ makes
+      them twice as fast for 3 minutes, and More Island Land 🏝️ makes your spot there bigger (three times).
+    - Saved worlds get the market when they load, wherever nobody's land is in the way (save version 69).
   - You can't dig on the island, there's no gas truck, and teleporters only link up with others on
     the same side of the sea.
 - **🧸 Little Kid Mode: earning and spending coins** (since v1.48):
@@ -2104,7 +2117,7 @@ public/
       farm.js          Sunny Acres Farm: fields, barn, silo, windmill, farmhouse, pastures, farm stand, tractors
       karts.js         Thunder Raceway: the track (a smooth curve), curbs, tire walls, pits, grandstand, karts
       space.js         The Space Center: launch pad, tower, Mission Control, museum, landing zone; the flight's timing
-      isle.js          Paradise Island and both its airports: the buildings, the city's lots and roads
+      isle.js          Paradise Island, both its airports and its market: the buildings, the city's lots and roads
       airline.js       The flights: check-in to gate, who's aboard, meals, stamps; which side of the sea you're on
       citycrew.js      The city builders on Paradise Island: what they build next, and building it
       stadium.js       The stadium: field, goals, stands, floodlights; the giant ball's physics (stepBall)

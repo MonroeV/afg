@@ -186,6 +186,22 @@ export const NPCS = [
     hello: n => [`Hi ${n}! Love your style! 👗✨`, `Welcome to Trendy Threads, ${n}! 👓🎩`],
     tips: ['👗👓🎩🧣📿', 'Try it all on: 🎨 Customize! ✨', 'Hats at Costume Corner too! 🎭', 'Sam has sports stuff downstairs! 🥇', 'New hairdos at Snip & Style! 💇'],
   },
+  // Paradise Market, on the island (since v1.52: isle.js).
+  {
+    id: -221, place: 'shop_tiki', name: 'Nalu', title: 'Nalu 🗿', roam: 1, store: 'tiki', isle: true,
+    look: { face: 'grin', hair: 'short', hat: 'none', shirt: 'hawaiian', pants: 'shorts', skin: '#b07548', hairColor: '#1b1209', shirtColor: '#ff7043', shirtColor2: '#ffeb3b', pantsColor: '#fff3e0', shoesColor: '#8d6e63' },
+    hello: n => [`Aloha, ${n}! 🗿🌺`, `${n}! 🏄🤙`], tips: ['🗿🦩🏴‍☠️🌋', '🏝️🏡 ➡️ 🗿✨', '🤙🌊'],
+  },
+  {
+    id: -222, place: 'shop_coconut', name: 'Lani', title: 'Lani 🥥', roam: 1, store: 'coconut', isle: true,
+    look: { face: 'smile', hair: 'long', hat: 'none', shirt: 'tshirt', pants: 'skirt', skin: '#c68642', hairColor: '#2b1a10', shirtColor: '#26a69a', shirtColor2: '#ffffff', pantsColor: '#ffca28', shoesColor: '#8d6e63' },
+    hello: n => [`Aloha, ${n}! 🥥🍹`, `${n}! 🍍😋`], tips: ['🍹 ➡️ 🏃💨', '🥥 ➡️ 🦘', '🍍 ➡️ 🏃💨🦘'],
+  },
+  {
+    id: -223, place: 'shop_cityhall', name: 'Mika', title: 'Mika 🏗️', roam: 1, store: 'cityhall', isle: true,
+    look: { face: 'glasses', hair: 'bob', hat: 'cap', shirt: 'jacket', pants: 'jeans', skin: '#f1c9a5', hairColor: '#3e2723', hatColor: '#ffb300', shirtColor: '#ffb300', shirtColor2: '#ffffff', pantsColor: '#37474f', shoesColor: '#212121' },
+    hello: n => [`Hi ${n}! 🏗️🏰🚀❓`, `${n}! 👷⚡`], tips: ['👷 ➡️ 🏰🚀🐉', '⚡👷⚡', '🏝️🏡 ➡️ 🏝️🏡🏡'],
+  },
   {
     // Down in the subway (since v1.11): the snack stands at two of the stations (train.js).
     id: -91, place: 'subway_snacks', name: 'Min-ji', title: 'Min-ji 🍙', roam: 0, store: 'subway',
@@ -685,7 +701,7 @@ export class NpcCrew {
     this.room = room;
     this.list = [];
     this.clock = 0;
-    this.outings = new Outings(this, Object.fromEntries(NPCS.filter(d => d.store && d.place).map(d => [d.store, d.place])));
+    this.outings = new Outings(this, Object.fromEntries(NPCS.filter(d => d.store && d.place && !d.isle).map(d => [d.store, d.place])));
     this.tripClock = 0;
   }
 

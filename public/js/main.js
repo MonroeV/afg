@@ -39,7 +39,7 @@ import { Network } from './network.js';
 import { Avatar, Avatars, FLAG } from './avatars.js';
 import { Cars, SEAT_SCALE, planeFlight, inHangar } from './cars.js';
 import { MAX_HP, FIRE_HP, SMOKE_HP, PERSON_MASS, seatCount, toWorld } from './shared/vehicles.js';
-import { landKind, normalizeRect, claimSizeOk, rectsOverlap, canBuild, claimAt, nameKey, CLAIM_MAX, landMax, growRect, possessive } from './shared/claims.js';
+import { landKind, normalizeRect, claimSizeOk, rectsOverlap, canBuild, claimAt, nameKey, CLAIM_MAX, landMax, isleMax, growRect, possessive } from './shared/claims.js';
 import { Structures } from './structures.js';
 import { TVs, CHANNELS, LIVE_ASPECT } from './tv.js';
 import { Reflections, Glow } from './lighting.js';
@@ -107,7 +107,7 @@ import { detectPower, lowerOf, stepDown, LEVELS, LEVEL_NAMES } from './power.js'
 import { HOLIDAYS } from './shared/holidays.js';
 import { Lunchbox } from './lunchbox.js';
 import { FarCull, FAR_LAYER } from './farcull.js';
-import { FOODS, HUNGER_FULL, FREE_TACOS, hungerSpeed } from './shared/food.js';
+import { FOODS, HUNGER_FULL, FREE_TACOS, ISLE_BOOST, hungerSpeed } from './shared/food.js';
 
 const $ = id => document.getElementById(id);
 const REACH = 7;
@@ -1276,7 +1276,7 @@ net.on('secret_file', ({ again, found, need, clear, left = [] }) => {
   }
 });
 net.on('shop_open', ({ store }) => openShop(store));
-net.on('wallet', ({ coins, owned, vacation, found = [], land = 0, agent, can, clubs, badges, tricks, hunger: h, pantry, tacoDay, tacos }) => {
+net.on('wallet', ({ coins, owned, vacation, found = [], land = 0, isleLand = 0, agent, can, clubs, badges, tricks, hunger: h, pantry, tacoDay, tacos }) => {
   setHunger(h);
   lunchbox.set({ pantry });
   if (Number.isInteger(tacoDay)) tacoTuesday = { day: tacoDay, n: tacos || 0 };
@@ -1319,7 +1319,7 @@ net.on('wallet', ({ coins, owned, vacation, found = [], land = 0, agent, can, cl
     if (agent.clear !== agency.agent.clear) myBody.petNav?.cache.clear(); // (your pet may go in now)
     agency.agent = agent;
   }
-  wallet = { coins, owned, land, loaded: true };
+  wallet = { coins, owned, land, isleLand, loaded: true };
   hud.setOwned(owned, found);
   // (Gold paint is only for those who bought it.)
   if (settings.paint === GOLD_PAINT && !owned.includes(GOLDPAINT)) {
@@ -1337,7 +1337,7 @@ net.on('wallet', ({ coins, owned, vacation, found = [], land = 0, agent, can, cl
     settings.gearMoved = [];
     saveSettings();
   }
-  shop.update(coins, owned, !!vacation, !!agent?.clear, land);
+  shop.update(coins, owned, !!vacation, !!agent?.clear, land, isleLand);
   // A Vacation Flag that's been planted is used up: the Land Flag takes its place.
   if (!owned.includes(VACATION) && hud.settings.hotbar.includes(VACATION)) {
     hud.settings.hotbar = hud.settings.hotbar.map(i => (i === VACATION ? CLAIM : i));
@@ -1351,9 +1351,14 @@ net.on('wallet', ({ coins, owned, vacation, found = [], land = 0, agent, can, cl
     setTimeout(() => el.classList.remove('bump'), 180);
   }
 });
-net.on('land_more', ({ max }) => {
+net.on('city_order', ({ icon, who, wait }) => {
+  if (wait) return hud.toast(`👷${icon} ⏳`);
+  sounds.party();
+  hud.toast(`👷⚡ ➡️ ${icon} (${who})`);
+});
+net.on('land_more', ({ max, isle }) => {
   sounds.claim();
-  hud.toast(`🏡 ➡️ ${max} × ${max}! 🚩`);
+  hud.toast(`${isle ? '🏝️' : '🏡'} ➡️ ${max} × ${max}! 🚩`);
 });
 net.on('coin_new', ({ id, x, y, z, value }) => coinMap.set(id, { x, y, z, value }));
 // Hunger: the server counts it down as you play, and back up when you eat.
@@ -1394,7 +1399,17 @@ net.on('ate', ({ food }) => {
   const p = player.pos;
   effects.heartsAt(p.x, p.y + 1.6, p.z, 3);
   hud.toast(`${FOODS[food]?.icon || '🍽️'} 😋`);
+  // From the Coconut Hut, on Paradise Island: a power for a minute.
+  const boost = FOODS[food]?.boost;
+  if (!boost) return;
+  if (p.x < ISLE_SIDE) return hud.toast(`${FOODS[food].icon} ⚡ ➡️ 🏝️`);
+  const until = performance.now() / 1000 + ISLE_BOOST;
+  if (boost !== 'high') islePower.fast = until;
+  if (boost !== 'fast') islePower.high = until;
+  sounds.magic();
+  hud.toast(`${FOODS[food].icon} ➡️ ${{ fast: '🏃💨', high: '🦘', both: '🏃💨🦘' }[boost]} ⏱️`);
 });
+const islePower = { fast: 0, high: 0 }; // (till when)
 // The Loop Express: the trains on their two tracks (walk on and off at the stations).
 loopExpress = new LoopExpress({ scene, sounds, hud: { toast: text => hud.toast(text) } });
 funRides = new FunRides({ scene, sounds, hud: { toast: text => hud.toast(text) } });
@@ -4268,7 +4283,7 @@ const myLand = (kind = 'home') => claims.find(c => c.key === nameKey(settings.na
 
 // How long a side of your land can be (More Land, from the Luxe Store: home land only), and the
 // land being marked out: from the first corner to here, with the land you have (see growRect).
-const claimMax = kind => (kind === 'home' ? landMax(wallet.land) : CLAIM_MAX);
+const claimMax = kind => (kind === 'home' ? landMax(wallet.land) : kind === 'isle' ? isleMax(wallet.isleLand) : CLAIM_MAX);
 function claimRect(cell) {
   const rect = normalizeRect(claimTool.a[0], claimTool.a[1], cell[0], cell[1]);
   if (claimTool.kind === 'vacation') return rect;
@@ -4281,8 +4296,6 @@ function claimProblem(rect, kind) {
   if (!claimSizeOk(rect, max)) return `🚩 Too big! Land can be at most ${max} × ${max} blocks.${kind === 'home' && max < landMax(Infinity) ? ' 🏡🛍️' : ''}`;
   if ([rect.x0, rect.x1].some(x => [rect.z0, rect.z1].some(z => offMap(x, z)))) return '🚩 🌊🚫';
   const me = nameKey(settings.name);
-  const old = kind === 'isle' && myLand('isle');
-  if (old && !(rect.x0 <= old.x0 && rect.z0 <= old.z0 && rect.x1 >= old.x1 && rect.z1 >= old.z1)) return '🏝️🏠 1️⃣ 🏳️❓'; // (one each: give it up first)
   const clash = claims.find(c => (c.key !== me || landKind(c) !== kind) && rectsOverlap(c, rect));
   if (!clash) return null;
   return clash.key === me ? `🚩 That overlaps your ${clash.vacation ? 'vacation ' : ''}land.` : `🚩 That overlaps ${possessive(clash.owner)} land.`;
@@ -4349,6 +4362,8 @@ function claimClick() {
         resetClaimTool();
         hud.toast('🚩 OK! Your land stays where it is.');
       });
+  } else if (claimTool.kind === 'isle' && myLand('isle') && !(rect.x0 <= myLand('isle').x0 && rect.z0 <= myLand('isle').z0 && rect.x1 >= myLand('isle').x1 && rect.z1 >= myLand('isle').z1)) {
+    ask('🏝️🏠 ➡️ 🏝️🏡 Move your island land here?', '👷🏗️ The city builders will take down what you built in the old spot!', '🚩 Move it here', 'Keep my old spot', send, resetClaimTool);
   } else {
     send();
   }
@@ -4361,11 +4376,12 @@ function unclaimClick() {
     hud.toast('🏖️ Plant your Vacation Flag first: click two corners where you want your vacation land.');
     return;
   }
-  if (isle && here === isle) {
+  // (On the island: from anywhere, not just standing on it.)
+  if (isle && landHere() === 'isle') {
     ask('🏳️🏝️ Give up your island land?', '👷🏗️ The city builders will take down what you built!', '🏳️ Give it up', 'Keep it', () => net.send({ t: 'unclaim', isle: true }));
     return;
   }
-  if (landHere() === 'isle') return hud.toast(isle ? '🏳️ 👉 🏝️🏠' : '🏝️🚩 ↖️ ↘️ 🏠');
+  if (landHere() === 'isle') return hud.toast('🏝️🚩 ↖️ ↘️ 🏠');
   if (trip && here === trip) {
     ask('🏳️ Give up your vacation land?',
       "Anyone could build there again. To get vacation land again, you'd have to buy a new Vacation Flag at the Luxe Store.",
@@ -5968,6 +5984,7 @@ function placeBlock(item) {
     placeLadder();
     return;
   }
+  if (BLOCKS[item]?.isleOnly && x < ISLE_SIDE) return hud.toast('🏝️👈'); // (from Tiki Treasures: it only goes on the island)
   if (BLOCKS[item]?.elevator) {
     placeElevator();
     return;
@@ -8149,6 +8166,9 @@ function frame(timestamp) {
       player.sledding = sledding;
       player.winter = !!seasonLook?.winter;
       player.sneakers = !tag && hud.wearing(SNEAKERS);
+      const onIsle = !tag && player.pos.x > ISLE_SIDE, secs = performance.now() / 1000;
+      player.isleFast = onIsle && secs < islePower.fast; // (🍹 and 🥥, from the Coconut Hut)
+      player.isleHigh = onIsle && secs < islePower.high;
       player.lightning = !tag && hud.wearing(LIGHTNING);
       player.explorerBoots = !tag && perks.has('explorer'); // (the Explorer Club's boots: a bit faster)
       player.moonBoots = !tag && perks.has('space'); // (the Space Cadets' moon boots: jump higher)

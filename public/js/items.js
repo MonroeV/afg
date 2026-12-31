@@ -53,7 +53,7 @@ export const ALL_ITEMS = [...TOOLS, ...BLOCK_IDS];
 export const GEAR = [SNEAKERS, JETPACK, TRAIL, SKIS, GOGGLES, LIGHTNING, FLIGHTCAPE];
 // Everything that needs a little picture: the hotbar things, gear, and Gold Car Paint (for the store).
 const FOOD_ITEMS = Object.keys(SHOP_TOOLS).filter(i => SHOP_TOOLS[i].food || SHOP_TOOLS[i].hair || SHOP_TOOLS[i].hat || SHOP_TOOLS[i].wear); // (food, hairdos from the salon, and things to wear)
-export const ICON_ITEMS = [...ALL_ITEMS, ...GEAR, GOLDPAINT, BODYGUARDS, 'family', 'mysterybox', ...PET_HAT_ITEMS, ...FOOD_ITEMS];
+export const ICON_ITEMS = [...ALL_ITEMS, ...GEAR, GOLDPAINT, BODYGUARDS, 'family', 'mysterybox', ...Object.keys(SHOP_TOOLS).filter(i => SHOP_TOOLS[i].store === 'cityhall'), ...PET_HAT_ITEMS, ...FOOD_ITEMS];
 
 // ---------- Styles ----------
 // Look-alikes share one place in the item menu. Pick one, then choose its style: X in the game
@@ -104,6 +104,7 @@ for (const i of BLOCK_IDS) if (visible(i) && !TABS.some(t => t.items?.includes(i
 
 // Extra words the search box understands.
 export const SEARCH_WORDS = {
+  154: 'tiki statue island beach store', 155: 'surf board island beach store', 156: 'sand castle island beach store', 157: 'flamingo bird pink island store', 158: 'treasure chest pirate gold island store', 159: 'volcano lava island store',
   153: 'gas fuel petrol station pump car truck store',
   150: 'drawbridge bridge castle moat gate lever', 152: 'waterfall water falls river cave', 151: 'lever switch drawbridge castle',
   [TREATS]: 'pet dog cat trick teach bone food', [WATERING_CAN]: 'garden water grow plant seeds', 131: 'garden seeds grow plant vegetable orange', 132: 'garden seeds grow plant fruit red berry', 133: 'garden seeds grow plant flower yellow tall', 134: 'garden seeds grow plant halloween orange big',

@@ -47,6 +47,9 @@ const terminals = (r, what) => {
   }
 };
 terminals(again, 'new world');
+// Nobody has anybody else's number (talking to one of them would reach the other).
+const ids = again.npcs.list.map(n => n.id), twice = ids.filter((id, i) => ids.indexOf(id) !== i);
+if (twice.length) problems.push(`two people share a number: ${twice}`);
 for (const key of ['intlair', 'isle_air']) for (const [k, v] of terminalLayers(again.places[key], key === 'isle_air').first) again.world.set(k, v);
 const sealed = JSON.parse(JSON.stringify(again.serialize())), opened = new GameRoom({ log: () => {} });
 sealed.version = 67;

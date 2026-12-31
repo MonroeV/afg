@@ -464,6 +464,43 @@ export const MODELS = {
     glow: [ball(0.04, 0.5, 0.42, 0.66)],
     colors: { body: 0x1e88e5, accent: 0xe53935, trim: 0xfafafa, glow: 0xffb4a0, metal: 0 },
   },
+  // ---------- From Tiki Treasures, on Paradise Island ----------
+  tikiStatue: {
+    body: [box(0.5, 0.1, 0.5, 0.5, 0.05, 0.5), cyl(0.21, 0.24, 0.8, 0.5, 0.5, 0.48, 8), box(0.1, 0.24, 0.1, 0.5, 0.52, 0.72)],
+    accent: [box(0.42, 0.07, 0.12, 0.5, 0.74, 0.68), cone(0.26, 0.14, 0.5, 0.95, 0.48, 6), box(0.05, 0.3, 0.16, 0.27, 0.55, 0.5), box(0.05, 0.3, 0.16, 0.73, 0.55, 0.5)],
+    trim: [box(0.3, 0.12, 0.05, 0.5, 0.27, 0.71), box(0.1, 0.07, 0.04, 0.39, 0.65, 0.71), box(0.1, 0.07, 0.04, 0.61, 0.65, 0.71)],
+    colors: { body: 0x8d5a34, accent: 0x5d3a1f, trim: 0xfff3e0, metal: 0 },
+  },
+  surfboard: {
+    body: [new THREE.SphereGeometry(0.5, 14, 10).scale(0.42, 1, 0.09).rotateX(-0.08).translate(0.5, 0.5, 0.5)],
+    accent: [new THREE.SphereGeometry(0.5, 10, 10).scale(0.1, 0.97, 0.1).rotateX(-0.08).translate(0.5, 0.5, 0.505)],
+    trim: [box(0.34, 0.06, 0.3, 0.5, 0.03, 0.5), ball(0.07, 0.5, 0.62, 0.55)],
+    colors: { body: 0x26c6da, accent: 0xffeb3b, trim: 0xff7043, metal: 0 },
+  },
+  sandcastle: {
+    body: [box(0.76, 0.2, 0.76, 0.5, 0.1, 0.5), cyl(0.17, 0.2, 0.34, 0.5, 0.36, 0.5, 10), ...[[0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]].map(([x, z]) => cyl(0.1, 0.12, 0.38, x, 0.19, z, 8))],
+    accent: [cone(0.19, 0.2, 0.5, 0.63, 0.5, 10), ...[[0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]].map(([x, z]) => cone(0.12, 0.14, x, 0.45, z, 8)), box(0.16, 0.14, 0.02, 0.5, 0.08, 0.885)],
+    trim: [cyl(0.008, 0.008, 0.16, 0.5, 0.78, 0.5, 4), box(0.1, 0.06, 0.01, 0.555, 0.83, 0.5)],
+    colors: { body: 0xf0d9a0, accent: 0xd8b874, trim: 0xe53935, metal: 0 },
+  },
+  flamingo: {
+    body: [new THREE.SphereGeometry(0.17, 10, 8).scale(0.85, 0.85, 1.35).translate(0.5, 0.52, 0.45), new THREE.CylinderGeometry(0.035, 0.05, 0.36, 8).rotateX(0.3).translate(0.5, 0.7, 0.67), ball(0.075, 0.5, 0.88, 0.72), cone(0.1, 0.18, 0.5, 0.58, 0.2, 6)],
+    accent: [cyl(0.018, 0.018, 0.4, 0.46, 0.2, 0.47, 6), box(0.12, 0.02, 0.14, 0.46, 0.01, 0.5), new THREE.CylinderGeometry(0.018, 0.018, 0.2, 6).rotateX(0.9).translate(0.55, 0.34, 0.52)],
+    trim: [new THREE.ConeGeometry(0.035, 0.13, 6).rotateX(2.2).translate(0.5, 0.84, 0.82), ball(0.013, 0.445, 0.9, 0.76), ball(0.013, 0.555, 0.9, 0.76)],
+    colors: { body: 0xff80ab, accent: 0xec407a, trim: 0x263238, metal: 0 },
+  },
+  treasureChest: {
+    body: [box(0.78, 0.36, 0.5, 0.5, 0.18, 0.5), new THREE.CylinderGeometry(0.25, 0.25, 0.78, 12, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-0.9).translate(0.5, 0.48, 0.3)],
+    accent: [...[0.18, 0.82].map(x => box(0.06, 0.38, 0.53, x, 0.19, 0.5)), box(0.8, 0.05, 0.53, 0.5, 0.35, 0.5), box(0.12, 0.13, 0.05, 0.5, 0.28, 0.76)],
+    glow: [new THREE.SphereGeometry(0.3, 10, 6).scale(1.15, 0.4, 0.7).translate(0.5, 0.38, 0.52), ...[[0.3, 0.56], [0.5, 0.62], [0.68, 0.55]].map(([x, z]) => cyl(0.05, 0.05, 0.02, x, 0.5, z, 8))],
+    colors: { body: 0x6d4020, accent: 0xb08d2f, glow: 0xffd54f, metal: 0.3 },
+  },
+  miniVolcano: {
+    body: [cyl(0.15, 0.44, 0.62, 0.5, 0.31, 0.5, 9)],
+    accent: [cyl(0.36, 0.45, 0.12, 0.5, 0.06, 0.5, 9)],
+    glow: [cyl(0.12, 0.12, 0.04, 0.5, 0.62, 0.5, 9), ...[0.4, 2.5, 4.6].map(a => new THREE.CylinderGeometry(0.03, 0.05, 0.5, 5).rotateX(0.44).translate(0, 0.38, 0.27).rotateY(a).translate(0.5, 0, 0.5)), ball(0.05, 0.47, 0.74, 0.5), ball(0.035, 0.56, 0.83, 0.52)],
+    colors: { body: 0x5d4037, accent: 0x558b2f, glow: 0xff5722, metal: 0 },
+  },
   birdbath: {
     body: [cyl(0.14, 0.18, 0.08, 0.5, 0.04, 0.5, 12), cyl(0.06, 0.08, 0.6, 0.5, 0.38, 0.5, 10), cyl(0.34, 0.22, 0.12, 0.5, 0.72, 0.5, 18)],
     accent: [cyl(0.29, 0.29, 0.02, 0.5, 0.78, 0.5, 18)],

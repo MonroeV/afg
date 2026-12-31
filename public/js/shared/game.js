@@ -1,7 +1,7 @@
 // The game "room": the world, players, vehicles, land claims, growing trees and the clock.
 // The Node server runs one of these for everybody. When there is no server,
 // the browser runs its own copy so single player works exactly the same way.
-import { ISLE, ISLE_SIDE, offMap, blockKey, inBounds, isValidBlock, isSolidBlock, blocksVehicles, blockId, shapeOf, itemOf, floorOf, validFaces, carryPaint, isWaterBlock, isExclusive, DOOR_OPEN, DOOR_TOP, DAY_LENGTH, WORLD, isNightTime, SHOP_ITEMS, HOME_PUMP, BLOCKS, SHOP_TOOLS, FOUND_GEAR, HOLE_HEAL, SIGN, cleanSignText, cleanWords, isCrop, cropStage, cropWet, CROP_RIPE, CROP_WET, makeBlock, blockMeta, toggleDoorValue, isFlower, flowerFits, FLOWER_POT, stack, storeOf } from './blocks.js';
+import { ISLE, ISLE_SIDE, offMap, blockKey, inBounds, isValidBlock, isSolidBlock, blocksVehicles, blockId, shapeOf, itemOf, floorOf, validFaces, carryPaint, isWaterBlock, isExclusive, isleOnly, ISLE_STORES, DOOR_OPEN, DOOR_TOP, DAY_LENGTH, WORLD, isNightTime, SHOP_ITEMS, HOME_PUMP, BLOCKS, SHOP_TOOLS, FOUND_GEAR, HOLE_HEAL, SIGN, cleanSignText, cleanWords, isCrop, cropStage, cropWet, CROP_RIPE, CROP_WET, makeBlock, blockMeta, toggleDoorValue, isFlower, flowerFits, FLOWER_POT, stack, storeOf } from './blocks.js';
 import { sanitizeLook, cleanName, randomLook, ownedOnly } from './avatar.js';
 import { generateWorld, helipadBlocks, upgradeLamps, buildLandmarks, buildLake, orientRoadLines, buildStore, furnishHouses, furnishTowers, elevatorTowers, buildOuterTowers } from './worldgen.js';
 import { buildHeliport } from './heliport.js';
@@ -60,14 +60,14 @@ import { Strays } from './strays.js';
 import { Builders } from './builders.js';
 import { City } from './citycrew.js';
 import { Airline } from './airline.js';
-import { buildIntlTerminal, buildIsle, terminalLayers } from './isle.js';
+import { buildIntlTerminal, buildIsle, buildMarket, terminalLayers } from './isle.js';
 import { MAP_PLACES } from './mapplaces.js';
 import { CASES, CASE } from './mysteries.js';
 import { CLUBS, clubById, PIZZA_TIP, MAGNET, STREAK_MAX } from './clubs.js';
-import { landKind, normalizeRect, claimSizeOk, rectsOverlap, canBuild, claimAt, nameKey, CLAIM_EXPIRE_DAYS, CLAIM_MAX, LAND_STEPS, landMax, possessive } from './claims.js';
+import { landKind, normalizeRect, claimSizeOk, rectsOverlap, canBuild, claimAt, nameKey, CLAIM_EXPIRE_DAYS, CLAIM_MAX, LAND_STEPS, ISLE_STEPS, isleMax, landMax, possessive } from './claims.js';
 
 const PLANE_HOME_AFTER = 300; // seconds a town airplane sits idle away from the airport before it's taken back
-export const SAVE_VERSION = 68;
+export const SAVE_VERSION = 69;
 const MAX_FAMILY = 5; // people in a family (from the Luxe Store)
 const MAX_HOLES = 3000; // holes in the ground at once
 const JOB_TIP = 2; // extra coins for a quick pizza delivery
@@ -442,6 +442,7 @@ export class GameRoom {
       this.upgradeTo66();
       this.upgradeTo67();
       this.upgradeTo68(gen);
+      this.upgradeTo69();
       this.setOriginal(gen);
       this.populate();
       return true;
@@ -478,6 +479,7 @@ export class GameRoom {
         fish: Array.isArray(w.fish) ? w.fish.filter(f => FISH.some(d => d.name === f)) : [], // the kinds of fish they've caught
         // The Secret Agency: which TOP SECRET files they've found, and whether they've got clearance.
         agent: { files: Array.isArray(w.agent?.files) ? w.agent.files.filter(k => typeof k === 'string').slice(0, 8) : [], clear: !!w.agent?.clear },
+        isleLand: Number.isInteger(w.isleLand) ? Math.max(0, Math.min(ISLE_STEPS, w.isleLand)) : 0, // (More Island Land)
         guests: Array.isArray(w.guests) ? w.guests.filter(k => typeof k === 'string').map(nameKey).slice(0, 40) : [], // who their bodyguards let in
         letSkye: w.letSkye === true, // (their bodyguards let Skye Summers, the reporter, in: since v0.70.1 they don't unless ticked)
         can: w.can ? 1 : 0, // carrying a gas can
@@ -607,6 +609,7 @@ export class GameRoom {
     if (data.version < 66) this.upgradeTo66();
     if (data.version < 67) this.upgradeTo67();
     if (data.version < 68) this.upgradeTo68(gen);
+    if (data.version < 69) this.upgradeTo69();
     this.setOriginal(gen, data.damaged);
     this.populate();
     return true;
@@ -1674,6 +1677,26 @@ export class GameRoom {
       mine: k => this.strays.map.has(k),
     });
     this.log(`Cleared what was left of the old elevated train (${left} blocks)`);
+    this.onDirty();
+  }
+
+  // Worlds saved before version 69: Paradise Market, three stores by the island's airport (on land
+  // that's empty and nobody's).
+  upgradeTo69() {
+    const cars = [...this.homes.values(), ...this.vehicles.values()];
+    const made = this.places?.isle_air && !this.places.shop_tiki && buildMarket({
+      get: (x, y, z) => this.get(x, y, z),
+      set: (x, y, z, v) => {
+        if (inBounds(x, y, z) && !this.world.has(blockKey(x, y, z))) this.world.set(blockKey(x, y, z), v);
+      },
+      canUse: (x, z) => !claimAt(this.claims, x, z) && !this.holes.has(`${x},${z}`) && cars.every(c => Math.hypot(c.x - x, c.z - z) > 4),
+    });
+    if (made) {
+      this.claims.push(...made.claims);
+      for (const [x, y, z, text] of made.signs) this.signs.set(blockKey(x, y, z), cleanSignText(text));
+      this.places = { ...this.places, ...made.places };
+    }
+    this.log(`Added Paradise Market (${made ? made.claims.length : 0} stores)`);
     this.onDirty();
   }
 
@@ -2791,7 +2814,7 @@ export class GameRoom {
 
   sendWallet(client) {
     const w = this.wallet(client);
-    client.send({ t: 'wallet', coins: w.coins, owned: w.owned, found: w.found, vacation: !!this.vacationOf(client), land: w.land || 0, agent: { files: w.agent.files.length, need: this.filesNeeded(), clear: w.agent.clear }, can: w.can, clubs: w.clubs, badges: w.badges, streak: w.streak, tricks: w.tricks || {}, hunger: Math.round(w.hunger ?? HUNGER_FULL), pantry: w.pantry || {}, tacoDay: w.tacoDay ?? -1, tacos: w.tacos || 0 });
+    client.send({ t: 'wallet', coins: w.coins, owned: w.owned, found: w.found, vacation: !!this.vacationOf(client), land: w.land || 0, isleLand: w.isleLand || 0, agent: { files: w.agent.files.length, need: this.filesNeeded(), clear: w.agent.clear }, can: w.can, clubs: w.clubs, badges: w.badges, streak: w.streak, tricks: w.tricks || {}, hunger: Math.round(w.hunger ?? HUNGER_FULL), pantry: w.pantry || {}, tacoDay: w.tacoDay ?? -1, tacos: w.tacos || 0 });
   }
 
   // ---------- Build challenges (Builder Bea's cards) ----------
@@ -2900,7 +2923,7 @@ export class GameRoom {
   openMysteryBox(client, price) {
     const w = this.wallet(client);
     const reply = text => client.send({ t: 'chat', system: true, text });
-    const prizes = SHOP_ITEMS.filter(([i, p]) => typeof i === 'number' && p <= 30 && !w.owned.includes(i)).map(([i]) => i);
+    const prizes = SHOP_ITEMS.filter(([i, p]) => typeof i === 'number' && !isleOnly(i) && p <= 30 && !w.owned.includes(i)).map(([i]) => i);
     if (!prizes.length) return reply('🎁 You have everything a Mystery Box could hold!');
     if (w.coins < price) return reply(`🪙 A Mystery Box costs ${price} coins, and you have ${w.coins}.`);
     const prize = prizes[Math.floor(Math.random() * prizes.length)];
@@ -2930,7 +2953,8 @@ export class GameRoom {
 
   // Can this go down here? (Things from the Luxe Store need buying first; world-only things,
   // like the lodge's ski rack, are never put down by players: only kept as they are.)
-  mayPlace(client, b, old) {
+  mayPlace(client, b, old, x) {
+    if (isleOnly(b) && !isleOnly(old) && x < ISLE_SIDE) return false; // (from Tiki Treasures: only on Paradise Island)
     if (BLOCKS[blockId(itemOf(old))]?.secretFile && blockId(itemOf(b)) !== blockId(itemOf(old))) return false; // (they stay where they're hidden)
     const same = (old & ~(15 << 8)) === (b & ~(15 << 8));
     if (isExclusive(b) && !this.owns(client, b) && !(isExclusive(old) && same)) return false;
@@ -3465,7 +3489,7 @@ export class GameRoom {
       if (!(inBounds(x, y, z) || this.underground(client, x, y, z)) || !isValidBlock(b)) return;
       const old = this.get(x, y, z);
       // Things from the Luxe Store can only be put down by someone who bought them.
-      if (!this.mayPlace(client, b, old)) {
+      if (!this.mayPlace(client, b, old, x)) {
         client.send({ t: 'set', x, y, z, b: old });
         return;
       }
@@ -3650,7 +3674,7 @@ export class GameRoom {
         const [x, y, z, b] = cells.slice(i, i + 4);
         if (!(inBounds(x, y, z) || this.underground(client, x, y, z)) || !isValidBlock(b)) continue;
         const old = this.get(x, y, z);
-        if (tooFast || !canBuild(this.claims, client.name, x, z) || !this.mayPlace(client, b, old) || (isFlower(b) && !isFlower(old) && !this.flowerOk(x, y, z, b)) || (blockId(itemOf(b)) === HOME_PUMP && blockId(itemOf(old)) !== HOME_PUMP)) {
+        if (tooFast || !canBuild(this.claims, client.name, x, z) || !this.mayPlace(client, b, old, x) || (isFlower(b) && !isFlower(old) && !this.flowerOk(x, y, z, b)) || (blockId(itemOf(b)) === HOME_PUMP && blockId(itemOf(old)) !== HOME_PUMP)) {
           // Not allowed: put it back the way it was for this player.
           back.push(x, y, z, old);
           if (!tooFast) blocked ??= claimAt(this.claims, x, z);
@@ -3729,6 +3753,7 @@ export class GameRoom {
     buy(client, { item }) {
       const entry = SHOP_ITEMS.find(([i]) => i === item);
       if (!entry || !this.allow(client, 'buy', 1, 3)) return;
+      if (ISLE_STORES.includes(storeOf(item)) && client.region !== 'isle') return; // (only over there)
       const w = this.wallet(client), [, price] = entry;
       const name = typeof item === 'number' ? BLOCKS[item].name : SHOP_TOOLS[item].name;
       const reply = text => client.send({ t: 'chat', system: true, text });
@@ -3764,6 +3789,32 @@ export class GameRoom {
       }
       if (SHOP_TOOLS[item]?.vehicle) return this.buyRide(client, item, price);
       if (w.owned.includes(item)) return reply(`🛍️ You already have the ${name}!`);
+      if (SHOP_TOOLS[item]?.city) {
+        // The City Builders' Office: they build it next, or everyone builds twice as fast.
+        const what = SHOP_TOOLS[item].city, icon = SHOP_TOOLS[item].icon;
+        if (w.coins < price) return reply(`🪙 ${price}`);
+        if (what === 'turbo') {
+          if (this.city.turboT > 0) return client.send({ t: 'city_order', icon, wait: true });
+          this.city.turboT = 180;
+        } else if (!this.city.ask(what, client.pos)) return client.send({ t: 'city_order', icon, wait: true });
+        w.coins -= price;
+        this.sendWallet(client);
+        for (const c of this.clients.values()) if (c.joined && c.region === 'isle') c.send({ t: 'city_order', icon, who: client.name });
+        this.progress(client, 'gold', 'shop');
+        this.onDirty();
+        return;
+      }
+      if (item === 'isleland') {
+        if ((w.isleLand || 0) >= ISLE_STEPS) return reply(`🏝️ ${isleMax(ISLE_STEPS)} × ${isleMax(ISLE_STEPS)} ✓`);
+        if (w.coins < price) return reply(`🪙 ${price}`);
+        w.coins -= price;
+        w.isleLand = (w.isleLand || 0) + 1;
+        this.sendWallet(client);
+        client.send({ t: 'land_more', max: isleMax(w.isleLand), isle: true });
+        this.progress(client, 'gold', 'shop');
+        this.onDirty();
+        return;
+      }
       if (item === 'mysterybox') return this.openMysteryBox(client, price);
       if (item === 'moreland') {
         // More Land: your home land can be a step bigger (mark it out again with the Land Flag).
@@ -4230,7 +4281,7 @@ export class GameRoom {
       const key = nameKey(client.name);
       const reply = text => client.send({ t: 'chat', system: true, text });
       // (On Paradise Island: a piece of land of its own, besides your home.)
-      const vacation = !!msg.vacation, isle = !vacation && rect.x0 > ISLE_SIDE, kind = landKind({ vacation, isle }), max = kind === 'home' ? landMax(this.wallet(client).land) : CLAIM_MAX;
+      const vacation = !!msg.vacation, isle = !vacation && rect.x0 > ISLE_SIDE, kind = landKind({ vacation, isle }), max = kind === 'home' ? landMax(this.wallet(client).land) : kind === 'isle' ? isleMax(this.wallet(client).isleLand) : CLAIM_MAX;
       if ((rect.x0 > ISLE_SIDE) !== (rect.x1 > ISLE_SIDE) || !inBounds(rect.x0, 0, rect.z1) || !inBounds(rect.x1, 0, rect.z0)) return reply('🌊🚫');
       if (!claimSizeOk(rect, max)) return reply(`🚧 Land can be at most ${max} by ${max} blocks.`);
       // (Your two pieces of land can't overlap each other, either.)
@@ -4247,10 +4298,9 @@ export class GameRoom {
         this.sendWallet(client);
         reply(`🏖️ Welcome to your vacation land, ${client.name}! Only you can build here. (It stays here for good, unless you give it up.)`);
       } else if (isle) {
-        // (It can be made bigger. Anywhere else, give it up first: the city builders would take
-        // down whatever's left on it.)
+        // (Made bigger, or moved: anywhere else and the old spot's given up. The city builders take
+        // down what's left there. The game asks first: claimClick in main.js.)
         const old = this.isleLandOf(client);
-        if (old && !(rect.x0 <= old.x0 && rect.z0 <= old.z0 && rect.x1 >= old.x1 && rect.z1 >= old.z1)) return reply('🏝️🏠 1️⃣ 🏳️❓');
         this.claims = this.claims.filter(c => c !== old);
         this.claims.push({ owner: client.name, key, ...rect, createdAt: Date.now(), isle: true });
         reply(`🏝️🏠 Your island land, ${client.name}! The city builders will leave it alone.`);

@@ -242,7 +242,15 @@ export const BLOCKS = {
   152: { name: 'Waterfall', tex: 'water', transparent: true, glossy: true, pass: true, falls: true },
   // Your own gas pump (since v1.43): on your land, by a road. The gas truck fills it (gastrucks.js).
   153: { name: 'Home Gas Pump', shape: 'model', model: 'homePump', facing: true, gasPump: true, homePump: true, price: 120, box: [0.18, 0, 0.25, 0.82, 1, 0.75] },
+  // From Tiki Treasures on Paradise Island (since v1.52). isleOnly: they only go down over there.
+  154: { name: 'Tiki Statue', shape: 'model', model: 'tikiStatue', facing: true, price: 15, store: 'tiki', isleOnly: true, box: [0.2, 0, 0.2, 0.8, 1, 0.8] },
+  155: { name: 'Surfboard', shape: 'model', model: 'surfboard', facing: true, price: 12, store: 'tiki', isleOnly: true, box: [0.28, 0, 0.35, 0.72, 1, 0.65] },
+  156: { name: 'Sandcastle', shape: 'model', model: 'sandcastle', price: 8, store: 'tiki', isleOnly: true, box: [0.1, 0, 0.1, 0.9, 0.7, 0.9] },
+  157: { name: 'Pink Flamingo', shape: 'model', model: 'flamingo', facing: true, price: 10, store: 'tiki', isleOnly: true, box: [0.3, 0, 0.2, 0.7, 0.95, 0.8] },
+  158: { name: 'Treasure Chest', shape: 'model', model: 'treasureChest', facing: true, price: 25, store: 'tiki', isleOnly: true, box: [0.1, 0, 0.2, 0.9, 0.7, 0.8], light: { color: 0xffd54f, power: 0.5, range: 10, always: true, y: 0.6 } },
+  159: { name: 'Mini Volcano', shape: 'model', model: 'miniVolcano', price: 35, store: 'tiki', isleOnly: true, box: [0.08, 0, 0.08, 0.92, 0.8, 0.92], light: { color: 0xff6a2a, power: 0.9, range: 20, always: true, flicker: 0.2, y: 0.9 } },
 };
+export const isleOnly = v => !!BLOCKS[v & 255]?.isleOnly || !!BLOCKS[Math.floor(v / 65536) & 255]?.isleOnly;
 export const HOME_PUMP = 153;
 // Crops: how grown (0 seeds .. 3 ripe) and whether they've just been watered.
 export const CROP_RIPE = 3, CROP_WET = 4;
@@ -283,6 +291,13 @@ export const PICTURES = {
 // Things you buy with coins. Blocks have their price in BLOCKS; these are the other things.
 // `got` says where to find it once it's yours. Gear (`gear: true`) is something you wear: you put
 // it on and take it off in the 🎒 Gear part of the item menu, instead of holding it.
+// What you can have the city builders build (citycrew.js knows how): id → [name, icon, price].
+export const CITY_ORDERS = {
+  maze: ['Maze', '🌿', 15], wheel: ['Ferris Wheel', '🎡', 30], waterpark: ['Water Park', '🏊', 35], castle: ['Castle', '🏰', 40],
+  rocket: ['Rocket', '🚀', 40], dragon: ['Dragon', '🐉', 45], skyscraper: ['Skyscraper', '🏙️', 50],
+};
+// The stores that are only on Paradise Island (and only sell to you there).
+export const ISLE_STORES = ['tiki', 'coconut', 'cityhall'];
 export const SHOP_TOOLS = {
   jetpack: { name: 'Jetpack', price: 40, gear: true, about: 'Wear it and hold Space to blast off with rocket flames!', got: 'Put it on in 🎒 Gear (press E, then the 🎉 Fun tab).' },
   trail: { name: 'Rainbow Trail', price: 18, gear: true, about: 'Wear it and leave a trail of rainbow sparkles behind you.', got: 'Put it on in 🎒 Gear (press E, then the 🎉 Fun tab).' },
@@ -318,7 +333,7 @@ export const SHOP_TOOLS = {
   ride_chinook: { name: 'Your Own Chinook', price: 800, store: 'hangar', vehicle: 'chinook', again: true, about: '🚁🚁 A giant helicopter, all yours! Easy to fly. Walk inside, and bring your cars and family!', got: '' },
   ride_bmx: { name: 'Your Own BMX Bike', price: 35, store: 'sports', vehicle: 'bmx', again: true, about: '🚲 A BMX bike that\'s all yours (only you can ride it). Hit the ramps!', got: '' },
   ...Object.fromEntries(Object.entries(PREMIUM_HAIR).map(([style, price]) => [hairItem(style), { name: OPTION_LABELS[style], price, store: 'salon', hair: style, about: `✂️ A cool new hairdo: ${OPTION_LABELS[style]}!`, got: '💇 Your new hairdo is on! (Change it any time: 🎨 Customize.)' }])),
-  ...Object.fromEntries(Object.entries(FOODS).filter(([, f]) => f.store).map(([id, f]) => [foodItem(id), { name: f.name, price: f.price, store: f.store, again: true, food: id, about: `${f.icon} Fills you up (+${f.fill}). It goes in your lunchbox 🍱 till you eat it.`, got: '' }])),
+  ...Object.fromEntries(Object.entries(FOODS).filter(([, f]) => f.store).map(([id, f]) => [foodItem(id), { name: f.name, price: f.price, store: f.store, again: true, food: id, about: f.boost ? `${{ fast: '🏃💨 Run super fast', high: '🦘 Jump super high', both: '🏃💨🦘 Fast and bouncy' }[f.boost]} for a minute! (🏝️ only)` : `${f.icon} Fills you up (+${f.fill}). It goes in your lunchbox 🍱 till you eat it.`, got: '' }])),
   // Clothes, hats, faces and things to wear (since v1.13), from all round town: see WEAR in avatar.js.
   ...Object.fromEntries(Object.entries(WEAR).flatMap(([option, styles]) => Object.entries(styles).map(([style, [price, store, icon]]) => [wearItem(option, style), { name: OPTION_LABELS[style], price, store, wear: [option, style], about: `${icon} ${OPTION_LABELS[style]}! Put it on any time: 🎨 Customize.`, got: `${icon}✨ 🎨` }]))),
   mysterybox: { name: 'Mystery Box', price: 12, again: true, about: 'A surprise from one of the stores: something you don\'t have yet!', got: '' },
@@ -329,6 +344,11 @@ export const SHOP_TOOLS = {
   // (Since v1.42: your home land can be bigger, a step at a time. How many you have is `land` in
   // your wallet: see landMax in claims.js.)
   moreland: { name: 'More Land', price: 150, icon: '🏡', again: true, about: '🚩 ➡️ 🏡 Your home land can be bigger!', got: '' },
+  // The City Builders' Office on Paradise Island (since v1.52): what the builders put up next
+  // (city: see City.ask in citycrew.js), builders twice as fast for a while, and more island land.
+  ...Object.fromEntries(Object.entries(CITY_ORDERS).map(([id, [name, icon, price]]) => [`city_${id}`, { name: `Build a ${name}!`, price, store: 'cityhall', icon, again: true, city: id, about: `👷 ➡️ ${icon} The city builders build it, near you, right now!`, got: '' }])),
+  city_turbo: { name: 'Turbo Builders', price: 25, store: 'cityhall', icon: '⚡', again: true, city: 'turbo', about: '⚡👷⚡ Twice as fast for 3 minutes!', got: '' },
+  isleland: { name: 'More Island Land', price: 120, store: 'cityhall', icon: '🏝️', again: true, about: '🚩 ➡️ 🏝️ Your island land can be bigger!', got: '' },
   // Superpowers (since v1.19), at Captain Comet's Hero HQ on the town square: big things to save up for.
   teleport: { name: 'Teleport', price: 1000, store: 'heroes', icon: '✨', about: '✨ Click anywhere you can see, and ZAP: you\'re there!', got: "It's in your items (press E, 🎉 Fun tab). Hold it and click where to go! ✨" },
   lightning: { name: 'Lightning Speed', price: 1200, store: 'heroes', icon: '⚡', gear: true, about: '⚡ Run super, SUPER fast, with lightning at your feet!', got: 'Put it on in 🎒 Gear (press E, then the 🎉 Fun tab). ⚡' },
@@ -346,6 +366,8 @@ export const FOUND_GEAR = {
 export const GOLD_PAINT = 17;
 export const GOLD_HEX = '#d9a21b';
 export const SHOP_ABOUT = {
+  154: '🗿 Big, grumpy and very old. (🏝️ only)', 155: '🏄 Surf\'s up! (🏝️ only)', 156: '🏰 No tide can knock it down. (🏝️ only)',
+  157: '🦩 One leg is enough! (🏝️ only)', 158: '🏴‍☠️ Full of glowing gold! (🏝️ only)', 159: '🌋 Bubbling hot lava. (🏝️ only)',
   82: 'A sparkling block of pure diamond.', 83: 'Sit like royalty (right-click to sit).',
   84: 'A mirror ball that fills the room with party light.', 85: 'For the champion of BuildZone!',
   93: 'Warm, glowing and full of bubbles. Right-click to sit in it.',
@@ -383,6 +405,10 @@ export const STORES = {
   cinema: { name: 'Starlight Snacks', icon: '🍿', color: '#b71c1c', keeper: 'Ollie' },
   subway: { name: 'Subway Snacks', icon: '🍙', color: '#1e88e5', keeper: 'Min-ji' },
   threads: { name: 'Trendy Threads', icon: '👗', color: '#ab47bc', keeper: 'Bella' },
+  // On Paradise Island (since v1.52: buildMarket in isle.js).
+  tiki: { name: 'Tiki Treasures', icon: '🗿', color: '#ff7043', keeper: 'Nalu' },
+  coconut: { name: 'The Coconut Hut', icon: '🥥', color: '#26a69a', keeper: 'Lani' },
+  cityhall: { name: "City Builders' Office", icon: '🏗️', color: '#ffb300', keeper: 'Mika' },
 };
 export const storeOf = item => (typeof item === 'number' ? BLOCKS[item]?.store : SHOP_TOOLS[item]?.store) || 'luxe';
 // What's for sale, cheapest first: [item, price].

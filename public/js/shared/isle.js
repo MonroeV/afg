@@ -11,7 +11,7 @@ import { findBigSite } from './airport.js';
 
 const B = {
   black: 17, white: 12, concrete: 13, metal: 11, clear: 112, road: 22, line: 23, lineX: 55, sidewalk: 24, floor: 25, carpet: 35, door: 21, desk: 73, computer: 75,
-  chair: 60, plant: 67, light: 41, lantern: 45, gardenLight: 47, streetLamp: 46, green: 52, blue: 51, gate: 148, flowers: 27, leaves: 8, log: 7,
+  chair: 60, plant: 67, light: 41, lantern: 45, gardenLight: 47, streetLamp: 46, green: 52, blue: 51, gate: 148, flowers: 27, leaves: 8, log: 7, planks: 6, hay: 99,
 };
 const faceDir = (dx, dz) => (dz > 0 ? 0 : dx > 0 ? 1 : dz < 0 ? 2 : 3);
 
@@ -173,6 +173,64 @@ export function terminalLayers(place, isle) {
 export function terminalUV(p, x, z) {
   const dx = x - p.origin[0], dz = z - p.origin[1];
   return [dx * p.along[0] + dz * p.along[1], dx * p.away[0] + dz * p.away[1]];
+}
+
+// ---------- Paradise Market (since v1.52) ----------
+// Three little beach huts along the road by the airport, each a store of the island's own (see
+// STORES in blocks.js): a thatched roof, an open front, the counter, and somebody behind it.
+// They're the town's (nobody can build there). places: shop_tiki, shop_coconut, shop_cityhall.
+const HUT = { w: 11, d: 9 };
+const HUTS = [
+  ['tiki', '🗿 TIKI TREASURES', 32, [[154, 0], [157, 0], [155, 0], [158, 0]]],
+  ['coconut', '🥥 THE COCONUT HUT', 30, [[135, 0], [98, 0], [135, 0], [48, 0]]],
+  ['cityhall', "🏗️ CITY BUILDERS' OFFICE", 16, [[78, 0], [101, 0], [75, 0], [76, 0]]],
+];
+export function buildMarket({ get, set, canUse }) {
+  const made = { signs: [], places: {}, claims: [] }, z0 = TERMINAL_ROAD + 5, half = L / 2;
+  const free = x0 => {
+    for (let x = x0 - 1; x <= x0 + HUT.w; x++) for (let z = z0 - 1; z <= z0 + HUT.d; z++) {
+      if (offMap(x, z) || !canUse(x, z)) return false;
+      for (let y = 0; y < 8; y++) if (get(x, y, z)) return false;
+    }
+    return true;
+  };
+  // (Beside the airport, on either side, as near as there's room.)
+  const spots = [];
+  for (let k = 0; k < 46; k++) spots.push(Math.ceil(ISLE.cx + half + 4 + k * 2), Math.floor(ISLE.cx - half - 4 - HUT.w - k * 2));
+  for (const [store, title, trim, goods] of HUTS) {
+    const x0 = spots.find(x => !made.claims.some(c => x <= c.x1 + 3 && x + HUT.w >= c.x0 - 2) && free(x));
+    if (x0 === undefined) continue;
+    const plan = new Map(), put = (u, y, v, b) => plan.set(`${u},${y},${v}`, b), { w, d } = HUT;
+    for (let u = 0; u < w; u++) for (let v = 0; v < d; v++) put(u, 0, v, B.floor);
+    // Posts, a back wall, half walls at the sides, and the thatch (three steps up).
+    for (const u of [0, w - 1]) {
+      for (const v of [0, d - 1]) for (let y = 0; y < 4; y++) put(u, y, v, B.log);
+      for (let v = 1; v < d - 1; v++) put(u, 0, v, B.planks);
+    }
+    for (let u = 1; u < w - 1; u++) for (let y = 0; y < 4; y++) put(u, y, d - 1, y === 2 && u % 3 !== 2 ? trim : B.planks);
+    for (let i = 0; i < 3; i++) for (let u = i; u < w - i; u++) for (let v = i; v < d - i; v++) if (i === 2 || u < i + 2 || u > w - 3 - i || v < i + 2 || v > d - 3 - i) put(u, 4 + i, v, B.hay);
+    for (let u = 0; u < w; u++) put(u, 4, 0, trim);
+    // The counter, what they sell along the back, lights, and torches out front.
+    for (let u = 2; u < w - 2; u++) put(u, 0, 4, u === 2 || u === w - 3 ? B.log : B.planks);
+    put(w - 4, 1, 4, makeBlock(86, 2));
+    goods.forEach(([b], i) => put(1 + i * 2 + (i > 1 ? 2 : 0), 0, d - 2, stack(makeBlock(b, 2), B.floor)));
+    for (const u of [3, w - 4]) put(u, 3, 2, B.light);
+    for (const u of [2, w - 3]) put(u, 3, 6, B.light);
+    for (const u of [0, w - 1]) put(u, 0, 0, B.log);
+    const mid = (w - 1) / 2;
+    put(mid, 3, 0, trim);
+    for (const [k, b] of plan) {
+      const [u, y, v] = k.split(',').map(Number);
+      set(x0 + u, y, z0 + v, b);
+    }
+    set(x0 + mid, 3, z0 - 1, makeBlock(SIGN, 2));
+    made.signs.push([x0 + mid, 3, z0 - 1, title]);
+    for (const u of [1, w - 2]) set(x0 + u, 0, z0 - 1, 48);
+    const x = x0 + mid + 0.5, z = z0 + 5.5;
+    made.places[`shop_${store}`] = { x, y: 0, z, face: Math.PI, area: [x0 + mid - 1, z0 + 5, x0 + mid + 1, z0 + 5] };
+    made.claims.push({ owner: 'Paradise Market', key: `isle_${store}`, x0, z0: z0 - 1, x1: x0 + w - 1, z1: z0 + d - 1, createdAt: 0, permanent: true });
+  }
+  return made;
 }
 
 // ---------- The island ----------

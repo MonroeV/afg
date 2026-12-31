@@ -11,6 +11,7 @@ export const hungerSpeed = h => (h >= 50 ? 1 : SLOWEST + (1 - SLOWEST) * Math.ma
 
 // What there is to eat: its picture, name, how much it fills you (out of 100), and its price at
 // the store that sells it (`store`; none: you can only grow it, or get it some other way).
+export const ISLE_BOOST = 60;
 export const FOODS = {
   apple: { icon: '🍎', name: 'Apple', fill: 15, price: 1, store: 'grocery' },
   banana: { icon: '🍌', name: 'Banana', fill: 15, price: 1, store: 'grocery' },
@@ -50,6 +51,11 @@ export const FOODS = {
   bigpopcorn: { icon: '🍿', name: 'Big Popcorn', fill: 18, price: 2, store: 'cinema' },
   nachos: { icon: '🧀', name: 'Nachos', fill: 22, price: 2, store: 'cinema' },
   slushie: { icon: '🧊', name: 'Slushie', fill: 8, price: 1, store: 'cinema' },
+  // At the Coconut Hut on Paradise Island (since v1.52). boost: eaten over there, it gives you a
+  // power for a minute (ISLE_BOOST seconds): 'fast', 'high' (jumps), or 'both'.
+  smoothie: { icon: '🍹', name: 'Zoom Smoothie', fill: 20, price: 4, store: 'coconut', boost: 'fast' },
+  coconut: { icon: '🥥', name: 'Bouncy Coconut', fill: 20, price: 4, store: 'coconut', boost: 'high' },
+  pineapple: { icon: '🍍', name: 'Power Pineapple', fill: 30, price: 7, store: 'coconut', boost: 'both' },
   // At the snack stands down in the subway (since v1.11).
   kimbap: { icon: '🍙', name: 'Kimbap Roll', fill: 25, price: 2, store: 'subway' },
   bananamilk: { icon: '🍌', name: 'Banana Milk', fill: 12, price: 1, store: 'subway' },

@@ -26,7 +26,7 @@ import { buildHospital } from './hospital.js';
 import { buildSchool } from './school.js';
 import { buildMall } from './mall.js';
 import { buildCinema } from './cinema.js';
-import { buildIntlTerminal, buildIsle } from './isle.js';
+import { buildIntlTerminal, buildIsle, buildMarket } from './isle.js';
 import { MEADOW_BUILDERS, buildMeadowPaths, pavePath } from './meadows.js';
 import { buildMountain } from './mountain.js';
 import { buildLibrary } from './library.js';
@@ -735,9 +735,9 @@ export function generateWorld(seed = 2024) {
   // of the world comes out just as it did before.
   const landClaims = [...placeClaims, ...trainLine.claims, heliport?.claim].filter(Boolean), flyway = inApproach(places.airport);
   const intl = places.airport && buildIntlTerminal({ get: getB, set: put, near: [places.airport.x, places.airport.z], canUse: (x, z) => !claimAt(landClaims, x, z) && !flyway(x, z) && placed.every(c => Math.hypot(c.x - x, c.z - z) > 5) });
-  const isle = intl && buildIsle({ set: put });
+  const isle = intl && buildIsle({ set: put }), market = isle && buildMarket({ get: getB, set: put, canUse: (x, z) => !claimAt([isle.claim], x, z) && isle.cars.every(c => Math.hypot(c.x - x, c.z - z) > 4) });
   if (isle) {
-    Object.assign(places, intl.places, isle.places);
+    Object.assign(places, intl.places, isle.places, market.places);
     placed.push(...isle.cars);
   }
 
@@ -747,7 +747,7 @@ export function generateWorld(seed = 2024) {
     const [x, y, z] = k.split(',').map(Number);
     blocks.push([x, y, z, v]);
   }
-  return { blocks, cars: placed, places, claims: [...placeClaims, ...trainLine.claims, heliport?.claim, intl?.claim, isle?.claim].filter(Boolean), signs: [...(isle ? [...intl.signs, ...isle.signs] : []), ...meadows.flatMap(m => m.signs), ...posts.signs, ...fishing.signs, ...far.signs, ...(base?.signs || []), ...gas.signs, ...shops.signs, ...(weather?.signs || []), ...(buildPark?.signs || []), ...outer.signs, ...outerShops.signs, ...(church?.signs || []), ...(airport?.signs || []), ...(friendPark?.signs || []), ...(funLand?.signs || []), ...(zoo?.signs || []), ...(fireStation?.signs || []), ...(dealer?.signs || []), ...(farm?.signs || []), ...(raceway?.signs || []), ...(space?.signs || []), ...(stadium?.signs || []), ...(golf?.signs || []), ...(skatepark?.signs || []), ...(hospital?.signs || []), ...(school?.signs || []), ...(mall?.signs || []), ...(cinema?.signs || []), ...(castle?.signs || []), ...trainLine.signs, ...(library?.signs || []), ...(heliport?.signs || []), ...(hangar?.signs || [])] };
+  return { blocks, cars: placed, places, claims: [...placeClaims, ...trainLine.claims, heliport?.claim, intl?.claim, isle?.claim, ...(market?.claims || [])].filter(Boolean), signs: [...(isle ? [...intl.signs, ...isle.signs, ...market.signs] : []), ...meadows.flatMap(m => m.signs), ...posts.signs, ...fishing.signs, ...far.signs, ...(base?.signs || []), ...gas.signs, ...shops.signs, ...(weather?.signs || []), ...(buildPark?.signs || []), ...outer.signs, ...outerShops.signs, ...(church?.signs || []), ...(airport?.signs || []), ...(friendPark?.signs || []), ...(funLand?.signs || []), ...(zoo?.signs || []), ...(fireStation?.signs || []), ...(dealer?.signs || []), ...(farm?.signs || []), ...(raceway?.signs || []), ...(space?.signs || []), ...(stadium?.signs || []), ...(golf?.signs || []), ...(skatepark?.signs || []), ...(hospital?.signs || []), ...(school?.signs || []), ...(mall?.signs || []), ...(cinema?.signs || []), ...(castle?.signs || []), ...trainLine.signs, ...(library?.signs || []), ...(heliport?.signs || []), ...(hangar?.signs || [])] };
 }
 
 // Saved worlds from before the new lamps: put proper lamp heads on the town's street lamps

@@ -154,6 +154,8 @@ export class City {
     this.out = []; // changes to send
     this.sendT = 0;
     this.ids = 0;
+    this.orders = []; // what people have asked for (at the City Builders' Office): { what, lot }
+    this.turboT = 0; // seconds of building twice as fast left
     // (Nearest the airport first.)
     this.order = [...Array(COLS * ROWS).keys()].sort((a, b) => this.fromAirport(a) - this.fromAirport(b));
   }
@@ -222,6 +224,13 @@ export class City {
       else total += b.n;
     }
     const room = BUDGET - total;
+    // Something someone's asked for comes first (whatever's there makes way).
+    while (this.orders.length) {
+      const { what, lot } = this.orders.shift(), spot = [lot, ...this.order].find(l => !busy.has(l) && !this.handsOff(l) && !this.claimed(this.rectOf(String(l))));
+      if (spot === undefined) break;
+      const cells = this.draw(what, this.rectOf(String(spot)));
+      if (cells) return { ...this.job(String(spot), cells), asked: true };
+    }
     for (const lot of this.order) {
       if (busy.has(lot) || this.handsOff(lot)) continue;
       for (const spot of this.spotsIn(lot)) {
@@ -234,6 +243,40 @@ export class City {
     old.sort((a, b) => a[0] - b[0]);
     const spot = old[0][1];
     return this.plan(spot, room + this.built.get(spot).n);
+  }
+
+  // What somebody asked for (see CITY_ORDERS in blocks.js), as big as fits a whole lot.
+  draw(what, rect) {
+    const turn = pickOne([0, 1, 2, 3]) * Math.PI / 2;
+    if (what === 'maze') return park(rect, 'maze');
+    if (what === 'wheel') return fit(toyCells(BLUEPRINTS.wheel[0], 0, 0, 0, turn), rect);
+    const p = PLANS[what];
+    if (!p) return null;
+    for (const s of [2, 1, 0]) {
+      const opts = { s, wall: p.wall, trim: p.trim, glow: pickOne(GLOWS) };
+      if (p.floors) opts.floors = what === 'skyscraper' ? 14 : p.floors[1];
+      if (drawPlan(what, opts).cells.length > 8000) continue;
+      const cells = fit(planCells(what, opts, 0, 0, turn), rect);
+      if (cells) return cells;
+    }
+    return null;
+  }
+
+  // Someone's paid for one: at the free lot nearest them, by the crew that's done the least of
+  // what it's on. False: too many asked for already, or nowhere to put it.
+  ask(what, [px, , pz]) {
+    if (this.orders.length >= 3) return false;
+    const busy = new Set([...this.crews.map(c => c.job && parseInt(c.job.spot, 10)), ...this.orders.map(o => o.lot)]);
+    let lot = -1, best = Infinity;
+    for (const l of this.order) {
+      const r = this.rectOf(String(l)), d = Math.hypot((r[0] + r[2]) / 2 - px, (r[1] + r[3]) / 2 - pz);
+      if (d < best && !busy.has(l) && !this.handsOff(l) && !this.claimed(r) && this.draw(what, r)) [lot, best] = [l, d];
+    }
+    if (lot < 0) return false;
+    this.orders.push({ what, lot });
+    const left = c => (!c.job ? -1 : c.job.asked ? Infinity : c.job.stage === 'build' ? 1 + c.job.y : 0), crew = this.crews.slice().sort((a, b) => left(a) - left(b))[0];
+    if (crew && left(crew) < Infinity) this.drop(crew);
+    return true;
   }
 
   // Something for this spot, of not much more than `room` blocks.
@@ -250,6 +293,11 @@ export class City {
       }
     } else if (whole && room > 1500 && roll < 0.84) cells = fit(toyCells(BLUEPRINTS[pickOne(SIGHTS)][0], 0, 0, 0, pickOne([0, 1, 2, 3]) * Math.PI / 2), rect);
     cells ||= park(rect, pickOne(whole ? ['park', 'plaza', 'beach', 'maze'] : ['park', 'beach']));
+    return this.job(spot, cells);
+  }
+
+  job(spot, cells) {
+    const rect = this.rectOf(spot);
     cells = cells.filter(c => c[3] && c[1] >= 0 && c[1] <= WORLD.maxY);
     const levels = [];
     for (const c of cells) (levels[c[1]] ??= []).push(c);
@@ -265,6 +313,10 @@ export class City {
     }
     this.clock += dt;
     if (!this.crews.length) this.arrive();
+    if (this.turboT > 0) {
+      this.turboT -= dt;
+      for (const crew of this.crews) this.work(crew, dt); // (⚡ and again)
+    }
     for (const crew of this.crews) this.work(crew, dt);
     this.send(dt);
   }

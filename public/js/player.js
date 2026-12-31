@@ -164,7 +164,7 @@ export class Player {
       // (Skiing: see skiOn.)
     } else {
       // (Playing tag, noPowers: only how hungry you are counts, since v1.35. Fair for everyone.)
-      const boost = this.noPowers ? 1 : (this.lightning ? LIGHTNING_SPEED : this.sneakers ? SNEAKER_SPEED : 1) * (this.hurtMul ?? 1) * (this.explorerBoots ? 1.1 : 1) * (this.size < 1 ? 0.6 : this.size > 1 ? 1.4 : 1);
+      const boost = this.noPowers ? 1 : (this.lightning ? LIGHTNING_SPEED : this.sneakers || this.isleFast ? SNEAKER_SPEED : 1) * (this.hurtMul ?? 1) * (this.explorerBoots ? 1.1 : 1) * (this.size < 1 ? 0.6 : this.size > 1 ? 1.4 : 1);
       const speed = (this.crouching ? CROUCH_SPEED : this.sprinting ? SPRINT_SPEED : WALK_SPEED) * (this.hungerMul ?? 1) * boost; // (tiny: little steps; ginormous: big strides; hungry: a bit slower; explorer's boots: a bit faster)
       // Less control in the air, and almost none while flying out of a cannon (a jetpack
       // steers better).
@@ -177,7 +177,7 @@ export class Player {
       this.vel.x += (wish.x * speed + this.boost.x * push - this.vel.x) * k;
       this.vel.z += (wish.z * speed + this.boost.z * push - this.vel.z) * k;
       if (keys.has('Space') && this.onGround) {
-        this.vel.y = this.noPowers ? JUMP_SPEED : (this.sneakers ? SNEAKER_JUMP : this.moonBoots ? MOON_JUMP : JUMP_SPEED) * (this.size > 1 ? 1.3 : 1); // (ginormous: big jumps)
+        this.vel.y = this.noPowers ? JUMP_SPEED : (this.sneakers || this.isleHigh ? SNEAKER_JUMP : this.moonBoots ? MOON_JUMP : JUMP_SPEED) * (this.size > 1 ? 1.3 : 1); // (ginormous: big jumps)
         this.onGround = false;
       }
     }
