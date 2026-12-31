@@ -20,6 +20,7 @@ import { inZone } from './secretbase.js';
 import { RESIDENTS } from './residents.js';
 import { Outings, SHOPPERS, worldRope } from './outings.js';
 import { LINES as GUARD_LINES } from './guardlines.js';
+import { AIR_STAFF, sideOf } from './airline.js';
 
 export const NPC_ACT = { idle: 0, walk: 1, wave: 2, dance: 3, pet: 4, cheer: 5, build: 6 }; // (build: one swing of the arm)
 // How they're settled (as well as what they're doing): sitting, lying in bed, reading a book.
@@ -695,7 +696,7 @@ export class NpcCrew {
     this.noSkye = this.noSkye || []; // [x0, z0, x1, z1]: land whose bodyguards keep Skye (the reporter) out
     this.zone = places?.base?.zone || null; // the Secret Agency's base: clearance only
     this.familySig = null; // (families come back in a moment: see syncFamilies)
-    for (const def of NPCS) {
+    for (const def of [...NPCS, ...AIR_STAFF]) {
       // (Since v1.19 the town square has Captain Comet's Hero HQ, Dash the courier and Inspector Ivy.)
       const square = { heroes: [5.5, -5.5, 2.356], courier: [6.5, 2.5, -1.571], detective: [-6.5, 2.5, 1.571] }[def.place];
       const place = square ? { x: square[0], y: 0, z: square[1], face: square[2], area: [-7, -7, 7, 7] }
@@ -1540,6 +1541,8 @@ export class NpcCrew {
     if (n.def.foreman) {
       this.say(n, '👷🏠🏰🏙️');
       c.send({ t: 'builders_open' });
+    } else if (n.def.air) {
+      this.say(n, this.room.air.talk(c, n.def.air), true); // (the airport: see airline.js)
     } else if (n.def.store) {
       this.say(n, n.def.store === 'luxe' ? pickOne([`Take a look, ${c.name}! ✨`, 'Everything sparkles here! 💎', 'What catches your eye? 🛍️']) : pickOne([`Have a look, ${c.name}! 🛍️`, 'What would you like? 😊']), true);
       c.send({ t: 'shop_open', store: n.def.store });
@@ -1630,6 +1633,7 @@ export class NpcCrew {
       n.action = NPC_ACT.idle;
       return;
     }
+    if (c.region === 'air') return; // (on an airliner: they catch up when it lands)
     const [px, py, pz] = c.pos;
     const dx = px - n.pos[0], dz = pz - n.pos[2], d = Math.hypot(dx, dz), dy = py - n.pos[1];
     const near = n.def.pal ? 2.2 : 2.2 + (Math.abs(n.id) % 8) * 0.5; // (a whole family: not all in one spot)
@@ -1688,6 +1692,18 @@ export class NpcCrew {
     return k;
   }
 
+  // Off the airliner: whoever's along with someone (their family, their best friend) is too.
+  flewWith(c) {
+    let k = 0;
+    for (const n of this.list) {
+      if (n.follow !== c.id) continue;
+      const side = (k % 2 ? 1 : -1) * (1.5 + (k >> 1));
+      n.pos = this.findStand(c.pos[0] + side, c.pos[1], c.pos[2] + 1, n.def) || c.pos.slice(0, 3);
+      Object.assign(n, { ride: 0, stuckT: 0, trip: null, path: null, pose: 0 });
+      k++;
+    }
+  }
+
   // How many of their family are out with them.
   alongWith(c) {
     let k = 0;
@@ -1700,7 +1716,7 @@ export class NpcCrew {
     const key = nameKey(c.name);
     let k = 0;
     for (const n of this.list) {
-      if (n.def.home !== key || n.game) continue;
+      if (n.def.home !== key || n.game || sideOf(n.pos[0]) !== sideOf(c.pos[0])) continue; // (not from over the sea)
       k++;
       if (n.follow) continue;
       if (n.jump) {
@@ -1848,6 +1864,7 @@ export class NpcCrew {
     n.pose = 0;
     n.action = NPC_ACT.idle;
     if (!n.before) return;
+    if (sideOf(n.pos[0]) === 'isle') n.pos = n.before.pos.slice(); // (from Paradise Island: the next flight home)
     if (roped && n.pos[1] > 2.5) return this.letGo(n);
     const [x, y, z] = n.pos;
     if (y > 2.5 && !this.homeMaps?.get(n.nav.key)?.map.nodes.has(cellKey(...this.cellOf(n)))) {
@@ -1884,6 +1901,7 @@ export class NpcCrew {
   followFamily(n, dt, now) {
     const c = this.room.clients.get(n.follow);
     if (!c?.joined) return this.sendBack(n);
+    if (c.region === 'air') return; // (on an airliner: they catch up when it lands)
     const v = this.room.vehicles.get(c.car || c.inside) || null;
     if (now > n.chatAt) {
       n.chatAt = now + (40 + Math.random() * 60) * SECOND;
@@ -2007,7 +2025,8 @@ export class NpcCrew {
 
   // Someone just visiting (a passenger waiting for a ride, or just dropped off: see fares.js),
   // standing at `at`. life: seconds until they leave (0: until removeVisitor).
-  addVisitor(def, at, life = 0) {
+  // quiet: don't tell everybody yet (more are coming: tellAll does).
+  addVisitor(def, at, life = 0, quiet = false) {
     const home = def.builder ? at.slice() : this.findStand(at[0], at[1], at[2], def); // (builders fly)
     if (!home) return null;
     const [hx, , hz] = home;
@@ -2018,8 +2037,12 @@ export class NpcCrew {
     };
     this.list = this.list.filter(o => o.id !== n.id);
     this.list.push(n);
-    this.room.broadcast({ t: 'npcs', list: this.info() });
+    if (!quiet) this.tellAll();
     return n;
+  }
+
+  tellAll() {
+    this.room.broadcast({ t: 'npcs', list: this.info() });
   }
 
   removeVisitor(n) {

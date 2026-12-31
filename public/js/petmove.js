@@ -2,7 +2,7 @@
 // block, jumping down a few, climbing ladders), and move along it with gravity and
 // collisions, so they never walk through walls, railings, closed doors or cars.
 import * as THREE from 'three';
-import { WORLD, BLOCKS, blockId, shapeOf, itemOf, railMask } from './shared/blocks.js';
+import { WORLD, offMap, BLOCKS, blockId, shapeOf, itemOf, railMask } from './shared/blocks.js';
 
 const HW = 0.2; // half the pet's width
 const HEIGHT = 0.6;
@@ -47,7 +47,7 @@ export class PetNav {
   }
 
   inside(x, y, z) {
-    return y >= -1 && y < WORLD.maxY && x >= WORLD.min && x <= WORLD.max && z >= WORLD.min && z <= WORLD.max;
+    return y >= -1 && y < WORLD.maxY && !offMap(x, z);
   }
 
   // Room for a pet's body in the middle of this cell? (An open door or a railing along the

@@ -4,7 +4,7 @@
 // left, not a finished build) that nobody's touched for STRAY_AFTER fades, a block at a time from
 // the top, back to how the map was (empty). Never with anyone nearby, never on anyone's land
 // (claiming land keeps everything on it), and never big builds.
-import { blockKey, blockId, shapeOf, isFlower, isCrop, BLOCKS, carryPaint, inBounds } from './blocks.js';
+import { ISLE_SIDE, blockKey, blockId, shapeOf, isFlower, isCrop, BLOCKS, carryPaint, inBounds } from './blocks.js';
 import { claimAt } from './claims.js';
 
 export const STRAY_AFTER = 3 * 24 * 60 * 60 * 1000; // untouched this long (real time)
@@ -25,6 +25,7 @@ export class Strays {
   // A block was put down (or taken away) by someone.
   note(x, y, z, b) {
     const k = blockKey(x, y, z), room = this.room;
+    if (x > ISLE_SIDE) return room.city?.touched(x, z, b); // (Paradise Island: the city builders see to it)
     if (!b || y < 0) return void this.map.delete(k);
     if (room.original?.has(k) || claimAt(room.claims, x, z) || isCrop(b) || isFlower(b)) return void this.map.delete(k);
     this.map.set(k, Date.now());

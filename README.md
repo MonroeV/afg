@@ -326,6 +326,28 @@ customize your character, drive cars, build anything and play with friends.
   (walls hide it: you have to go looking). Each player finds each one once (`shared/secrets.js`,
   `secretsui.js`). Since v1.1 there are two more on Misty Mountain: its snowy peak, and the cave
   behind the waterfall.
+- **🏝️ Paradise Island, and flights to it** (since v1.49): an island far out at sea. The only way
+  there (or back) is by airliner.
+  - **BuildZone International** 🛫 (🛫 Flights on the map, by the airport) works like a real
+    airport. Follow the red carpet and the bouncing marker, and right-click whoever's there:
+    🎫 check-in (your first time, you get your very own passport), 🛂 passport control, 🎒 security
+    (your bag goes through the x-ray, and the arch buzzes if you skip it), then the gate ✈️. It's
+    free. The doors stay open a few seconds, so friends can catch the same flight.
+  - **The flight** takes about a minute and a half: takeoff, clouds going by the window, and a
+    little movie on the screens (Pip the Little Cloud). The flight attendants bring the cart round:
+    pick a meal (1 to 6, or scroll and click, or tap) and your food bar fills right up. If you
+    don't pick, they choose for you.
+  - At the other end, Arrivals 📘 stamps your passport (10 🪙 for your first stamp from each airport).
+  - **The city builds itself.** Twelve city builders put up roads, houses, castles, skyscrapers,
+    rockets, parks and mazes on any land that's nobody's, three or four blocks at a time. When it's
+    full, they take the oldest things down and build something new. They work while somebody's on
+    the island, or on the way there.
+  - **Land there is extra**: plant your Land Flag for up to 18 × 18 blocks, besides your home and
+    vacation land. The builders never touch it, and it's yours until you give it up. If they'd already built
+    something there, it's yours too. Anything you build on land you haven't claimed is left alone for
+    about 10 minutes, then it's fair game: claim it to keep it!
+  - You can't dig on the island, there's no gas truck, and teleporters only link up with others on
+    the same side of the sea.
 - **🧸 Little Kid Mode: earning and spending coins** (since v1.48):
   - Look at a person, a till, a gas pump, a pizza oven, a ripe crop or a castle treasure and press
     Space or E, right-click it, or tap ✋. Shops open, jobs start, and the 📋 job arrow shows.
@@ -1969,6 +1991,8 @@ public/
     farmanimals.js     The farm's animals (cows, horses, sheep, pigs, hens) and the windmill's sails
     kartui.js          Thunder Raceway's start lights, the Best Laps board and your lap time
     rocketui.js        The Space Center's rocket: countdown, liftoff, the ride to space, parachutes; museum planets
+    airlineui.js       The airport and the flights to Paradise Island: passport, x-ray, the airliners, the cabin, the crew
+    airmovie.js        The movie on the plane, and its tune
     stadiumui.js       The stadium's giant ball (and kicking it), the scoreboard and the cheering crowd
     cinemaui.js        The cinema's giant screen (the TV channels, big) and its marquee
     sitcom.js          The Blocksons: the sitcom on the cinema's screen (cast, sets, script) and the sitcoms' sound
@@ -2061,6 +2085,9 @@ public/
       farm.js          Sunny Acres Farm: fields, barn, silo, windmill, farmhouse, pastures, farm stand, tractors
       karts.js         Thunder Raceway: the track (a smooth curve), curbs, tire walls, pits, grandstand, karts
       space.js         The Space Center: launch pad, tower, Mission Control, museum, landing zone; the flight's timing
+      isle.js          Paradise Island and both its airports: the buildings, the city's lots and roads
+      airline.js       The flights: check-in to gate, who's aboard, meals, stamps; which side of the sea you're on
+      citycrew.js      The city builders on Paradise Island: what they build next, and building it
       stadium.js       The stadium: field, goals, stands, floodlights; the giant ball's physics (stepBall)
       minigolf.js      Putt Putt Paradise: the nine holes (lanes, par, windmill, pond, bumpers, loop, castle)
       skatepark.js     Ramp City Skate Park: kickers, fun box, half-pipe, quarter pipes, rails, boards and bikes

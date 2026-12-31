@@ -63,7 +63,7 @@ const boxAt = (w, h, d, x, y, z, rx = 0, rz = 0) => new THREE.BoxGeometry(w, h, 
 
 // ---------- Faces (drawn on a 16x16 pixel grid) ----------
 
-function drawFace(ctx, look) {
+export function drawFace(ctx, look) {
   const S = 4; // pixels per grid cell on a 64x64 canvas
   const px = (x, y, color, w = 1, h = 1) => {
     ctx.fillStyle = color;

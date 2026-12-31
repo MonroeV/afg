@@ -11,7 +11,7 @@
 // Finding the way: one search from where the truck is, along every road there is, some of it
 // each tick (so it never holds the game up, even on the Pi). It finds the way to every stop at
 // once, and, for a pump it can't get to, the nearest it could get.
-import { WORLD, HOME_PUMP, blockId, itemOf, floorOf } from './blocks.js';
+import { WORLD, ISLE_SIDE, HOME_PUMP, blockId, itemOf, floorOf } from './blocks.js';
 import { claimAt, nameKey } from './claims.js';
 
 export const HOME_TANKS = 3; // full tanks a home pump holds
@@ -235,6 +235,7 @@ export class GasTrucks {
 
   // May this player put a pump here? On their own land, one on each. Null if so, or why not.
   whyNot(client, x, y, z) {
+    if (x > ISLE_SIDE) return '🏝️⛽🚫'; // (the gas truck can't get there)
     const land = claimAt(this.room.claims, x, z);
     if (land?.key !== nameKey(client.name)) return '⛽🏡 A gas pump goes on your own land (home or vacation).';
     for (const p of this.pumps.values()) if ((p.x !== x || p.y !== y || p.z !== z) && this.isPump(p.x, p.y, p.z) && claimAt(this.room.claims, p.x, p.z) === land) return '⛽ 1 🏡';

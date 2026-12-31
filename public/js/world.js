@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { lampLit } from './lightpools.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
-  BLOCKS, WORLD, PAINT_COLORS, blockKey, blockId, blockMeta, paintOf, withPaint, makeBlock, shapeOf, isSolidBlock, doorBox,
+  BLOCKS, WORLD, ISLE_SIDE, offMap, PAINT_COLORS, blockKey, blockId, blockMeta, paintOf, withPaint, makeBlock, shapeOf, isSolidBlock, doorBox,
   railBoxes, railMask, isSmallProp, itemOf, floorOf, carryPaint, rgbToHex, switchable, lightOff, liftRole, DOOR_OPEN, DOOR_TOP, BED_FOOT, isDeepWaterValue,
 } from './shared/blocks.js';
 import { modelGeometry, modelMaterials, fewerParts } from './models.js';
@@ -398,7 +398,7 @@ export class World {
 
   isSolid(x, y, z) {
     if (y < 0) return !this.openBelow(x, y, z) || isSolidBlock(this.get(x, y, z));
-    if (x < WORLD.min || x > WORLD.max || z < WORLD.min || z > WORLD.max) return true;
+    if (offMap(x, z)) return true;
     return isSolidBlock(this.get(x, y, z));
   }
 
@@ -410,7 +410,7 @@ export class World {
 
   // Adds the collision boxes of one cell to `out` as [minX, minY, minZ, maxX, maxY, maxZ].
   cellBoxes(x, y, z, out) {
-    if ((y < 0 && !this.openBelow(x, y, z)) || x < WORLD.min || x > WORLD.max || z < WORLD.min || z > WORLD.max) {
+    if ((y < 0 && !this.openBelow(x, y, z)) || offMap(x, z)) {
       out.push([x, y, z, x + 1, y + 1, z + 1]);
       return;
     }
@@ -546,7 +546,7 @@ export class World {
     const old = this.blocks.get(k) || 0;
     if (old === v) return false;
     // (Water on the ground: deep enough to swim in. The ground's lake beds follow these.)
-    if (y === 0 && isDeepWaterValue(old) !== isDeepWaterValue(v)) {
+    if (y === 0 && x < ISLE_SIDE && isDeepWaterValue(old) !== isDeepWaterValue(v)) { // (the island's water is all shallow)
       const wk = `${x},${z}`;
       if (isDeepWaterValue(v)) this.water.add(wk);
       else this.water.delete(wk);
@@ -861,7 +861,7 @@ export class World {
   // ---------- Buried blocks ----------
 
   isBuried(x, y, z) {
-    if (x <= WORLD.min || x >= WORLD.max || z <= WORLD.min || z >= WORLD.max) return false;
+    if (x <= WORLD.min || x === WORLD.max || z <= WORLD.min || z >= WORLD.max) return false;
     const below = y > 0 ? opaque(this.blocks.get(blockKey(x, y - 1, z))) : y === 0 ? !this.holes.has(`${x},${z}`) || opaque(this.blocks.get(blockKey(x, -1, z))) : false;
     if (!below) return false;
     for (const [dx, dy, dz] of SIX) if (dy >= 0 && !opaque(this.blocks.get(blockKey(x + dx, y + dy, z + dz)))) return false;
@@ -1079,7 +1079,7 @@ export class World {
           place: [x + normal[0], y + normal[1], z + normal[2]], distance: t, point: origin.clone().addScaledVector(dir, t),
         };
       }
-      if (x < WORLD.min || x > WORLD.max || z < WORLD.min || z > WORLD.max) return null;
+      if (offMap(x, z)) return null;
       const v = this.get(x, y, z);
       if (v && (shapeOf(v) !== 'cube' || floorOf(v))) {
         // Thin things only fill part of their cell: you can point (and click) past them.

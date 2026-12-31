@@ -2,7 +2,7 @@
 // the bedrock, and the soft force field around the edge of the world.
 import * as THREE from 'three';
 import { lampLit } from './lightpools.js';
-import { WORLD, SNOW_LINE, WATER_DEPTH } from './shared/blocks.js';
+import { WORLD, ISLE, ISLE_SIDE, SNOW_LINE, WATER_DEPTH, isleEdge } from './shared/blocks.js';
 import { TUNNEL_TOP, TUNNEL_BOTTOM, tunnelKey, earthAt, SUBWAY, SUBWAY_PORTALS, HANGAR } from './shared/underground.js';
 
 // The six sides of an underground cell: the direction to the neighbor, and the face's corners
@@ -80,6 +80,71 @@ export class Ground {
     this.bankMeshes = [];
     this.bankCapacity = 0;
     this.buildBottom(textures);
+    this.buildIsle(textures);
+  }
+
+  // Paradise Island (since v1.49; the blocks on it: shared/isle.js), far out in the sea: grass, a
+  // sandy beach all round that slopes down into the water, and the sea as far as you can see.
+  // Two meshes, drawn only when you're over there (see showIsle).
+  buildIsle(textures) {
+    this.isle = new THREE.Group();
+    this.isle.visible = false;
+    const span = ISLE.size + 60, geo = new THREE.PlaneGeometry(span, span, 126, 126).rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position, shore = new Float32Array(pos.count), uv = geo.attributes.uv;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i) + ISLE.cx, z = pos.getZ(i) + ISLE.cz, e = isleEdge(x, z);
+      pos.setY(i, -2.2 * Math.min(1, Math.max(0, (e - 0.94) / 0.35)));
+      shore[i] = Math.min(2, e);
+      uv.setXY(i, x, -z);
+    }
+    geo.setAttribute('shore', new THREE.BufferAttribute(shore, 1));
+    geo.computeVertexNormals();
+    const tile = t => {
+      const c = t.clone();
+      c.needsUpdate = true;
+      return c;
+    };
+    // (Hazy far out, but it's still an island in the sea, all the way to the horizon.)
+    const hazy = shader => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', THREE.ShaderChunk.fog_fragment.replace('fogColor, fogFactor', 'fogColor, fogFactor * 0.5'));
+    };
+    const sand = tile(textures.sand.map), material = new THREE.MeshStandardMaterial({ map: tile(textures.grass_top.map), normalMap: tile(textures.grass_top.normalMap), roughness: 0.95 });
+    material.onBeforeCompile = shader => {
+      shader.uniforms.sandMap = { value: sand };
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float shore;\nvarying float vShore;\nvarying vec2 vGround;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShore = shore;\nvGround = (modelMatrix * vec4(transformed, 1.0)).xz;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vShore;\nvarying vec2 vGround;\nuniform sampler2D sandMap;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          float big = sin(vGround.x * 0.07) * cos(vGround.y * 0.05) * 0.5 + sin(vGround.x * 0.023 + vGround.y * 0.031) * 0.5;
+          diffuseColor.rgb *= 0.92 + big * 0.1;
+          float beach = smoothstep(0.7, 0.8, vShore + sin(vGround.x * 0.3) * cos(vGround.y * 0.27) * 0.03);
+          vec3 sandy = texture2D(sandMap, vMapUv).rgb * mix(1.08, 0.62, smoothstep(0.93, 1.04, vShore)); // (wet, by the water)
+          diffuseColor.rgb = mix(diffuseColor.rgb, sandy, beach);`);
+      lampLit(shader);
+      hazy(shader);
+    };
+    const land = new THREE.Mesh(geo, material);
+    land.position.set(ISLE.cx, 0, ISLE.cz);
+    land.receiveShadow = true;
+    const wide = 1800, waves = textures.water?.normalMap ? tile(textures.water.normalMap) : null;
+    if (waves) waves.repeat.set(wide / 6, wide / 6);
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(wide, wide).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x35a9cf, roughness: 0.22, metalness: 0.1, normalMap: waves, transparent: true, opacity: 0.9 }));
+    sea.position.set(ISLE.cx, -0.5, ISLE.cz);
+    sea.material.onBeforeCompile = hazy;
+    this.waves = waves;
+    this.isle.add(land, sea);
+    this.scene.add(this.isle);
+  }
+
+  // (Every frame: x is where the camera is.)
+  showIsle(x, dt) {
+    this.isle.visible = x > ISLE_SIDE;
+    this.plane.visible = this.bottom.visible = !this.isle.visible; // (the main world's a long way off)
+    if (!this.isle.visible || !this.waves) return;
+    this.waves.offset.x = (this.waves.offset.x + dt * 0.12) % 1;
+    this.waves.offset.y = (this.waves.offset.y + dt * 0.07) % 1;
   }
 
   setTunnels(set) {

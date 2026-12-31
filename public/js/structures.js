@@ -1,10 +1,12 @@
 // Special things you can make by arranging blocks in a pattern (see the Build Book).
 // Every player's game spots these patterns by itself, so no server work is needed.
-import { blockId, blockKey, blockMeta, BED_FOOT } from './shared/blocks.js';
+import { BLOCKS, ISLE_SIDE, blockId, itemOf, blockKey, blockMeta, BED_FOOT } from './shared/blocks.js';
 
 const B = { concrete: 13, log: 7, cobble: 4, lamp: 18, rainbow: 28, metal: 11, black: 17, water: 36, marble: 12, tiles: 20, bounce: 19, glass: 9, bed: 64, planks: 6, lantern: 45, stone: 3, red: 14, yellow: 16, sky: 31, orange: 32, snow: 87 };
 const TYPES = ['bed', 'trampoline', 'campfire', 'teleporter', 'cannon', 'fountain', 'tv', 'disco', 'swing', 'zipline', 'hoop', 'balloon', 'rocket', 'volcano', 'fishtank', 'carousel', 'well', 'rainbow', 'snowman'];
 const PAINTS = new Set([14, 15, 16, 17, 29, 30, 31, 32, 33, 34]);
+const ANCHORS = new Set([B.concrete, B.bounce, B.log, B.lamp, B.metal, B.water, B.glass, B.bed, B.lantern, B.orange, B.rainbow, B.snow]); // (each one's found from one of these)
+const PARTS = new Set([...Object.values(B), ...PAINTS]); // everything they're made of
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const AROUND = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
@@ -36,6 +38,9 @@ export class Structures {
   constructor(world) {
     this.world = world;
     this.list = new Map(); // "type:x,y,z" -> { type, x, y, z, ... }
+    this.queue = []; // (the city builders' changes, still to look at: x, y, z each)
+    this.stale = false;
+    this.drainT = 0;
   }
 
   id(x, y, z) {
@@ -173,12 +178,45 @@ export class Structures {
     this.version = (this.version || 0) + 1;
   }
 
+  // The city builders on Paradise Island (since v1.49) change dozens of blocks a second, all the
+  // time. Those wait in a queue (only the ones that could be part of something), and drain looks
+  // at a few each frame.
+  later(x, y, z, old, v) {
+    if (BLOCKS[blockId(itemOf(old))]?.light || BLOCKS[blockId(itemOf(v))]?.light) this.stale = true;
+    if (PARTS.has(blockId(old)) || PARTS.has(blockId(v))) this.queue.push(x, y, z);
+  }
+
+  drain(dt) {
+    if (this.queue.length > 12000) return this.scan(); // (heaps at once: just look at everything)
+    for (let n = Math.min(10, Math.ceil(this.queue.length / 180)); n > 0; n--) {
+      const z = this.queue.pop(), y = this.queue.pop(), x = this.queue.pop();
+      // (Something here before that isn't whole any more?)
+      for (const [k, s] of this.list) {
+        if (Math.abs(s.x - x) > 4 || Math.abs(s.z - z) > 4 || Math.abs(s.y - y) > 4 || this.detect(s.x, s.y, s.z)?.type === s.type) continue;
+        this.list.delete(k);
+        this.stale = true;
+      }
+      for (let dx = -4; dx <= 4; dx++) for (let dy = -4; dy <= 3; dy++) for (let dz = -4; dz <= 4; dz++) {
+        if (!ANCHORS.has(this.id(x + dx, y + dy, z + dz))) continue;
+        const s = this.detect(x + dx, y + dy, z + dz), k = s && `${s.type}:${blockKey(s.x, s.y, s.z)}`;
+        if (!s || this.list.has(k)) continue;
+        this.list.set(k, s);
+        this.stale = true;
+      }
+    }
+    // (Lamps and the rest are looked for again whenever the version changes: not too often.)
+    if ((this.drainT -= dt) > 0 || !this.stale) return;
+    this.drainT = 3;
+    this.stale = false;
+    this.version = (this.version || 0) + 1;
+  }
+
   scan() {
+    this.queue.length = 0;
     this.version = (this.version || 0) + 1;
     this.list.clear();
-    const anchors = new Set([B.concrete, B.bounce, B.log, B.lamp, B.metal, B.water, B.glass, B.bed, B.lantern, B.orange, B.rainbow, B.snow]);
     for (const [k, v] of this.world.blocks) {
-      if (!anchors.has(blockId(v))) continue;
+      if (!ANCHORS.has(blockId(v))) continue;
       const [x, y, z] = k.split(',').map(Number);
       // (The list was just emptied: nothing to take off it first, as recheck would. Since
       // v1.24: that was most of the time this took, joining.)
@@ -227,7 +265,8 @@ export class Structures {
 
   // The teleporter after this one (in a fixed order, so everyone agrees).
   nextTeleporter(from) {
-    const all = this.ofType('teleporter').sort((a, b) => a.x - b.x || a.z - b.z || a.y - b.y);
+    // (Paradise Island's only go round the island.)
+    const all = this.ofType('teleporter').filter(t => (t.x > ISLE_SIDE) === (from.x > ISLE_SIDE)).sort((a, b) => a.x - b.x || a.z - b.z || a.y - b.y);
     if (all.length < 2) return null;
     const i = all.findIndex(t => t.x === from.x && t.y === from.y && t.z === from.z);
     return all[(i + 1) % all.length];

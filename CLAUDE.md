@@ -77,6 +77,10 @@ build step: plain ES modules in `public/js`. Rules shared by the server and the 
   - Settings are kept in localStorage `buildzone`.
 - **Places:** each has a builder in `shared/<place>.js`. It's called from `generateWorld`
   (deterministic) and, for saved worlds, from an `upgradeToN` using the same free-land checks.
+- **Paradise Island** (x from 1000 to 1319; `ISLE`, `offMap` in `blocks.js`): `shared/isle.js`,
+  `airline.js` (`client.region`: `main`, `isle` or `air`), `citycrew.js`; `airlineui.js` in the
+  browser. The city builders replace anything there that isn't on claimed land. Test for the edge
+  of the world with `offMap(x, z)`, not `WORLD.min`/`max`.
 - **Vehicles:**
   - `shared/vehicles.js` holds the specs;
   - `cars.js` builds the models (`buildCarModel`) and handles driving (`drive` → `driveCar`, `fly`, `flyEasy`,

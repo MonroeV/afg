@@ -1,7 +1,7 @@
 // Cars you can spawn, drive and share with other players.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BLOCKS, blockId, blockMeta, itemOf, floorOf, isWaterBlock, isSolidBlock, WORLD } from './shared/blocks.js';
+import { BLOCKS, blockId, blockMeta, itemOf, floorOf, isWaterBlock, isSolidBlock, WORLD, ISLE_SIDE, offMap } from './shared/blocks.js';
 import { BORE_SLOPE, TUNNEL_TOP, TUNNEL_BOTTOM, borable, earthAt } from './shared/underground.js';
 import { PlayClock, Track } from './smooth.js';
 import { VEHICLES, MAX_HP, SMOKE_HP, FIRE_HP, PERSON_MASS, outlinePoints, rotorPoints, vehicleBlocked, toWorld, afloat, findVehicleSpot } from './shared/vehicles.js';
@@ -2650,7 +2650,7 @@ export class Cars {
   // whose land it is; cars.onBore(cells) hears what it dug.
   boreCell(x, y, z) {
     const w = this.world;
-    if (x < WORLD.min || x > WORLD.max || z < WORLD.min || z > WORLD.max) return BORE_STOP;
+    if (offMap(x, z) || x > ISLE_SIDE) return BORE_STOP;
     if (y >= 0) return w.vehicleSolid(x, y, z) ? BORE_STOP : BORE_OPEN;
     if (w.openBelow(x, y, z)) return isSolidBlock(w.get(x, y, z)) ? BORE_STOP : BORE_OPEN;
     if (!w.digger || !this.canDig?.(x, z) || !borable((a, b, c) => w.get(a, b, c), x, y, z)) return BORE_STOP;

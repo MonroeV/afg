@@ -1,7 +1,7 @@
 // BuildZone: game setup, input and the main loop.
 import * as THREE from 'three';
 import {
-  BLOCKS, WORLD, inBounds, blockId, blockMeta, shapeOf, isReplaceable, makeBlock, doorFacingFromYaw, paintOf, withPaint,
+  BLOCKS, WORLD, ISLE_SIDE, offMap, inBounds, blockId, blockMeta, shapeOf, isReplaceable, makeBlock, doorFacingFromYaw, paintOf, withPaint,
   railMask, railBoxes, nearestRailEdge, canHoldItem, stack, itemOf, floorOf, turnLine, blockKey, faceIndex, hexToRgb,
   switchable, lightOff, toggleLight, setDoorOpen, isWaterBlock, facingTowards,
   PAINT_COLORS, PAINT_NAMES, DOOR_OPEN, DOOR_TOP, BED_FOOT, NOTE_NAMES, NOTE_FREQS, PICTURES, isSnowyAt, SNOW_LINE, SIGN, SIGN_LENGTH,
@@ -39,12 +39,13 @@ import { Network } from './network.js';
 import { Avatar, Avatars, FLAG } from './avatars.js';
 import { Cars, SEAT_SCALE, planeFlight, inHangar } from './cars.js';
 import { MAX_HP, FIRE_HP, SMOKE_HP, PERSON_MASS, seatCount, toWorld } from './shared/vehicles.js';
-import { normalizeRect, claimSizeOk, rectsOverlap, canBuild, claimAt, nameKey, CLAIM_MAX, landMax, growRect, possessive } from './shared/claims.js';
+import { landKind, normalizeRect, claimSizeOk, rectsOverlap, canBuild, claimAt, nameKey, CLAIM_MAX, landMax, growRect, possessive } from './shared/claims.js';
 import { Structures } from './structures.js';
 import { TVs, CHANNELS, LIVE_ASPECT } from './tv.js';
 import { Reflections, Glow } from './lighting.js';
 import { LightPools } from './lightpools.js';
 import { Minimap } from './minimap.js';
+import { AirlineUI } from './airlineui.js';
 import { LandView, describeSize } from './landview.js';
 import { Ball, PetBrain } from './pets.js';
 import { PetNav } from './petmove.js';
@@ -371,7 +372,7 @@ let builderUI = null; // (👷 builders for hire: see builderui.js)
 let garage = null; // (🔑 My vehicles: see garage.js)
 let mallPlace = null, cinemaUI = null, castlePlace = null; // (the mall: its escalators carry you up and down)
 let hurt = 0, hurtNag = 0, hospitalPlace = null; // (ouch: a big fall or a crash 🤕; the hospital makes you better)
-let zooAnimals = null, farmAnimals = null, kartUI = null, rocketUI = null, spaceGate = null, stadiumUI = null, golfUI = null; // the zoo's animals, the farm's, and the go-kart track's lights and lap times
+let zooAnimals = null, farmAnimals = null, kartUI = null, rocketUI = null, airlineUI = null, spaceGate = null, stadiumUI = null, golfUI = null; // the zoo's animals, the farm's, and the go-kart track's lights and lap times
 let zooAim = null; // (the one under the crosshair)
 let fireHose = null; // fires in town, and the fire trucks' hoses
 let airportLights = null; // the airport's runway, taxiway and approach lights
@@ -1030,6 +1031,7 @@ function startGame(welcome, resume = false) {
   farmAnimals.setPlace(welcome.farm);
   kartUI.setPlace(welcome.raceway, welcome.laps);
   rocketUI.setPlace(welcome.space, welcome.rocket);
+  airlineUI.setPlace(welcome.intl);
   stadiumUI.setPlace(welcome.stadium, welcome.sball);
   golfUI.setPlace(welcome.golf, welcome.golfBoard);
   hospitalPlace = welcome.hospital || null;
@@ -1408,6 +1410,33 @@ cinemaUI = new CinemaUI({ scene, sounds });
 net.on('golf_board', ({ board }) => golfUI.setBoard(board));
 net.on('golf_round', msg => golfUI.round(msg));
 net.on('rocket', msg => rocketUI.setState(msg));
+// The airline to Paradise Island (airlineui.js, shared/airline.js).
+airlineUI = new AirlineUI({
+  scene, sounds, effects, net, hud: lateHud, me: () => ({ name: settings.name, look: settings.look }),
+  arrived: ([x, y, z, yaw]) => {
+    player.pos.set(x, y, z);
+    player.vel.set(0, 0, 0);
+    player.yaw = yaw;
+    player.pitch = 0;
+  },
+});
+net.on('air_trip', msg => airlineUI.trip(msg));
+net.on('air_scan', () => airlineUI.scan());
+net.on('air_flight', msg => {
+  wakeUp(true);
+  standUp(true);
+  move = null;
+  airlineUI.setFlight(msg);
+});
+net.on('air_fed', msg => airlineUI.ate(msg));
+net.on('air_busy', () => hud.toast('✈️✈️✈️ ⏳'));
+net.on('air_land', msg => airlineUI.land(msg));
+// (Somewhere we couldn't have got to, over the sea: back to where we were.)
+net.on('air_stay', ({ at }) => {
+  if (airlineUI.riding || !player) return;
+  player.pos.set(at[0], at[1], at[2]);
+  player.vel.set(0, 0, 0);
+});
 net.on('rocket_busy', ({ phase, since }) => hud.toast(`🚀 ⏳ ${phase === 'boarding' ? '👩‍🚀👩‍🚀👩‍🚀👩‍🚀' : `${Math.max(1, Math.ceil(64 - since))}s`}`));
 net.on('kart_board', ({ board }) => kartUI.setBoard(board));
 net.on('kart_go', () => kartUI.go());
@@ -1995,7 +2024,8 @@ net.on('car_destroy', ({ id, x, y, z }) => {
   cars.remove(id);
 });
 net.on('claims', ({ claims: list }) => setClaims(list));
-net.on('many', ({ cells }) => {
+net.on('many', ({ cells, city }) => {
+  if (city) return applyCity(cells);
   if (myToys.size && Array.isArray(cells)) for (let i = 0; i + 3 < cells.length; i += 4) if (!cells[i + 3]) myToys.delete(`${cells[i]},${cells[i + 1]},${cells[i + 2]}`);
   applyMany(cells);
 });
@@ -4230,23 +4260,27 @@ function notifyLand(x, z) {
 // The two Land Flags: the plain one (your home land) and the Vacation Flag (a second piece of
 // land, from the Luxe Store).
 const isFlag = item => item === CLAIM || item === VACATION;
-const myLand = (vacation = false) => claims.find(c => c.key === nameKey(settings.name) && !!c.vacation === vacation) || null;
+const landHere = () => (player.pos.x > ISLE_SIDE ? 'isle' : 'home'); // (what a plain flag claims: on Paradise Island, a piece of land of its own)
+const myLand = (kind = 'home') => claims.find(c => c.key === nameKey(settings.name) && landKind(c) === kind) || null;
 
 // How long a side of your land can be (More Land, from the Luxe Store: home land only), and the
 // land being marked out: from the first corner to here, with the land you have (see growRect).
-const claimMax = vacation => (vacation ? CLAIM_MAX : landMax(wallet.land));
+const claimMax = kind => (kind === 'home' ? landMax(wallet.land) : CLAIM_MAX);
 function claimRect(cell) {
   const rect = normalizeRect(claimTool.a[0], claimTool.a[1], cell[0], cell[1]);
-  if (claimTool.vacation) return rect;
-  const both = growRect(rect, myLand(), claimMax(false));
-  return claimProblem(both) ? rect : both; // (somebody's in the way of the two together)
+  if (claimTool.kind === 'vacation') return rect;
+  const both = growRect(rect, myLand(claimTool.kind), claimMax(claimTool.kind));
+  return claimProblem(both, claimTool.kind) ? rect : both; // (somebody's in the way of the two together)
 }
 
-function claimProblem(rect, vacation = false) {
-  const max = claimMax(vacation);
-  if (!claimSizeOk(rect, max)) return `🚩 Too big! Land can be at most ${max} × ${max} blocks.${!vacation && max < landMax(Infinity) ? ' 🏡🛍️' : ''}`;
+function claimProblem(rect, kind) {
+  const max = claimMax(kind);
+  if (!claimSizeOk(rect, max)) return `🚩 Too big! Land can be at most ${max} × ${max} blocks.${kind === 'home' && max < landMax(Infinity) ? ' 🏡🛍️' : ''}`;
+  if ([rect.x0, rect.x1].some(x => [rect.z0, rect.z1].some(z => offMap(x, z)))) return '🚩 🌊🚫';
   const me = nameKey(settings.name);
-  const clash = claims.find(c => (c.key !== me || !!c.vacation !== vacation) && rectsOverlap(c, rect));
+  const old = kind === 'isle' && myLand('isle');
+  if (old && !(rect.x0 <= old.x0 && rect.z0 <= old.z0 && rect.x1 >= old.x1 && rect.z1 >= old.z1)) return '🏝️🏠 1️⃣ 🏳️❓'; // (one each: give it up first)
+  const clash = claims.find(c => (c.key !== me || landKind(c) !== kind) && rectsOverlap(c, rect));
   if (!clash) return null;
   return clash.key === me ? `🚩 That overlaps your ${clash.vacation ? 'vacation ' : ''}land.` : `🚩 That overlaps ${possessive(clash.owner)} land.`;
 }
@@ -4266,23 +4300,23 @@ function resetClaimTool() {
 function claimClick() {
   const cell = claimCell();
   if (!cell) return;
-  const vacation = hud.item === VACATION;
+  const vacation = hud.item === VACATION, kind = vacation ? 'vacation' : landHere();
   if (!claimTool.a) {
-    if (vacation && myLand(true)) {
+    if (vacation && myLand('vacation')) {
       hud.toast('🏖️ You already have vacation land. It stays where it is!');
       return;
     }
     claimTool.a = cell;
-    claimTool.vacation = vacation;
+    claimTool.kind = kind;
     sounds.click();
     hud.toast(vacation ? '🏖️ Now click the opposite corner of your vacation land.'
-      : myLand() ? '🚩 Now click the opposite corner. (Start on your land to make it bigger. Anywhere else, your land moves there.)'
+      : kind === 'isle' ? '🏝️🚩 ↘️' : myLand() ? '🚩 Now click the opposite corner. (Start on your land to make it bigger. Anywhere else, your land moves there.)'
         : '🚩 Now click the opposite corner of your land.');
     return;
   }
   if (!claimTool.confirm) {
     const rect = claimRect(cell);
-    const problem = claimProblem(rect, claimTool.vacation);
+    const problem = claimProblem(rect, claimTool.kind);
     if (problem) {
       hud.toast(problem);
       return;
@@ -4291,20 +4325,20 @@ function claimClick() {
     claimTool.confirm = true;
     landView.preview(rect, true);
     sounds.click();
-    hud.toast(`${claimTool.vacation ? '🏖️' : '🚩'} Click once more to claim this ${describeSize(rect)} land! (Right-click to cancel)`);
+    hud.toast(`${claimTool.kind === 'vacation' ? '🏖️' : '🚩'} Click once more to claim this ${describeSize(rect)} land! (Right-click to cancel)`);
     return;
   }
   const rect = claimTool.rect, size = describeSize(rect);
   const send = () => {
-    net.send({ t: 'claim', ...rect, vacation: claimTool.vacation });
+    net.send({ t: 'claim', ...rect, vacation: claimTool.kind === 'vacation' });
     sounds.claim();
     resetClaimTool();
   };
-  if (claimTool.vacation) {
+  if (claimTool.kind === 'vacation') {
     ask('🏖️ Claim your vacation land here?',
       `This ${size} spot becomes your vacation land, and it stays here for good: it can't be moved later. You can give it up, but then you'd need a new Vacation Flag to claim somewhere else.`,
       '🏖️ Claim it!', 'Not yet', send, resetClaimTool);
-  } else if (myLand() && !(rect.x0 <= myLand().x0 && rect.z0 <= myLand().z0 && rect.x1 >= myLand().x1 && rect.z1 >= myLand().z1)) {
+  } else if (claimTool.kind === 'home' && myLand() && !(rect.x0 <= myLand().x0 && rect.z0 <= myLand().z0 && rect.x1 >= myLand().x1 && rect.z1 >= myLand().z1)) {
     // You already have land, and it's not all in this (that's just making it bigger): this would give it up, for anyone to build on or claim.
     ask('⚠️ Move your land here?',
       `You already have land. If you claim this ${size} spot instead, your old land is given up, and anyone could build there or claim it. (Everything you built stays, but it won't be protected any more.)`,
@@ -4319,11 +4353,16 @@ function claimClick() {
 
 function unclaimClick() {
   // Standing on your vacation land: give that up (with a proper question first).
-  const here = claimAt(claims, Math.floor(player.pos.x), Math.floor(player.pos.z)), trip = myLand(true);
+  const here = claimAt(claims, Math.floor(player.pos.x), Math.floor(player.pos.z)), trip = myLand('vacation'), isle = myLand('isle');
   if (hud.item === VACATION) {
     hud.toast('🏖️ Plant your Vacation Flag first: click two corners where you want your vacation land.');
     return;
   }
+  if (isle && here === isle) {
+    ask('🏳️🏝️ Give up your island land?', '👷🏗️ The city builders will take down what you built!', '🏳️ Give it up', 'Keep it', () => net.send({ t: 'unclaim', isle: true }));
+    return;
+  }
+  if (landHere() === 'isle') return hud.toast(isle ? '🏳️ 👉 🏝️🏠' : '🏝️🚩 ↖️ ↘️ 🏠');
   if (trip && here === trip) {
     ask('🏳️ Give up your vacation land?',
       "Anyone could build there again. To get vacation land again, you'd have to buy a new Vacation Flag at the Luxe Store.",
@@ -4849,7 +4888,7 @@ function updateMove(dt) {
 // A safe place to stand on your own land: open ground nearest its middle,
 // or else on top of whatever has been built there.
 function landSpawn() {
-  const mine = myLand() || myLand(true); // (your home land first)
+  const mine = player.pos.x > ISLE_SIDE ? myLand('isle') : myLand() || myLand('vacation'); // (your home land first; on Paradise Island, your land there)
   if (!mine) return null;
   const cx = (mine.x0 + mine.x1) / 2, cz = (mine.z0 + mine.z1) / 2;
   const cells = [];
@@ -4867,6 +4906,7 @@ function landSpawn() {
 
 // Back home: your bed if you have one, then your land, then the town square.
 function respawn(joining = false, resume = null) {
+  if (airlineUI.riding) return hud.toast('✈️💺'); // (not till we've landed)
   elevators?.stop();
   agency?.stop();
   leaveRV(true);
@@ -4879,6 +4919,15 @@ function respawn(joining = false, resume = null) {
   // Coming back: right where you were when you left, if there's room for you there.
   if (joining && resume && resumeAt(resume)) {
     hud.toast('👋 Welcome back! You\'re right where you left off.');
+    return;
+  }
+  // On Paradise Island (nothing brings you home but the airliner): your land there, or the airport.
+  if ((joining ? resume?.[0] : player.pos.x) > ISLE_SIDE && airlineUI.places) {
+    player.pos.x = ISLE_SIDE + 1;
+    player.pos.set(...(landSpawn() || airlineUI.places[1].arrive.slice(0, 3)));
+    player.vel.set(0, 0, 0);
+    player.flying = false;
+    hud.toast('🏝️👋');
     return;
   }
   const blocked = joining && resume; // (there was a spot to go back to, but no room there now)
@@ -4910,7 +4959,7 @@ function respawn(joining = false, resume = null) {
 // it worked; if not, you go to your usual spawn spot instead.
 function resumeAt([x, y, z, yaw]) {
   if (![x, y, z, yaw].every(Number.isFinite)) return false;
-  if (x < WORLD.min || x > WORLD.max + 1 || z < WORLD.min || z > WORLD.max + 1 || y < -1 || y > WORLD.maxY) return false;
+  if (offMap(Math.floor(x), Math.floor(z)) || y < -1 || y > WORLD.maxY) return false;
   // Find the ground under the spot (all the way down, if they left from a helicopter up high).
   const cx = Math.floor(x), cz = Math.floor(z);
   let ground = null;
@@ -4945,7 +4994,7 @@ function sendState() {
   const rot = myCar ? [r(myCar.h), 0] : inBed() ? [r(sleeping.yaw), 0] : [r(player.yaw), r(player.pitch)];
   const ballPos = ball.active && !ball.carried ? [r(ball.pos.x), r(ball.pos.y), r(ball.pos.z)] : 0;
   const balloon = hud.item === BALLOON && !riding() && !sleeping;
-  const flags = (sleeping || vanSleep || rv.bed >= 0 ? FLAG.sleeping : 0) | (seated || sliding || loopExpress?.sitting || funRides?.riding || rv.sit || liftRide || contraptions.riding === 'swing' || contraptions.riding === 'zip' || contraptions.riding === 'carousel' ? FLAG.sitting : 0) | (job ? FLAG.pizza : 0) | (contraptions.riding === 'balloon' ? FLAG.hotair : 0) | (player.crouching && !riding() ? FLAG.crouching : 0) |
+  const flags = (sleeping || vanSleep || rv.bed >= 0 ? FLAG.sleeping : 0) | (seated || sliding || loopExpress?.sitting || funRides?.riding || airlineUI.riding || rv.sit || liftRide || contraptions.riding === 'swing' || contraptions.riding === 'zip' || contraptions.riding === 'carousel' ? FLAG.sitting : 0) | (job ? FLAG.pizza : 0) | (contraptions.riding === 'balloon' ? FLAG.hotair : 0) | (player.crouching && !riding() ? FLAG.crouching : 0) |
     (player.jetting && !riding() ? FLAG.jet : 0) | (hud.wearing(TRAIL) && !riding() ? FLAG.trail : 0) | (sledding && !balloon ? FLAG.sled : 0) | (player.parachute && !balloon ? FLAG.parachute : 0) | (player.swimming && !balloon && !riding() ? FLAG.swim : 0) | (perks.has('zoo') && !balloon ? FLAG.parrot : 0) | (perks.has('fire') && !balloon ? FLAG.helmet : 0) |
     (balloon ? FLAG.balloon | (hexToRgb(paintHex()) << 8) : 0);
   const act = idle.lastInput > idle.sent ? 1 : 0; // (pressed a key, moved the mouse, touched the screen since last time: see updateIdle in game.js)
@@ -5747,6 +5796,7 @@ function hitBlock() {
 // The hammer on the ground: three hits dig out the grass, down to the bedrock. (Tunnel Diggers:
 // further down too, into the earth, to make secret tunnels.)
 function digGround(x, y, z) {
+  if (x > ISLE_SIDE) return hud.toast('🏝️🌊🚫⛏️');
   if (!canBuildAt(x, z)) {
     notifyLand(x, z);
     return;
@@ -6185,6 +6235,7 @@ function interact() {
       if (ti >= 0) return net.send({ t: 'treasure', i: ti });
     }
     if (blockId(hit.value) === GATE_BLOCK && spaceGate && Math.hypot(hit.block[0] + 0.5 - spaceGate[0], hit.block[2] + 0.5 - spaceGate[1]) < 6) return net.send({ t: 'rocket_board' });
+    if (blockId(hit.value) === GATE_BLOCK && airlineUI.gateAt(hit.block[0] + 0.5, hit.block[2] + 0.5)) return airlineUI.boardGate();
     if (blockId(hit.value) === GATE_BLOCK) return funRides.board(hit.block[0] + 0.5, hit.block[2] + 0.5, player, gameTime(worldDay, sky.time));
     const s = structures.at(...hit.block);
     if (s?.type === 'bed') return goToBed(s);
@@ -7200,6 +7251,21 @@ function changeMany(changes, label) {
   return true;
 }
 
+// The city builders on Paradise Island: a few blocks at a time, several times a second.
+function applyCity(cells) {
+  const onChange = world.onChange;
+  world.onChange = null; // (what they make is looked for a bit at a time: see Structures.later)
+  for (let i = 0; i + 3 < cells.length; i += 4) {
+    const x = cells[i], y = cells[i + 1], z = cells[i + 2], v = cells[i + 3], old = world.get(x, y, z);
+    if (!world.set(x, y, z, v)) continue;
+    structures.later(x, y, z, old, v);
+    signs.changed(x, y, z);
+    minimap.changed(x, y, z);
+  }
+  world.onChange = onChange;
+  if (player && player.pos.x > ISLE_SIDE && player.overlapsSomething()) player.unstick();
+}
+
 function applyMany(cells) {
   const onChange = world.onChange;
   world.onChange = null; // look for structures once at the end, not after every block
@@ -7630,7 +7696,7 @@ function warpSpot(x, z) {
       for (let dz = -r; dz <= r; dz++) {
         if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue; // (just this ring)
         const cx = x + dx, cz = z + dz;
-        if (cx < WORLD.min || cx > WORLD.max || cz < WORLD.min || cz > WORLD.max) continue;
+        if (offMap(cx, cz)) continue;
         let y = WORLD.maxY;
         while (y >= 0 && !world.isSolid(cx, y, cz)) y--;
         y++;
@@ -7909,7 +7975,7 @@ function updateCamera(dt) {
     }
     sleepCam.quat.setFromRotationMatrix(tmpMatrix.lookAt(sleepCam.pos, middle, camera.up));
   }
-  if (viewMode === 0 || rv.inside || elevators.riding) {
+  if (viewMode === 0 || rv.inside || elevators.riding || airlineUI.riding) {
     camera.position.copy(eye);
     camera.rotation.set(player.pitch, player.yaw, 0);
   } else if (viewMode === 1) {
@@ -8088,6 +8154,7 @@ function frame(timestamp) {
         // (Riding a train: you walk about in your car as it goes.)
       }
       else if (rocketUI.updateRide(dt, player, myId)) player.flying = false; // (aboard the rocket: off to space!)
+      else if (airlineUI.updateRide(dt, player)) player.flying = false; // (in our seat on the airliner)
       else if (funRides.updateRide(dt, gameTime(worldDay, sky.time), player)) player.flying = false; // (on a ride at Fun Land)
       else player.update(dt, active && !guardCatch?.frozen ? held : noKeys); // (not while the bodyguards have hold of you)
       if (sledding && player.onGround && !player.surface()) sled(false); // (off the snow: off the sled)
@@ -8228,7 +8295,7 @@ function frame(timestamp) {
       hint = '🪜 W / Space: up · S: down';
     } else if (isFlag(item) && claimTool.a) {
       hint = claimTool.confirm ? '🚩 Click to claim · Right-click to cancel'
-        : `🚩 Click the opposite corner${claimTool.live ? ` (${describeSize(claimTool.live)}, max ${claimMax(claimTool.vacation)} × ${claimMax(claimTool.vacation)})` : ''}`;
+        : `🚩 Click the opposite corner${claimTool.live ? ` (${describeSize(claimTool.live)}, max ${claimMax(claimTool.kind)} × ${claimMax(claimTool.kind)})` : ''}`;
     } else if (item === FILL) {
       hint = wand.b ? `✨ Click: fill with ${BLOCKS[lastBlock]?.name} · Scroll: taller / shorter · Right-click: empty it`
         : wand.a ? '✨ Click the opposite corner · Right-click to cancel' : `✨ Click a corner of the box to fill (with ${BLOCKS[lastBlock]?.name}, the last block you held)`;
@@ -8283,10 +8350,10 @@ function frame(timestamp) {
       else if (hit && blockId(hit.value) === LEVER && item !== HAMMER) hint = '🕹️ Right-click to raise or lower the drawbridge!';
       else if (item === DRAWBRIDGE) hint = '🌉 A row of Drawbridge blocks across a moat or gap, and a 🕹️ Lever right by one end';
       else if (item === LEVER) hint = '🕹️ Put the Lever right next to one end of your Drawbridge blocks';
-      else if (hit && blockId(hit.value) === GATE_BLOCK) hint = spaceGate && Math.hypot(hit.block[0] + 0.5 - spaceGate[0], hit.block[2] + 0.5 - spaceGate[1]) < 6 ? '🚀 Right-click to fly to space!' : '🎟️ Right-click to ride!';
+      else if (hit && blockId(hit.value) === GATE_BLOCK) hint = spaceGate && Math.hypot(hit.block[0] + 0.5 - spaceGate[0], hit.block[2] + 0.5 - spaceGate[1]) < 6 ? '🚀 Right-click to fly to space!' : airlineUI.gateAt(hit.block[0] + 0.5, hit.block[2] + 0.5) ? '✈️ Right-click to board!' : '🎟️ Right-click to ride!';
       else if (s?.type === 'tv') hint = tvs.onGame(s) ? '🎮 Right-click to play Block Hopper!' : '📺 Right-click to change the channel';
-      else if (item === CLAIM) hint = `🚩 Click a corner to start claiming land (max ${claimMax(false)}×${claimMax(false)})` + (myVehicles().length ? ` · 🔑 ${whereMyVehicles()}` : '');
-      else if (item === VACATION) hint = myLand(true) ? '🏖️ You have vacation land already' : `🏖️ Click a corner to claim your vacation land (max ${CLAIM_MAX}×${CLAIM_MAX}). It stays put for good!`;
+      else if (item === CLAIM) hint = `🚩 Click a corner to start claiming land (max ${claimMax(landHere())}×${claimMax(landHere())})` + (myVehicles().length ? ` · 🔑 ${whereMyVehicles()}` : '');
+      else if (item === VACATION) hint = myLand('vacation') ? '🏖️ You have vacation land already' : `🏖️ Click a corner to claim your vacation land (max ${CLAIM_MAX}×${CLAIM_MAX}). It stays put for good!`;
       else if (item === WATER_BALLOON) hint = '💦 Click to throw a water balloon!';
       else if (item === BUBBLES) hint = '🫧 Hold the mouse button to blow bubbles';
       else if (item === BALLOON) hint = player.onGround ? '🎈 Jump off something high and float down! Click to let a balloon go' : '🎈 Wheee!';
@@ -8303,13 +8370,13 @@ function frame(timestamp) {
     hud.setHint(hint);
 
     // Live preview while picking the second corner of a land claim.
-    if (claimTool.a && (!isFlag(item) || (item === VACATION) !== !!claimTool.vacation)) resetClaimTool();
+    if (claimTool.a && (!isFlag(item) || (item === VACATION) !== (claimTool.kind === 'vacation'))) resetClaimTool();
     if (isFlag(item) && claimTool.a && !claimTool.confirm) {
       const cell = claimCell();
       if (cell) {
         const rect = claimRect(cell);
         claimTool.live = rect;
-        landView.preview(rect, !claimProblem(rect, claimTool.vacation));
+        landView.preview(rect, !claimProblem(rect, claimTool.kind));
       }
     }
 
@@ -8384,7 +8451,7 @@ function frame(timestamp) {
 
     // Our own body, seen in the third-person views.
     // (Getting into bed, you see yourself once the camera has pulled back out of your head.)
-    myBody.root.visible = mystery.busy ? false : riding() ? carView !== 0 : agency.active === 'drone' || agency.active === 'cams' || (viewMode !== 0 && !elevators.riding) || camSleepK > 0.3;
+    myBody.root.visible = mystery.busy ? false : riding() ? carView !== 0 : agency.active === 'drone' || agency.active === 'cams' || (viewMode !== 0 && !elevators.riding && !airlineUI.riding) || camSleepK > 0.3;
     myBody.seat = riding() ? cars.seat(riding(), mySeat()) : null;
     myBody.size = bodySize();
     myBody.petAboard = (rv.inside && !!rv.car.driver) || elevators.riding; // (your pet comes along in the RV while it's driven, and in elevators)
@@ -8393,7 +8460,7 @@ function frame(timestamp) {
     myBody.targetPitch = inBed() ? 0 : player.pitch;
     myBody.flying = player.flying;
     myBody.swing = view.swingT;
-    myBody.sitting = !!seated || !!sliding || loopExpress.sitting || funRides.riding || rocketUI.riding || !!liftRide || contraptions.riding === 'swing' || contraptions.riding === 'zip' || contraptions.riding === 'carousel';
+    myBody.sitting = !!seated || !!sliding || loopExpress.sitting || funRides.riding || rocketUI.riding || airlineUI.riding || !!liftRide || contraptions.riding === 'swing' || contraptions.riding === 'zip' || contraptions.riding === 'carousel';
     myBody.hotair = contraptions.riding === 'balloon';
     myBody.sledding = sledding;
     myBody.parachute = !!player.parachute && !riding();
@@ -8413,7 +8480,8 @@ function frame(timestamp) {
       const key = c ? c.key : null;
       if (key !== lastLandKey) {
         lastLandKey = key;
-        if (c) hud.toast(c.key === nameKey(settings.name) ? (c.vacation ? '🏖️ Welcome to your vacation land!' : '🏠 Welcome home! This is your land.') : `${c.vacation ? '🏖️' : '🏠'} ${possessive(c.owner)} ${c.vacation ? 'vacation ' : ''}land. You can visit, but not build.`);
+        if (c?.key === 'intlair' || c?.key === 'isleair') hud.toast(airlineUI.justLanded ? '🛬👉 📘' : '🛫 🎫👉');
+        else if (c) hud.toast(c.key === nameKey(settings.name) ? (c.isle ? '🏝️🏠💖' : c.vacation ? '🏖️ Welcome to your vacation land!' : '🏠 Welcome home! This is your land.') : `${c.isle ? '🏝️' : c.vacation ? '🏖️' : '🏠'} ${possessive(c.owner)} ${c.vacation ? 'vacation ' : ''}land. You can visit, but not build.`);
       }
     }
 
@@ -8551,6 +8619,7 @@ function frame(timestamp) {
 
   if (weather) {
     weather.dayK = sky.dayK;
+    weather.indoors = !!airlineUI?.riding;
     sky.rain = weather.update(dt, camera);
   }
   sky.update(dt, camera, world, materials);
@@ -8599,6 +8668,9 @@ function frame(timestamp) {
     farmAnimals.update(dt, gameTime(worldDay, sky.time), camera.position);
     kartUI.update(gameTime(worldDay, sky.time), myCar, camera.position);
     rocketUI.update(dt, camera.position);
+    airlineUI.update(dt, time, player, sky.dayK);
+    ground.showIsle(player.pos.x, dt);
+    structures.drain(dt);
     stadiumUI.update(dt, time, player, camera.position, !riding() && !rocketUI.riding && !player.flying);
     golfUI.update(dt, gameTime(worldDay, sky.time), player);
     cinemaUI.update(dt, gameTime(worldDay, sky.time), camera.position);
@@ -8637,7 +8709,7 @@ function frame(timestamp) {
     sky.sun.intensity += f * 0.4;
     scene.fog.color.lerp(tmpColor.copy(c).multiplyScalar(0.35), f * 0.6);
   }
-  const firstPerson = inGame && !riding() && viewMode === 0 && !sleeping && !agency.active;
+  const firstPerson = inGame && !riding() && viewMode === 0 && !sleeping && !agency.active && !airlineUI.riding;
   // Hanging on to something (a parachute, a zip line, a swing, a ride's bar…) or swimming: both
   // hands on it, nothing in them. While the ball is off being thrown (or fetched), it isn't in
   // your hand either.
@@ -8718,6 +8790,7 @@ window.buildzone = {
   get farmAnimals() { return farmAnimals; },
   get kartUI() { return kartUI; },
   get rocketUI() { return rocketUI; },
+  get airlineUI() { return airlineUI; },
   get stadiumUI() { return stadiumUI; },
   get golfUI() { return golfUI; },
   get hospitalPlace() { return hospitalPlace; },

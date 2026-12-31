@@ -1,6 +1,6 @@
 // Builds the starting world: a main town around spawn, villages in each corner,
 // roads joining them, parks, playgrounds, trees, flowers and parked cars.
-import { WORLD, DOOR_TOP, BED_FOOT, ELEVATOR, makeBlock, blockId, blockMeta, turnLine, stack, itemOf, floorOf, shapeOf, isSolidBlock } from './blocks.js';
+import { WORLD, offMap, DOOR_TOP, BED_FOOT, ELEVATOR, makeBlock, blockId, blockMeta, turnLine, stack, itemOf, floorOf, shapeOf, isSolidBlock } from './blocks.js';
 import { liftColumn, liftStops, liftDoors } from './elevator.js';
 import { buildFrontier, buildPizzeria, buildSignposts, addFishingSpots } from './frontier.js';
 import { buildFarCountry, moreVehicles, borers } from './farcountry.js';
@@ -26,6 +26,7 @@ import { buildHospital } from './hospital.js';
 import { buildSchool } from './school.js';
 import { buildMall } from './mall.js';
 import { buildCinema } from './cinema.js';
+import { buildIntlTerminal, buildIsle } from './isle.js';
 import { MEADOW_BUILDERS, buildMeadowPaths, pavePath } from './meadows.js';
 import { buildMountain } from './mountain.js';
 import { buildLibrary } from './library.js';
@@ -107,7 +108,7 @@ export function generateWorld(seed = 2024) {
     else low.delete(c);
   };
 
-  const inWorld = (x, z) => x >= WORLD.min && x <= WORLD.max && z >= WORLD.min && z <= WORLD.max;
+  const inWorld = (x, z) => !offMap(x, z);
   const put = (x, y, z, v) => {
     if (!inWorld(x, z) || y < TUNNEL_BOTTOM || y > WORLD.maxY) return; // (underground too: the subway's stations)
     if (v) map.set(`${x},${y},${z}`, v);
@@ -730,13 +731,23 @@ export function generateWorld(seed = 2024) {
 
   paveSeams({ get: getB, set: put, canUse: () => true });
 
+  // BuildZone International and Paradise Island (isle.js; since v1.49). Last of all, so the rest
+  // of the world comes out just as it did before.
+  const landClaims = [...placeClaims, ...trainLine.claims, heliport?.claim].filter(Boolean), flyway = inApproach(places.airport);
+  const intl = places.airport && buildIntlTerminal({ get: getB, set: put, near: [places.airport.x, places.airport.z], canUse: (x, z) => !claimAt(landClaims, x, z) && !flyway(x, z) && placed.every(c => Math.hypot(c.x - x, c.z - z) > 5) });
+  const isle = intl && buildIsle({ set: put });
+  if (isle) {
+    Object.assign(places, intl.places, isle.places);
+    placed.push(...isle.cars);
+  }
+
   const blocks = [];
   for (const [k, v] of map) {
     if (!v) continue;
     const [x, y, z] = k.split(',').map(Number);
     blocks.push([x, y, z, v]);
   }
-  return { blocks, cars: placed, places, claims: [...placeClaims, ...trainLine.claims, heliport?.claim].filter(Boolean), signs: [...meadows.flatMap(m => m.signs), ...posts.signs, ...fishing.signs, ...far.signs, ...(base?.signs || []), ...gas.signs, ...shops.signs, ...(weather?.signs || []), ...(buildPark?.signs || []), ...outer.signs, ...outerShops.signs, ...(church?.signs || []), ...(airport?.signs || []), ...(friendPark?.signs || []), ...(funLand?.signs || []), ...(zoo?.signs || []), ...(fireStation?.signs || []), ...(dealer?.signs || []), ...(farm?.signs || []), ...(raceway?.signs || []), ...(space?.signs || []), ...(stadium?.signs || []), ...(golf?.signs || []), ...(skatepark?.signs || []), ...(hospital?.signs || []), ...(school?.signs || []), ...(mall?.signs || []), ...(cinema?.signs || []), ...(castle?.signs || []), ...trainLine.signs, ...(library?.signs || []), ...(heliport?.signs || []), ...(hangar?.signs || [])] };
+  return { blocks, cars: placed, places, claims: [...placeClaims, ...trainLine.claims, heliport?.claim, intl?.claim, isle?.claim].filter(Boolean), signs: [...(isle ? [...intl.signs, ...isle.signs] : []), ...meadows.flatMap(m => m.signs), ...posts.signs, ...fishing.signs, ...far.signs, ...(base?.signs || []), ...gas.signs, ...shops.signs, ...(weather?.signs || []), ...(buildPark?.signs || []), ...outer.signs, ...outerShops.signs, ...(church?.signs || []), ...(airport?.signs || []), ...(friendPark?.signs || []), ...(funLand?.signs || []), ...(zoo?.signs || []), ...(fireStation?.signs || []), ...(dealer?.signs || []), ...(farm?.signs || []), ...(raceway?.signs || []), ...(space?.signs || []), ...(stadium?.signs || []), ...(golf?.signs || []), ...(skatepark?.signs || []), ...(hospital?.signs || []), ...(school?.signs || []), ...(mall?.signs || []), ...(cinema?.signs || []), ...(castle?.signs || []), ...trainLine.signs, ...(library?.signs || []), ...(heliport?.signs || []), ...(hangar?.signs || [])] };
 }
 
 // Saved worlds from before the new lamps: put proper lamp heads on the town's street lamps

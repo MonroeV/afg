@@ -6,7 +6,7 @@
 // the ground in its column, and holes in a roof (an elevator or ladder shaft, a hatch, a
 // skylight a few blocks wide) count as roof too, so it can't drip down them into a building.
 import * as THREE from 'three';
-import { BLOCKS, blockId, itemOf, shapeOf, isSnowyAt, WORLD } from './shared/blocks.js';
+import { BLOCKS, blockId, itemOf, shapeOf, isSnowyAt, WORLD, ISLE_SIDE, offMap } from './shared/blocks.js';
 
 const R = 24; // rain falls this far round you
 const HOLE = 3; // a gap in a roof up to this far from its edges (7 blocks across) still counts as roof
@@ -103,7 +103,7 @@ export class Weather {
     let t = this.ownTops.get(k);
     if (t !== undefined) return t;
     t = 0;
-    if (x >= WORLD.min && x <= WORLD.max && z >= WORLD.min && z <= WORLD.max) {
+    if (!offMap(x, z)) {
       for (let y = WORLD.maxY; y >= 0; y--) {
         const v = this.world.get(x, y, z);
         if (!v) continue;
@@ -195,8 +195,10 @@ export class Weather {
     if (this.target === 0 && this.rain < 0.01) this.rain = 0;
     this.rainbow = Math.max(0, this.rainbow - dt);
     const c = camera.position;
-    const snowing = this.rain > 0.01 && (this.snow || isSnowyAt(c.x, c.z)); // (up north, and in winter, it snows)
-    const show = this.rain > 0.01 && !snowing;
+    // (Up north, and in winter, it snows; never on the island. And there's no weather in an airliner's cabin.)
+    const wet = this.rain > 0.01 && !this.indoors, isle = c.x > ISLE_SIDE;
+    const snowing = wet && !isle && (this.snow || isSnowyAt(c.x, c.z));
+    const show = wet && !snowing;
     this.lines.visible = show;
     this.splashes.pts.visible = show;
     this.flakes.visible = snowing;

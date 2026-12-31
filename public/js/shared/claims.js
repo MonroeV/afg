@@ -8,6 +8,9 @@ export const possessive = name => (/s$/i.test(name) ? `${name}'` : `${name}'s`);
 export const CLAIM_MAX = 18; // longest side, in blocks
 export const LAND_STEP = 6, LAND_STEPS = 5; // More Land: this much longer each time, this many times
 export const landMax = more => CLAIM_MAX + LAND_STEP * Math.max(0, Math.min(LAND_STEPS, Math.floor(more) || 0));
+// Which piece of someone's land it is: 'home', 'vacation', or 'isle' (on Paradise Island, as well
+// as the others; since v1.49).
+export const landKind = c => (c.isle ? 'isle' : c.vacation ? 'vacation' : 'home');
 export const CLAIM_EXPIRE_DAYS = 30;
 
 export const nameKey = name => String(name || '').trim().toLowerCase();

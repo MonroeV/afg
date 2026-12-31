@@ -589,10 +589,23 @@ export const isNightTime = time => ((time % DAY_LENGTH) + DAY_LENGTH) % DAY_LENG
 
 export const blockKey = (x, y, z) => `${x},${y},${z}`;
 
+// Paradise Island (since v1.49): a second bit of land, far out at sea to the east. Nothing joins it
+// to the rest of the world: only the airline goes there (airline.js), and the city builders never
+// stop building on it (citycrew.js). A square with round corners and a wavy shore, out to
+// ISLE.r from its middle. Everything past ISLE_SIDE is the island's side of the world.
+export const ISLE = { cx: 1160, cz: 30, r: 160, min: { x: 1000, z: -130 }, size: 320 };
+export const ISLE_SIDE = 700;
+// How far out a spot is: 1 at the shore, less on land.
+export function isleEdge(x, z) {
+  const a = (x + 0.5 - ISLE.cx) / 158, b = (z + 0.5 - ISLE.cz) / 158, a2 = a * a, b2 = b * b;
+  return a2 * a2 + b2 * b2 + 0.04 * Math.sin(x * 0.07) * Math.cos(z * 0.09);
+}
+export const onIsle = (x, z) => x >= ISLE.min.x && x < ISLE.min.x + ISLE.size && isleEdge(x, z) < 1;
+// Is this column off the edge of the world (and in the sea, if it's near the island)?
+export const offMap = (x, z) => (x > ISLE_SIDE ? !onIsle(x, z) : x < WORLD.min || x > WORLD.max || z < WORLD.min || z > WORLD.max);
+
 export function inBounds(x, y, z) {
-  return Number.isInteger(x) && Number.isInteger(y) && Number.isInteger(z) &&
-    x >= WORLD.min && x <= WORLD.max && z >= WORLD.min && z <= WORLD.max &&
-    y >= 0 && y <= WORLD.maxY;
+  return Number.isInteger(x) && Number.isInteger(y) && Number.isInteger(z) && y >= 0 && y <= WORLD.maxY && !offMap(x, z);
 }
 
 // Words that don't belong on a sign (or in the chat) in a game for kids (whole words, any capitals). Each letter

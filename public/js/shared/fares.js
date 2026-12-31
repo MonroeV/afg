@@ -11,7 +11,7 @@
 // where to go: see passengers.js.
 import { VEHICLES, seatCount } from './vehicles.js';
 import { NPC_ACT, NPC_POSE } from './npcs.js';
-import { WORLD } from './blocks.js';
+import { WORLD, ISLE_SIDE } from './blocks.js';
 import { MAP_PLACES } from './mapplaces.js';
 
 export const FARE_KINDS = { sick: { icon: '🤒', most: 2 }, taxi: { icon: '🙋', most: 3 } };
@@ -45,7 +45,7 @@ export class Fares {
 
   // The places on the map (for where they wait, and where they're going).
   places() {
-    return Object.entries(this.room.places || {}).filter(([k, p]) => MAP_PLACES[k] && k !== 'hospital' && p && Number.isFinite(p.x) && Number.isFinite(p.z));
+    return Object.entries(this.room.places || {}).filter(([k, p]) => MAP_PLACES[k] && k !== 'hospital' && p && p.x < ISLE_SIDE && Number.isFinite(p.x) && Number.isFinite(p.z));
   }
 
   // Somewhere outdoors near a place: open sky above (so a helicopter can land beside them).
