@@ -14,7 +14,10 @@ import { nameKey } from './claims.js';
 import { HUNGER_FULL } from './food.js';
 
 export const BOARDING = 10, BOARD_ALONE = 4; // seconds the doors stay open (with nobody else about, no need to wait)
-export const FLIGHT = 80, TAKEOFF = 10, MEAL = [16, 40], MOVIE = [14, 68], LANDING = 69; // seconds into the flight
+// Seconds into the flight: taxiing first, down the runway (ROLL) and up (LIFTOFF), right round the
+// town (and home again: round the town at the end), TOUCH back down. (See airliners.js: everybody
+// else sees the airliner go by.)
+export const FLIGHT = 100, ROLL = 9, LIFTOFF = 13, MEAL = [26, 52], MOVIE = [22, 76], LANDING = 85, TOUCH = 95;
 export const MEALS = [['pasta', '🍝'], ['burger', '🍔'], ['sushi', '🍣'], ['pancakes', '🥞'], ['pizza', '🍕'], ['salad', '🥗']];
 export const SCAN = 3; // seconds your bag's in the x-ray
 export const WELCOME_COINS = 10; // (your first stamp from each airport)
@@ -162,6 +165,11 @@ export class Airline {
     for (const { client, seat } of this.riders(f)) client.send({ t: 'air_flight', id: f.id, slot: f.slot, seat, to: f.to, phase: f.phase, since, taken: f.seats.map((s, i) => (s ? i : -1)).filter(i => i >= 0) });
   }
 
+  // For everybody: there's an airliner in the sky. (who: just leaving, with them aboard.)
+  sky(f, who) {
+    return { t: 'air_sky', id: f.id, to: f.to, since: (Date.now() - f.at) / 1000, who };
+  }
+
   // What they'd like to eat (or, left till the end, whatever's on the cart). It fills you right up.
   meal(client, i) {
     const f = this.flights.find(f => f.phase === 'flight' && f.seats.includes(client.id));
@@ -200,6 +208,7 @@ export class Airline {
           f.phase = 'flight';
           f.at = now;
           this.send(f);
+          for (const c of this.room.clients.values()) if (c.joined) c.send(this.sky(f, riders[0].client.name));
         }
         continue;
       }
@@ -230,6 +239,7 @@ export class Airline {
   joined(client) {
     client.startSide = sideOf(this.room.spots[nameKey(client.name)]?.[0] ?? 0);
     this.tell(client);
+    for (const f of this.flights) if (f.phase === 'flight') client.send(this.sky(f));
   }
 }
 

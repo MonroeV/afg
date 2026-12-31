@@ -1031,7 +1031,8 @@ function startGame(welcome, resume = false) {
   farmAnimals.setPlace(welcome.farm);
   kartUI.setPlace(welcome.raceway, welcome.laps);
   rocketUI.setPlace(welcome.space, welcome.rocket);
-  airlineUI.setPlace(welcome.intl);
+  airlineUI.setPlace(welcome.intl, welcome.airport);
+  minimap.planes = airlineUI.sky.marks;
   stadiumUI.setPlace(welcome.stadium, welcome.sball);
   golfUI.setPlace(welcome.golf, welcome.golfBoard);
   hospitalPlace = welcome.hospital || null;
@@ -1420,6 +1421,7 @@ airlineUI = new AirlineUI({
     player.pitch = 0;
   },
 });
+net.on('air_sky', msg => airlineUI.tookOff(msg));
 net.on('air_trip', msg => airlineUI.trip(msg));
 net.on('air_scan', () => airlineUI.scan());
 net.on('air_flight', msg => {
@@ -8630,7 +8632,8 @@ function frame(timestamp) {
     airRadar.update(dt, myCar?.spec.stealth && myCar.pos.y > 0 ? myCar : null, cars.list.values());
     secretSpots?.update(dt, camera.position);
     gasPumps.update(dt, cars, minimap);
-    minimap.update(dt, myCar ? myCar.pos : player.pos, Math.atan2(mapLook.x, -mapLook.z), avatars.list);
+    const flying = airlineUI.riding ? airlineUI.sky.where(airlineUI.flight.id) : null; // (on the airliner: our map goes along with it)
+    minimap.update(dt, flying ? flying.at : myCar ? myCar.pos : player.pos, flying ? flying.angle : Math.atan2(mapLook.x, -mapLook.z), avatars.list);
     tvs.sync(structures);
     const phase = sky.phase;
     tvs.update(dt, time, camera.position, { players: avatars.list.size + 1, clock: sky.clockText(), night: sky.isNight, dayPhase: phase < 0.62 ? phase / 0.62 : 0, news: { ...news, on: news.on && npcs.has(REPORTER) } });
@@ -8668,7 +8671,7 @@ function frame(timestamp) {
     farmAnimals.update(dt, gameTime(worldDay, sky.time), camera.position);
     kartUI.update(gameTime(worldDay, sky.time), myCar, camera.position);
     rocketUI.update(dt, camera.position);
-    airlineUI.update(dt, time, player, sky.dayK);
+    airlineUI.update(dt, time, player, camera.position, sky.dayK);
     ground.showIsle(player.pos.x, dt);
     structures.drain(dt);
     stadiumUI.update(dt, time, player, camera.position, !riding() && !rocketUI.riding && !player.flying);

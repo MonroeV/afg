@@ -12,7 +12,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Avatar } from './avatars.js';
 import { drawFace } from './character.js';
 import { BARRIER, HALL, PLANE, terminalUV } from './shared/isle.js';
-import { FIRST_ROW, FLIGHT, LANDING, MEAL, MEALS, MOVIE, ROW, ROWS, SCAN, SEAT_X, TAKEOFF, cabinAt, seatAt, sideOf } from './shared/airline.js';
+import { FIRST_ROW, FLIGHT, LANDING, MEAL, MEALS, MOVIE, ROW, ROWS, SCAN, SEAT_X, TOUCH, LIFTOFF, ROLL, cabinAt, seatAt, sideOf } from './shared/airline.js';
+import { Airliners } from './airliners.js';
 import { drawMovie, LENGTH, MovieSound } from './airmovie.js';
 
 const CABIN_L = FIRST_ROW + ROWS * ROW + 1.6, HALF_W = 2.3, HIGH = 2.35;
@@ -108,6 +109,21 @@ function outside() {
   };
   for (let i = 0; i < 9; i++) puff((i * 379) % 1024, 60 + ((i * 137) % 330), 24 + (i * 17) % 40);
   for (let i = 0; i < 14; i++) puff((i * 211) % 1024, 420 + ((i * 71) % 150), 40 + (i * 23) % 60);
+  // The town, from up above: grass and roads, and houses and towers with their roofs.
+  x.fillStyle = '#86c97c';
+  x.fillRect(0, 742, 1024, 110);
+  x.fillStyle = '#6b7278';
+  x.fillRect(0, 792, 1024, 11);
+  for (let i = 0; i < 8; i++) x.fillRect(i * 128 + 40, 742, 9, 110);
+  for (let i = 0; i < 44; i++) {
+    const row = i % 3, tall = i % 7 === 0, bx = (i * 151) % 1000, by = [758, 788, 836][row], w = 20 + (i * 5) % 16, h = tall ? 46 + (i * 11) % 26 : 15 + (i * 3) % 8;
+    x.fillStyle = ['#f6efe0', '#ffd9b0', '#cfe8f5', '#f7c6d0'][i % 4];
+    x.fillRect(bx, by - h, w, h);
+    x.fillStyle = tall ? '#90a4ae' : ['#d84343', '#3f6fb5', '#a0623a'][i % 3];
+    x.fillRect(bx - 2, by - h - (tall ? 3 : 8), w + 4, tall ? 4 : 9);
+    x.fillStyle = '#5d7f94';
+    for (let y = by - h + 6; y < by - 5; y += 9) for (let k = 4; k < w - 4; k += 8) x.fillRect(bx + k, y, 4, 4);
+  }
   // Down on the ground: hills, trees, a strip of runway.
   x.fillStyle = '#7cb87a';
   x.fillRect(0, 850, 1024, 60);
@@ -211,12 +227,15 @@ function bouncer() {
   };
 }
 
+const smooth = k => (k = Math.max(0, Math.min(1, k)), k * k * (3 - 2 * k));
+
 export class AirlineUI {
   // me(): { name, look }. arrived(at): put the player there.
   constructor({ scene, sounds, effects, hud, net, me, arrived }) {
     Object.assign(this, { scene, sounds, effects, hud, net, me, arrived });
     this.places = null;
     this.planes = [];
+    this.sky = new Airliners({ scene, sounds }); // (every flight that's in the air)
     this.step = 0;
     this.stamps = null;
     this.flight = null; // the flight we're on: { slot, seat, to, phase, start }
@@ -273,7 +292,8 @@ export class AirlineUI {
     }, true);
   }
 
-  setPlace(places) {
+  setPlace(places, airport) {
+    this.sky.setPlaces(null, []);
     for (const m of this.planes) {
       this.scene.remove(m);
       m.geometry.dispose();
@@ -293,6 +313,7 @@ export class AirlineUI {
       this.scene.add(m);
       this.planes.push(m);
     });
+    this.sky.setPlaces(this.places, this.planes, airport);
   }
 
   get riding() {
@@ -460,6 +481,12 @@ export class AirlineUI {
     this.net.send({ t: 'air_board' });
   }
 
+  // An airliner's taken off (everyone hears, wherever they are).
+  tookOff(msg) {
+    this.sky.add(msg);
+    if (msg.who && msg.id !== this.flight?.id) this.hud.toast(`✈️ ${msg.who} ➡️ ${msg.to === 'isle' ? '🏝️' : '🏠'} 👀☁️`);
+  }
+
   // ---------- Aboard ----------
 
   setFlight({ id, slot, seat, to, phase, since }) {
@@ -485,8 +512,8 @@ export class AirlineUI {
     this.screen.height = 216;
     this.screenTex = new THREE.CanvasTexture(this.screen);
     this.screenTex.colorSpace = THREE.SRGBColorSpace;
-    this.sky = outside();
-    this.cabin = cabinModel(this.screenTex, this.sky);
+    this.view = outside();
+    this.cabin = cabinModel(this.screenTex, this.view);
     const [x, y, z] = cabinAt(slot);
     this.cabin.group.position.set(x, y, z);
     this.scene.add(this.cabin.group);
@@ -507,7 +534,7 @@ export class AirlineUI {
       o.material?.dispose();
     });
     this.screenTex.dispose();
-    this.sky.dispose();
+    this.view.dispose();
     for (const a of this.crew) a.dispose();
     this.cabin = this.crew = null;
   }
@@ -560,7 +587,7 @@ export class AirlineUI {
     if (!f) return false;
     const [x, y, z] = seatAt(f.slot, f.seat), t = this.time();
     // Rumbling along the runway, and a bump as the wheels touch down.
-    const shake = (t > 2 && t < 6.5) || (t > FLIGHT - 5 && t < FLIGHT - 1) ? 0.018 : 0.003;
+    const shake = (t > ROLL && t < LIFTOFF) || (t > TOUCH && t < FLIGHT - 1) ? 0.018 : 0.003;
     player.pos.set(x, y - SEAT_DROP + (Math.random() - 0.5) * shake, z);
     player.vel.set(0, 0, 0);
     if (this.turn) {
@@ -583,10 +610,11 @@ export class AirlineUI {
     fn();
   }
 
-  update(dt, time, player, dayK = 1) {
+  update(dt, time, player, eye, dayK = 1) {
     if (this.cardT > 0 && (this.cardT -= dt) <= 0) this.card.classList.add('hidden');
     if (this.scanT !== null && this.scanT !== undefined) this.drawScan(dt);
     this.airport(dt, time, player);
+    this.sky.update(dt, eye, this.flight?.id);
     const f = this.flight;
     if (!f) return;
     const t = this.time(), [cx, cy, cz] = cabinAt(f.slot), row = Math.floor(f.seat / 4);
@@ -596,22 +624,23 @@ export class AirlineUI {
       say(1, '💺🔒');
       this.sounds.tone(784, 784, 0.6, 0.12, 'sine');
     });
-    if (t > 2) this.once('go', () => this.hud.toast('🛫 3️⃣ 2️⃣ 1️⃣'));
+    if (t > ROLL - 1) this.once('go', () => this.hud.toast('🛫 3️⃣ 2️⃣ 1️⃣'));
     if (t > LANDING) this.once('down', () => {
       say(0, `💺🔒 🛬 ${f.to === 'isle' ? '🏝️' : '🏠'}`);
       this.sounds.tone(784, 784, 0.6, 0.12, 'sine');
     });
-    if (t > FLIGHT - 5) this.once('touch', () => this.sounds.noiseHit(120, 0.7, 1, 'lowpass'));
-    // The windows: along the runway, up through the clouds, and down again.
-    const up = Math.max(0, Math.min(1, (t - 5) / TAKEOFF)) * Math.max(0, Math.min(1, (FLIGHT - 5 - t) / 9)), high = up * up * (3 - 2 * up);
-    const speed = t < 1.5 ? 0 : t < 6 ? (t - 1.5) / 4.5 : t > FLIGHT - 5 ? Math.max(0, (FLIGHT - 0.6 - t) / 4.4) : 1;
-    this.sky.offset.x = (this.sky.offset.x + dt * speed * (0.35 - 0.31 * high)) % 1;
-    this.sky.offset.y = 0.055 + high * 0.37 + Math.sin(time * 0.17) * 0.05 * high;
+    if (t > TOUCH) this.once('touch', () => this.sounds.noiseHit(120, 0.7, 1, 'lowpass'));
+    // The windows: along the runway, up, the town going by below (just after we've left it, or
+    // before we land there), the clouds over the sea, and down again.
+    const up = smooth((t - LIFTOFF) / 5) * smooth((TOUCH - t) / 6), high = f.to === 'isle' ? smooth((t - 52) / 7) * smooth((TOUCH - 3 - t) / 8) : smooth((t - LIFTOFF - 2) / 6) * (1 - smooth((t - 29) / 7));
+    const speed = t < 0.5 ? 0 : t < ROLL ? 0.2 : t < LIFTOFF ? 0.2 + 0.8 * (t - ROLL) / (LIFTOFF - ROLL) : t > TOUCH ? Math.max(0, (FLIGHT - 0.6 - t) / 4.4) : 1;
+    this.view.offset.x = (this.view.offset.x + dt * speed * (0.35 - 0.24 * up - 0.07 * high)) % 1;
+    this.view.offset.y = 0.055 + up * 0.117 + high * 0.253 + Math.sin(time * 0.17) * 0.05 * high;
     this.cabin.view.material.color.setScalar(0.16 + 0.84 * dayK);
     // Engines.
     if ((this.humT -= dt) <= 0) {
       this.humT = 0.4;
-      this.sounds.noiseHit(t > 2 && t < 14 ? 170 : 110, 0.6, 0.07 + (t > 2 && t < 14 ? 0.16 : 0.05) * speed, 'lowpass');
+      this.sounds.noiseHit(t > ROLL && t < 22 ? 170 : 110, 0.6, 0.07 + (t > ROLL && t < 22 ? 0.16 : 0.05) * speed, 'lowpass');
     }
     // The crew: up front, then down the aisle with the cart (one pulling, one pushing), a row at a
     // time, and back.

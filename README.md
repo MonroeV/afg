@@ -333,7 +333,11 @@ customize your character, drive cars, build anything and play with friends.
     🎫 check-in (your first time, you get your very own passport), 🛂 passport control, 🎒 security
     (your bag goes through the x-ray, and the arch buzzes if you skip it), then the gate ✈️. It's
     free. The doors stay open a few seconds, so friends can catch the same flight.
-  - **The flight** takes about a minute and a half: takeoff, clouds going by the window, and a
+  - **Everyone can see it go by** (since v1.50): the airliner taxis out, takes off from the airport's
+    runway and flies right round the town (a lap and a half) before it heads out to sea, and it goes
+    round the town again on the way home. A message says who's off, ✈️ shows where it is on the map,
+    you hear its engines, and its lights blink at night.
+  - **The flight** takes under two minutes: takeoff, the town and then clouds going by the window, and a
     little movie on the screens (Pip the Little Cloud). The flight attendants bring the cart round:
     pick a meal (1 to 6, or scroll and click, or tap) and your food bar fills right up. If you
     don't pick, they choose for you.
@@ -1992,6 +1996,7 @@ public/
     kartui.js          Thunder Raceway's start lights, the Best Laps board and your lap time
     rocketui.js        The Space Center's rocket: countdown, liftoff, the ride to space, parachutes; museum planets
     airlineui.js       The airport and the flights to Paradise Island: passport, x-ray, the airliners, the cabin, the crew
+    airliners.js       The airliners in the sky: the way they fly (round the town, out to sea), for everyone to see
     airmovie.js        The movie on the plane, and its tune
     stadiumui.js       The stadium's giant ball (and kicking it), the scoreboard and the cheering crowd
     cinemaui.js        The cinema's giant screen (the TV channels, big) and its marquee

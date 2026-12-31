@@ -64,6 +64,7 @@ export class Minimap {
     this.timer = 0;
     this.bigTimer = 0;
     this.marks = []; // (jobs: see drawMarks)
+    this.planes = []; // (the airliners in the sky: airliners.js)
     this.trucks = []; // (the gas trucks, wherever they are: gaspumps.js)
     // The world's picture, and the island's. (a: the one we're on.)
     this.main = makeArea(WORLD.min, WORLD.min, SIZE);
@@ -288,10 +289,10 @@ export class Minimap {
   // marks = [{ x, z, icon }]. On the small map one that's off the edge sits at the edge, pointing
   // the way.
   drawMarks(g, ox, oz, k, size, W = 0) {
-    if (!this.marks.length && !this.trucks.length) return;
+    if (!this.marks.length && !this.trucks.length && !this.planes.length) return;
     g.font = `${Math.round(size)}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
     const pulse = 1 + 0.12 * Math.sin(performance.now() / 180);
-    for (const list of [this.trucks, this.marks]) for (const m of list) {
+    for (const list of [this.trucks, this.planes, this.marks]) for (const m of list) {
       let x = ox + m.x * k, y = oz + m.z * k;
       if (W) {
         // (Round map: keep it just inside the circle.)
