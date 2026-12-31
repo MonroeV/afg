@@ -27,7 +27,7 @@ const DOOR_OPEN = 4, DOOR_TOP = 8, BED_FOOT = 4; // (meta bits: see blocks.js)
 const faceDir = (dx, dz) => (dz > 0 ? 0 : dx > 0 ? 1 : dz < 0 ? 2 : 3);
 // A block that faces a way: (da, db) in the drawing's own across/ahead (db -1: toward the front,
 // where the toddler is). m: other meta bits.
-const f = (id, da, db, m = 0) => ({ id, da, db, m });
+export const f = (id, da, db, m = 0) => ({ id, da, db, m });
 const BRIGHT = [RED, ORANGE, YELLOW, GREEN, SKY, BLUE, PURPLE, PINK, MINT];
 const RAINBOW_ROWS = [RED, ORANGE, YELLOW, GREEN, SKY, BLUE, PURPLE];
 
@@ -35,7 +35,7 @@ const pick = (list, r) => list[Math.floor(r() * list.length) % list.length];
 
 // A little drawing kit. Cells are [across, up, ahead, block]: "across" runs sideways to the way
 // the toddler's facing (0 in the middle), "ahead" away from them (0 is the front wall).
-function kit() {
+export function kit() {
   const cells = new Map();
   const put = (a, y, b, v) => cells.set(`${a},${y},${b}`, [a, y, b, v]);
   const hole = (a, y, b) => cells.delete(`${a},${y},${b}`);
@@ -621,15 +621,21 @@ export const TOY_REACH = 12; // how far from the toddler a building can start
 // The cells of one building (or, little, a toy): [[x, y, z, block], ...], its front middle at (x, y, z), facing the
 // way yaw looks (its front toward the toddler).
 export function toyCells(design, x, y, z, yaw, r = Math.random, little = false) {
-  const [sx, sz, ax, az] = designAxes(yaw);
   const list = little ? TOYS : DESIGNS;
+  return turnCells(list[design % list.length](r), x, y, z, yaw);
+}
+// One of the buildings as it's drawn (not turned any way yet).
+export const drawDesign = (design, r = () => 0.5) => DESIGNS[design % DESIGNS.length](r);
+// Cells as they're drawn, put in the world: their front middle at (x, y, z), facing the way yaw looks.
+export function turnCells(cells, x, y, z, yaw) {
+  const [sx, sz, ax, az] = designAxes(yaw);
   // (A facing block turns with the building; g: its group, for a door's two halves or a bed.)
   const block = v => {
     if (typeof v !== 'object') return v;
     const facing = v.da || v.db ? faceDir(v.da * sx + v.db * ax, v.da * sz + v.db * az) : 0, item = v.id | ((facing | v.m) << 8);
     return v.floor ? item + v.floor * 65536 : item; // (stack: see blocks.js)
   };
-  return list[design % list.length](r).filter(c => c[3]).map(([a, up, b, v, g]) => {
+  return cells.filter(c => c[3]).map(([a, up, b, v, g]) => {
     const cell = [x + a * sx + b * ax, y + up, z + a * sz + b * az, block(v)];
     if (g) cell.push(g);
     return cell;

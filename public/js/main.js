@@ -61,6 +61,7 @@ import {
 } from './items.js';
 import { MAX_MANY, sellPrice } from './shared/game.js';
 import { Garage } from './garage.js';
+import { BuilderUI } from './builderui.js';
 import { Passengers } from './passengers.js';
 import { AirRadar } from './radar.js';
 import { SecretSpots } from './secretsui.js';
@@ -366,6 +367,7 @@ let showers = null, weatherMast = null; // it's raining tacos (or ice cream, or 
 let weatherPicker = null; // Stormy's menu: what shall it rain?
 let lunchbox = null; // your lunchbox 🍱 (L): food to eat
 let funRides = null; // Fun Land's roller coaster and Ferris wheel
+let builderUI = null; // (👷 builders for hire: see builderui.js)
 let garage = null; // (🔑 My vehicles: see garage.js)
 let mallPlace = null, cinemaUI = null, castlePlace = null; // (the mall: its escalators carry you up and down)
 let hurt = 0, hurtNag = 0, hospitalPlace = null; // (ouch: a big fall or a crash 🤕; the hospital makes you better)
@@ -1156,8 +1158,9 @@ net.on('states', ({ list, cars: carStates, npcs: npcStates, ts }) => {
     else a.cabin = { x: cabin[0], z: cabin[1], tx: cabin[0], tz: cabin[1] };
     a.stepping = action === NPC_ACT.walk;
     a.flying = pose === NPC_POSE.fall;
+    if (action === NPC_ACT.build && a.swing >= 1) a.swing = 0; // (👷 a block goes in)
     // Sitting on a chair or the couch (maybe with a book), lying in bed, reading at a bookshelf.
-    const flags = (pose === NPC_POSE.lie ? FLAG.sleeping : pose === NPC_POSE.sit || pose === NPC_POSE.read ? FLAG.sitting : 0) | (action === NPC_ACT.pet ? FLAG.crouching : 0) | (pose === NPC_POSE.chute ? FLAG.parachute : 0);
+    const flags = (pose === NPC_POSE.lie ? FLAG.sleeping : pose === NPC_POSE.sit || pose === NPC_POSE.read ? FLAG.sitting : 0) | (action === NPC_ACT.pet ? FLAG.crouching : 0) | (pose === NPC_POSE.chute ? FLAG.parachute : 0) | (pose === NPC_POSE.build ? FLAG.jet : 0);
     a.setState(x, y, z, yaw, 0, Number.isFinite(ts) ? ts : null, flags);
     if (!Number.isFinite(ts)) a.applyFlags(flags);
     a.reading = pose === NPC_POSE.read || pose === NPC_POSE.readStanding;
@@ -2146,7 +2149,7 @@ function updateOverlays() {
   if (locked || !inGame) starting = false;
   $('tap-to-play').classList.toggle('hidden', !starting || idle.kicked || !!conn || mystery.busy);
   const wasPaused = !$('pause').classList.contains('hidden');
-  $('pause').classList.toggle('hidden', starting || !inGame || locked || mystery.busy || inventoryOpen || hud?.chatOpen || editorOpen || galleryOpen || shopOpen || book?.open || !!familyEdit || !!signOpen || !!askOpen || !!elevators?.panel || !!guestPanel || !!petMenu?.open || !!cards?.open || !!gameUI?.pickerOpen || !!chinookUI?.open || !!weatherPicker?.open || !!library?.open || !!lunchbox?.open || !!hopper?.open || !!palAsk?.open || !!guardAsk?.open || !!garage?.isOpen || warpOpen || !!conn || idle.kicked);
+  $('pause').classList.toggle('hidden', starting || !inGame || locked || mystery.busy || inventoryOpen || hud?.chatOpen || editorOpen || galleryOpen || shopOpen || book?.open || !!familyEdit || !!signOpen || !!askOpen || !!elevators?.panel || !!guestPanel || !!petMenu?.open || !!cards?.open || !!gameUI?.pickerOpen || !!chinookUI?.open || !!weatherPicker?.open || !!library?.open || !!lunchbox?.open || !!hopper?.open || !!palAsk?.open || !!guardAsk?.open || !!garage?.isOpen || !!builderUI?.open || warpOpen || !!conn || idle.kicked);
   $('inventory').classList.toggle('hidden', !inventoryOpen);
   if (!wasPaused && !$('pause').classList.contains('hidden')) pauseTodo();
 }
@@ -2205,7 +2208,7 @@ $('exit-menu').addEventListener('click', () => {
     location.reload();
   }, 150); // a moment for "I got out of the car" to reach the server
 });
-canvas.addEventListener('click', () => inGame && !conn && !locked && !inventoryOpen && !editorOpen && !galleryOpen && !shopOpen && !signOpen && !askOpen && !elevators?.panel && !guestPanel && !petMenu?.open && !cards?.open && !gameUI?.pickerOpen && !chinookUI?.open && !weatherPicker?.open && !library?.open && !lunchbox?.open && !hopper?.open && !palAsk?.open && !guardAsk?.open && !familyEdit && lock());
+canvas.addEventListener('click', () => inGame && !conn && !locked && !inventoryOpen && !editorOpen && !galleryOpen && !shopOpen && !signOpen && !askOpen && !elevators?.panel && !guestPanel && !petMenu?.open && !cards?.open && !gameUI?.pickerOpen && !chinookUI?.open && !weatherPicker?.open && !library?.open && !lunchbox?.open && !hopper?.open && !palAsk?.open && !guardAsk?.open && !builderUI?.open && !familyEdit && lock());
 $('sensitivity').addEventListener('input', e => {
   settings.sensitivity = Number(e.target.value);
   saveSettings();
@@ -2836,6 +2839,10 @@ window.addEventListener('keydown', e => {
     if (e.code === 'Escape') closeGuestList(false);
     return;
   }
+  if (builderUI?.open) {
+    if (e.code === 'Escape') builderUI.close();
+    return;
+  }
   if (garage?.isOpen) {
     if (e.code === 'Escape') garage.close();
     return;
@@ -3278,6 +3285,33 @@ function openGarage() {
   updateOverlays();
 }
 $('pause-garage').addEventListener('click', openGarage);
+
+// 👷 Builders for hire (since v1.44): the menu, the outline where a building will go, how it's going.
+builderUI = new BuilderUI(scene, {
+  claims: () => claims,
+  me: () => settings.name,
+  coins: () => wallet.coins,
+  colors: () => minimap?.colors || [],
+  blockAt: (x, y, z) => world.get(x, y, z),
+  net,
+  sounds,
+  ask,
+  toast: text => hud?.toast(text),
+  guide: spot => findSpot(spot),
+  onChange: () => showTodo(),
+  onOpen: () => {
+    unlock();
+    updateOverlays();
+  },
+  onClose: () => {
+    updateOverlays();
+    if (inGame) lock();
+  },
+});
+net.on('site', msg => builderUI.set(msg));
+net.on('hired', msg => builderUI.answer(msg));
+net.on('builders_open', () => builderUI.show());
+$('pause-builders').addEventListener('click', () => builderUI.show());
 
 // Where your own vehicles are, from here: "Camper Van 85 m north-east".
 const DIRS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
@@ -5948,6 +5982,7 @@ function placeUnder(item) {
 function useItem() {
   if (toddler.on) return; // (Little Kid Mode: nothing gets broken or built)
   const item = hud.item;
+  if (builderUI.placing && !riding()) return builderUI.choose(); // (📍 here's where the builders build)
   if (agency.click()) return; // (flying a drone: sparkles!)
   if (SHOP_TOOLS[item]?.blueprint) return useBlueprint(item); // (📐 a whole building)
   if (agency.active || elevators.riding) return;
@@ -6013,6 +6048,10 @@ function useItem() {
 // Right click: interact with things (never breaks anything).
 function interact() {
   if (toddler.on) return toddlerUse() || toddlerFun('wave'); // (doors, chairs, teddies...: no shops, cars or menus)
+  if (builderUI.placing && !riding()) {
+    builderUI.stopPlacing();
+    return hud.toast('📍❌');
+  }
   if (agency.active) return agency.stop();
   if (elevators.riding) return;
   // On a train: sit down on a bench.
@@ -8094,6 +8133,7 @@ function frame(timestamp) {
     const showHighlight = hit && !(hit.ground && (item === HAMMER || item === BALL || item === FIREWORKS)) && (item !== RAILING || railPreview);
     highlight.visible = !!showHighlight;
     updateBlueprint();
+    builderUI.update(player, locked && !riding() && !toddler.on);
     if (railPreview) {
       // Outline the railing that a click would build.
       const [r] = railBoxes(railPreview.edge, 1), [x, y, z] = railPreview.cell;
@@ -8119,7 +8159,8 @@ function frame(timestamp) {
 
     // A hint under the crosshair about what you can do.
     let hint = '', trainHint = '';
-    if (agency.active) {
+    if (builderUI.placing && !riding()) hint = builderUI.hint();
+    else if (agency.active) {
       hint = agency.hint();
     } else if (elevators.riding) {
       hint = elevators.hint();
@@ -8510,7 +8551,10 @@ function frame(timestamp) {
   world.update(dt);
   for (const a of avatars.list.values()) a.fishing = a.sitting && !!BLOCKS[blockId(itemOf(world.get(Math.floor(a.pos.x), Math.floor(a.pos.y + 0.5), Math.floor(a.pos.z))))]?.fishing;
   avatars.update(dt, time);
-  for (const a of npcs.values()) a.update(dt, time);
+  for (const a of npcs.values()) {
+    a.update(dt, time);
+    if (a.jet) effects.jet(a.pos.x, a.pos.y + 0.35, a.pos.z); // (👷)
+  }
   // (On the lower settings, people far off aren't drawn: each is a lot of little parts.)
   const peopleView = (quality().people || Infinity) ** 2;
   for (const a of npcs.values()) showPerson(a, peopleView);
@@ -8661,6 +8705,7 @@ window.buildzone = {
   get hurt() { return hurt; },
   get airportLights() { return airportLights; },
   get fireHose() { return fireHose; },
+  get builderUI() { return builderUI; },
   requestEnter: car => requestEnter(car),
   teleport: () => teleport(),
   gameNow: () => gameTime(worldDay, sky.time),

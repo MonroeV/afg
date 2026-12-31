@@ -1101,6 +1101,26 @@ body.touch .todo-sub { font-size: 11px; }
 .garage-name span { font-size: 13px; opacity: 0.75; }
 .garage-row button { width: auto; margin: 0; padding: 8px 12px; font-size: 15px; white-space: nowrap; }
 .garage-sell { background: #2e9d4f; box-shadow: 0 4px 0 #1d6b34; color: #fff; }
+/* 👷 Builders for hire (builderui.js) */
+.builders-panel { width: min(900px, 100%); }
+#builders-body { display: flex; flex-wrap: wrap; gap: 12px; width: 100%; margin-bottom: 12px; }
+.bld-plans { flex: 1 1 240px; display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; align-content: start; max-height: 62vh; overflow-y: auto; }
+.bld-plans button { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 0; padding: 6px 2px; font-size: 12px; }
+.bld-plans .big { font-size: 30px; line-height: 1.1; }
+.bld-plans button.on, .bld-chip.on { outline: 3px solid #7dff8a; outline-offset: -1px; }
+.bld-side { flex: 1.6 1 340px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.bld-side canvas { width: 100%; height: auto; max-height: 34vh; object-fit: contain; border-radius: 12px; background: linear-gradient(#5b9bd5, #a8d5a2); }
+.bld-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.bld-row > span { width: 26px; font-size: 18px; }
+.bld-row button { width: auto; margin: 0; }
+.bld-row .bld-chip { padding: 5px 10px; font-size: 14px; }
+.bld-row .bld-swatch { width: 24px; height: 24px; padding: 0; border-radius: 6px; box-shadow: none; }
+.bld-info { font-weight: 800; font-size: 16px; }
+.bld-site { width: 100%; text-align: center; }
+.bld-big { font-size: 44px; }
+.bld-bar { height: 18px; margin: 8px 0; border-radius: 9px; background: rgba(255, 255, 255, 0.15); overflow: hidden; }
+.bld-bar i { display: block; height: 100%; background: #69f0ae; }
+.bld-how { font-weight: 800; font-size: 18px; }
 /* The library's books (libraryui.js) */
 .library-panel { width: min(560px, 100%); }
 .library-shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; width: 100%; max-height: 60vh; overflow-y: auto; }
@@ -1124,7 +1144,7 @@ body.touch .todo-sub { font-size: 11px; }
    DONE button is always in sight, stuck to the bottom however far the menu scrolls. */
 .screen { padding: 12px; }
 .panel { max-height: calc(100dvh - 24px); border: 2px solid rgba(255, 255, 255, 0.08); border-radius: 22px; }
-.panel button.done, #badges-done, #shop-done, #garage-done, #gallery-close {
+.panel button.done, #badges-done, #shop-done, #garage-done, #builders-done, #gallery-close {
   position: sticky; bottom: 0; z-index: 3;
   box-shadow: 0 5px 0 var(--accent-dark), 0 -14px 18px 4px rgba(18, 22, 30, 0.9);
 }

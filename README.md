@@ -377,6 +377,25 @@ customize your character, drive cars, build anything and play with friends.
     the bottom.
     - A click, a tap or Space goes on to the next line; ⏭ (or Esc) skips the scene. You stand
       still while it's on, and only you see it.
+- **👷 Builders for hire** (since v1.44): ⏸ **👷 BUILDERS** (or Foreman Frankie at the Build Park).
+  - Pick from 30 buildings: a house, log cabin, pool villa, mansion, skyscraper (up to 28 floors,
+    with a working elevator), castle, super garage, disco, giant dragon, giant T-Rex, volcano
+    lair, UFO, pyramid, temple, iron tower, jungle dome, maze, giant cake, and Archie's blueprint
+    buildings (rocket, robot, pirate ship…).
+  - Choose the size (S, M, L), the floors, what the walls and the trim are made of, the color of
+    the lights, and furniture or not. A picture shows just what you'll get. The blueprint
+    buildings come in one size, with only their colors to choose.
+  - **📍 Pick the spot**: a green outline follows where you look, facing you, and stays on your
+    own land (home or vacation). Click, and it tells you how many blocks are in the way, how long
+    it'll take and about what it'll cost before anything happens. Right-click: never mind.
+  - One to three builders. They first take down everything in the outline, a block at a time from
+    the top, then build from the ground up: about a block a second each.
+  - They're paid 120 🪙 an hour each, a coin at a time as they work, for 1, 2, 3 or 5 hours or till
+    it's done (🏁). Out of hours or coins, they stop, and it all waits till you hire them again.
+  - They only work (and only get paid) while you're in the game. Someone or something with wheels
+    in the way? They do the rest, then wait, for free.
+  - ⏸ 👷 again: how it's going, more or fewer builders, more hours, or 🛑 stop (what's built stays).
+    One building at a time each.
 - **🚛 Gas trucks, and your own gas pump** (since v1.43):
   - **Gas trucks** drive the roads all day, one from each gas station: to people's pumps at home
     first, then past a couple of places in town, and back. They stop (and honk) for anyone in the
@@ -1938,6 +1957,7 @@ public/
     minimap.js         The map in the corner, and the big map (M)
     secretsui.js       The ✨ over secret spots you haven't found
     libraryui.js       The library's books: the shelf, checking out, and reading them
+    builderui.js       👷 Builders for hire: the menu, the picture, picking the spot, how it's going
     gaspumps.js        Your own gas pump: how full it is, news from the gas truck, the trucks on the map
     chinookui.js       The Chinook's panel (G): family, vehicles out of the hold, gas cans
     radar.js           The Nighthawk's radar: other aircraft around you
@@ -1974,6 +1994,8 @@ public/
       elevator.js      Elevators: their shafts, where they stop, their doors and floor names
       secretbase.js    The Secret Agency's base, its TOP SECRET files, who may be inside, and the secret hangar under it
       fuel.js          Gas, mud, the gas stations and their car washes
+      builders.js      👷 Builders for hire: taking down what's in the way, building, their pay
+      buildplans.js    What they can build, drawn from your choices (size, floors, materials…)
       gastrucks.js     The gas trucks (finding the way by road, their rounds) and people's own gas pumps
       clubs.js         The clubs: their leaders, tasks and prizes
       underground.js   Under the ground: holes, and the Tunnel Diggers' secret tunnels

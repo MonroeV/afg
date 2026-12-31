@@ -21,9 +21,9 @@ import { RESIDENTS } from './residents.js';
 import { Outings, SHOPPERS, worldRope } from './outings.js';
 import { LINES as GUARD_LINES } from './guardlines.js';
 
-export const NPC_ACT = { idle: 0, walk: 1, wave: 2, dance: 3, pet: 4, cheer: 5 };
+export const NPC_ACT = { idle: 0, walk: 1, wave: 2, dance: 3, pet: 4, cheer: 5, build: 6 }; // (build: one swing of the arm)
 // How they're settled (as well as what they're doing): sitting, lying in bed, reading a book.
-export const NPC_POSE = { none: 0, sit: 1, lie: 2, read: 3, readStanding: 4, hold: 5, fall: 6, chute: 7, climb: 8 }; // (hold: both arms out in front, carrying someone teeny-weeny)
+export const NPC_POSE = { none: 0, sit: 1, lie: 2, read: 3, readStanding: 4, hold: 5, fall: 6, chute: 7, climb: 8, build: 9 }; // (hold: both arms out in front, carrying someone teeny-weeny)
 
 const CHUTE_AFTER = 1.3; // seconds of falling before a parachute opens (clear of the Chinook's rotors)
 const pickOne = list => list[Math.floor(Math.random() * list.length)];
@@ -102,6 +102,13 @@ export const NPCS = [
     look: { face: 'glasses', hair: 'bob', hat: 'beret', shirt: 'jacket', pants: 'jeans', extra: 'scarf', skin: '#f1c27d', hairColor: '#6d4c41', hatColor: '#5d4037', shirtColor: '#8d6e63', shirtColor2: '#ffffff', pantsColor: '#37474f', shoesColor: '#111111', extraColor: '#c62828' },
     hello: n => [`${n}! I have a mystery for you! 🔍`, `Psst, ${n}! Can you solve a case? 🕵️`],
     tips: ['🔍 ➡️ 🗺️ ➡️ 💎', 'Warmer… warmer… HOT! 🔥'],
+  },
+  {
+    // Since v1.44: builders for hire (builders.js), at the Build Park too.
+    id: -98, place: 'buildpark', name: 'Frankie', title: 'Foreman Frankie 👷', roam: 3, foreman: true,
+    look: { face: 'grin', hair: 'short', hat: 'cap', shirt: 'jacket', pants: 'jeans', skin: '#8d5524', hairColor: '#1b1209', hatColor: '#fdd835', shirtColor: '#fb8c00', shirtColor2: '#fdd835', pantsColor: '#37474f', shoesColor: '#5d4037' },
+    hello: n => [`Hi ${n}! Need some builders? 👷`, `${n}! My crew can build anything! 🏙️🐉`],
+    tips: ['👷👷👷 ➡️ 🏰', '⏸ ➡️ 👷', '🐉🦖🛸🌋'],
   },
   {
     // At the Build Park: Builder Bea's picture cards (build challenges: see challenges.js).
@@ -823,6 +830,7 @@ export class NpcCrew {
         this.removeVisitor(n); // (a passenger, dropped off a while ago: off they go)
         continue;
       }
+      if (n.def.builder) continue; // (hard at work: builders.js moves them)
       if (n.def.fare) {
         // (Waiting for a ride: see fares.js.)
         this.notice(n, players, now);
@@ -1529,7 +1537,10 @@ export class NpcCrew {
     if (!n || !this.near(n, c.pos[0], c.pos[1], c.pos[2], 9)) return;
     this.face(n, c.pos[0], c.pos[2]);
     this.act(n, NPC_ACT.wave, 1.5);
-    if (n.def.store) {
+    if (n.def.foreman) {
+      this.say(n, '👷🏠🏰🏙️');
+      c.send({ t: 'builders_open' });
+    } else if (n.def.store) {
       this.say(n, n.def.store === 'luxe' ? pickOne([`Take a look, ${c.name}! ✨`, 'Everything sparkles here! 💎', 'What catches your eye? 🛍️']) : pickOne([`Have a look, ${c.name}! 🛍️`, 'What would you like? 😊']), true);
       c.send({ t: 'shop_open', store: n.def.store });
     } else if (n.def.resident) {
@@ -1997,7 +2008,7 @@ export class NpcCrew {
   // Someone just visiting (a passenger waiting for a ride, or just dropped off: see fares.js),
   // standing at `at`. life: seconds until they leave (0: until removeVisitor).
   addVisitor(def, at, life = 0) {
-    const home = this.findStand(at[0], at[1], at[2], def);
+    const home = def.builder ? at.slice() : this.findStand(at[0], at[1], at[2], def); // (builders fly)
     if (!home) return null;
     const [hx, , hz] = home;
     const n = {

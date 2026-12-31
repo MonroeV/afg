@@ -57,6 +57,7 @@ import { doorAt } from './homenav.js';
 import { Structures } from '../structures.js';
 import { toyCells, TOY_DESIGNS, LITTLE_TOYS, MAX_TOYS, TOY_REACH, BLUEPRINTS } from './toys.js';
 import { Strays } from './strays.js';
+import { Builders } from './builders.js';
 import { MAP_PLACES } from './mapplaces.js';
 import { CASES, CASE } from './mysteries.js';
 import { CLUBS, clubById, PIZZA_TIP, MAGNET, STREAK_MAX } from './clubs.js';
@@ -199,6 +200,7 @@ export class GameRoom {
     this.gas = new GasTrucks(this); // (the gas trucks, and the pumps people have at home: see gastrucks.js)
     this.cargo = new Cargo(this); // (what's in the Chinook's hold: see cargo.js)
     this.fares = new Fares(this); // (passenger jobs: see fares.js)
+    this.builders = new Builders(this); // (👷 builders for hire: see builders.js)
     this.strays = new Strays(this); // (stray builds fade away: see strays.js)
     this.playground = new Playground(this); // games of Tag and Hide-and-seek on the town square
     // Bodyguards: requests to come in (id -> request), when you can ask again ("you|owner" ->
@@ -521,6 +523,7 @@ export class GameRoom {
       if (Array.isArray(t) && inBounds(t[0], 0, t[2]) && isTunnelY(t[1])) this.tunnels.add(tunnelKey(t[0], t[1], t[2]));
     }
     this.gas.load(data.homePumps);
+    this.builders.load(data.sites);
     this.strays.load(data.strays);
     this.expireClaims();
     if (data.version < 4) this.upgradeLamps();
@@ -2344,6 +2347,7 @@ export class GameRoom {
       tunnels: [...this.tunnels].map(k => k.split(',').map(Number)),
       signs: this.signList(),
       homePumps: this.gas.info(),
+      sites: this.builders.save(),
       // The town's own things that have been changed, to mend (see setOriginal).
       strays: this.strays.save(),
       damaged: [...(this.damaged || [])].map(([k, since]) => [...k.split(',').map(Number), this.original.get(k), since]),
@@ -3124,6 +3128,7 @@ export class GameRoom {
     this.sendWallet(client);
     this.quests.send(client);
     this.gas.joined(client);
+    this.builders.joined(client);
     if (this.playground.game) this.playground.send(client); // (a game on the square: they can see who's it)
     this.broadcast({ t: 'join', ...publicPlayer(client) }, client);
     this.broadcast({ t: 'chat', system: true, text: `${client.name} joined` });
@@ -4839,6 +4844,17 @@ export class GameRoom {
       this.onDirty();
     },
 
+    // 👷 Builders for hire (builders.js): a new building, a change to the crew, or that's enough.
+    hire(client, msg) {
+      if (this.allow(client, 'hire', 0.5, 3)) this.builders.hire(client, msg);
+    },
+    crew(client, msg) {
+      if (this.allow(client, 'hire', 1, 6)) this.builders.change(client, msg);
+    },
+    crew_stop(client) {
+      if (this.allow(client, 'hire', 1, 6)) this.builders.stop(client);
+    },
+
     // A right click on one of your builds: pop! (The whole thing goes, furniture and all.)
     toy_pop(client, { x, y, z }) {
       if (![x, y, z].every(Number.isInteger) || !this.allow(client, 'toy_pop', 4, 8)) return;
@@ -5588,6 +5604,7 @@ export class GameRoom {
       this.playground.update(dt);
       this.cargo.carry();
       this.gas.update(dt);
+      this.builders.update(dt);
       this.npcs.update(dt);
     }
 

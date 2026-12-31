@@ -481,6 +481,7 @@ export class Avatar {
   }
 
   update(dt, time) {
+    if (this.swing < 1) this.swing = Math.min(1, this.swing + dt * 3.5);
     if (this.gameMark) this.gameMark.icon.position.y = 2.95 + Math.sin(time * 5) * 0.08; // (a little bob)
     const k = 1 - Math.exp(-12 * dt);
     const before = this.pos.clone();
