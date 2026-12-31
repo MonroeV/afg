@@ -128,12 +128,14 @@ export class Fireworks {
   }
 
   // Directions for each kind of burst (unit-ish vectors, scaled by speed later).
-  shape(style, n, seed) {
+  shape(style, n, seed, pos) {
     const dirs = [];
     const rand = () => Math.random() * 2 - 1;
     const sphere = () => new THREE.Vector3(rand(), rand(), rand()).normalize();
-    // A flat shape, turned to face a random way.
-    const tilt = new THREE.Quaternion().setFromEuler(new THREE.Euler(seed * 4, seed * 9, 0));
+    // A flat shape, facing you, more or less, and always the right way up. (Before v1.56 it was
+    // turned any way at all, so most hearts and smileys were upside down.)
+    const turn = this.viewer ? Math.atan2(this.viewer.x - pos.x, this.viewer.z - pos.z) : 0;
+    const tilt = new THREE.Quaternion().setFromEuler(new THREE.Euler(((seed * 4) % 1 - 0.5) * 0.5, turn + ((seed * 9) % 1 - 0.5) * 0.9, 0, 'YXZ'));
     const flat = (x, y) => new THREE.Vector3(x, y, 0).applyQuaternion(tilt);
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;
@@ -159,7 +161,7 @@ export class Fireworks {
     const gold = new THREE.Color(1, 0.75, 0.3);
     const colors = pts.geometry.attributes.color;
     const speed = style === 'willow' ? 15 : style === 'crossette' ? 13 : 19;
-    const vel = this.shape(style, n, r.seed).map(d => d.multiplyScalar(speed * (0.9 + Math.random() * 0.15)));
+    const vel = this.shape(style, n, r.seed, r.pos).map(d => d.multiplyScalar(speed * (0.9 + Math.random() * 0.15)));
     for (let i = 0; i < n; i++) {
       let c = r.color;
       if (style === 'willow') c = gold;

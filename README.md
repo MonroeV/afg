@@ -1243,7 +1243,7 @@ customize your character, drive cars, build anything and play with friends.
   "+" swatch for any color you like. It works on carpets, doors, lamps and neon too (painted lamps
   shine in their new color). The Paint Scraper takes the paint off one side
 - **Dancing** and **waving**
-- **Fireworks** in 8 styles (including hearts and smiley faces) that light up the whole night sky
+- **Fireworks** in 8 styles (including hearts and smiley faces, always the right way up and facing you since v1.56) that light up the whole night sky
   and everything around them in their own color (a red one turns the whole town red). Ones set
   off far away across the map light up your sky less, or not at all
 - **Fancy lighting** (Graphics: High or Medium): shiny things like cars, glass, water, metal, gold
