@@ -378,13 +378,20 @@ customize your character, drive cars, build anything and play with friends.
     - A click, a tap or Space goes on to the next line; ⏭ (or Esc) skips the scene. You stand
       still while it's on, and only you see it.
 - **👷 Builders for hire** (since v1.44): ⏸ **👷 BUILDERS** (or Foreman Frankie at the Build Park).
-  - Pick from 30 buildings: a house, log cabin, pool villa, mansion, skyscraper (up to 28 floors,
-    with a working elevator), castle, super garage, disco, giant dragon, giant T-Rex, volcano
-    lair, UFO, pyramid, temple, iron tower, jungle dome, maze, giant cake, and Archie's blueprint
-    buildings (rocket, robot, pirate ship…).
-  - Choose the size (S, M, L), the floors, what the walls and the trim are made of, the color of
-    the lights, and furniture or not. A picture shows just what you'll get. The blueprint
-    buildings come in one size, with only their colors to choose.
+  - Pick from 20 buildings, all new and much bigger on ideas in v1.45 (the plain ones are gone):
+    - **Homes**: Family House, Pool Villa (a waterfall off the roof), Mega Mansion, Royal Castle
+      (moat, throne room), Twisty Tower (up to 27 floors, with a working elevator), Treetop
+      Village, Giant Cat House, Toadstool House, Candy House, Haunted Mansion, Cherry Blossom
+      Tower and Wizard's Tower.
+    - **Wonders**: Dragon's Tower, Pirates vs Kraken, Sky Island (an elevator up to it), Space
+      Rocket, Mega Robot (there are rooms inside), Volcano Lair, UFO and Water Park (its slides
+      work, and one goes through the giant duck).
+  - **Furnished inside**: beds, TVs that work, kitchens, bathrooms, sofas, fireplaces, libraries,
+    cinemas, game rooms… and you can always walk to all of it.
+  - Choose the size (S, M, L; a few start at M), the floors, what the walls and the trim are made
+    of, the color of the lights, and furniture or not. A picture shows just what you'll get: slide
+    **✂️** down to take the top off and look inside.
+  - A v1.44 building that's half done carries on just as it was.
   - **📍 Pick the spot**: a green outline follows where you look, facing you, and stays on your
     own land (home or vacation). Click, and it tells you how many blocks are in the way, how long
     it'll take and about what it'll cost before anything happens. Right-click: never mind.
@@ -1957,7 +1964,7 @@ public/
     minimap.js         The map in the corner, and the big map (M)
     secretsui.js       The ✨ over secret spots you haven't found
     libraryui.js       The library's books: the shelf, checking out, and reading them
-    builderui.js       👷 Builders for hire: the menu, the picture, picking the spot, how it's going
+    builderui.js       👷 Builders for hire: the menu, the picture (and ✂️ inside it), picking the spot, how it's going
     gaspumps.js        Your own gas pump: how full it is, news from the gas truck, the trucks on the map
     chinookui.js       The Chinook's panel (G): family, vehicles out of the hold, gas cans
     radar.js           The Nighthawk's radar: other aircraft around you
@@ -1996,6 +2003,10 @@ public/
       fuel.js          Gas, mud, the gas stations and their car washes
       builders.js      👷 Builders for hire: taking down what's in the way, building, their pay
       buildplans.js    What they can build, drawn from your choices (size, floors, materials…)
+      planhomes.js     The homes they build, floor by floor
+      planwonders.js   The wonders: dragon, pirates, sky island, rocket, robot, volcano, UFO, water park
+      plankit.js       What those are drawn with: shapes, stairs, windows, roofs, and furnished rooms
+      oldplans.js      v1.44's buildings (only for ones already under way)
       gastrucks.js     The gas trucks (finding the way by road, their rounds) and people's own gas pumps
       clubs.js         The clubs: their leaders, tasks and prizes
       underground.js   Under the ground: holes, and the Tunnel Diggers' secret tunnels

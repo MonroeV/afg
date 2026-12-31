@@ -48,14 +48,15 @@ export class Builders {
   // ---------- Saving ----------
 
   save() {
-    return [...this.sites.values()].map(s => ({ key: s.key, plan: s.plan, opts: s.opts, x: s.x, z: s.z, turn: s.turn, workers: s.workers, left: Math.round(s.left), stage: s.stage }));
+    return [...this.sites.values()].map(s => ({ key: s.key, plan: s.plan, opts: s.opts, x: s.x, z: s.z, turn: s.turn, workers: s.workers, left: Math.round(s.left), stage: s.stage, v: 2 }));
   }
 
   load(list) {
     this.sites.clear();
     for (const s of Array.isArray(list) ? list : []) {
       if (!s || typeof s.key !== 'string') continue;
-      const site = this.make(s.key, s);
+      // (Started before v1.45, when the plans were different: it's finished the way it was.)
+      const site = this.make(s.key, s.v ? s : { ...s, plan: `old_${s.plan}` });
       if (!site) continue;
       site.workers = Math.max(1, Math.min(MAX_BUILDERS, Math.floor(Number(s.workers)) || 1));
       site.left = Number.isFinite(s.left) ? s.left : 0;
@@ -108,7 +109,7 @@ export class Builders {
     const key = nameKey(client.name), room = this.room;
     if (this.sites.has(key)) return client.send({ t: 'hired', no: 'busy' });
     const s = this.make(key, msg || {});
-    if (!s || !this.terms(s, msg)) return;
+    if (!s || PLANS[s.plan].old || !this.terms(s, msg)) return;
     this.prepare(s);
     if (!this.onLand(s)) return client.send({ t: 'hired', no: 'land' });
     if (room.wallet(client).coins < s.workers) return client.send({ t: 'hired', no: 'coins' });

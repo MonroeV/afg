@@ -14,7 +14,13 @@ const AIM = 60; // how far off you can point at a spot
 const WHY = { time: '⏰💤', coins: '🪙❓', land: '🚩❓', car: '🚗 ↔️', you: '🧍 ↔️' };
 
 // (The map leaves see-through and lit-up things plain: here they show what they're like.)
-const SHINY = { 9: [196, 228, 242], 59: [70, 110, 140], 18: [255, 236, 160], 50: [255, 90, 190], 51: [70, 170, 255], 52: [90, 255, 130], 88: [170, 215, 245] };
+const SHINY = { 9: [196, 228, 242], 59: [70, 110, 140], 18: [255, 236, 160], 50: [255, 90, 190], 51: [70, 170, 255], 52: [90, 255, 130], 88: [170, 215, 245], 112: [205, 232, 242], 152: [120, 190, 240] };
+// (Little things: what color, and how tall.)
+const SMALL = {
+  27: [[238, 110, 160], 0.45], 39: [[255, 226, 150], 0.6], 40: [[255, 226, 150], 1], 42: [[255, 214, 110], 0.5], 43: [[255, 214, 110], 0.4], 44: [[235, 90, 160], 0.7], 45: [[255, 205, 110], 0.6], 48: [[255, 160, 60], 0.9],
+  53: [[150, 105, 60], 0.9], 54: [[225, 225, 225], 0.55], 60: [[150, 105, 60], 0.7], 61: [[66, 120, 200], 0.6], 62: [[150, 105, 60], 0.7], 64: [[214, 60, 70], 0.55], 67: [[80, 160, 70], 0.7], 68: [[176, 120, 70], 0.7],
+  79: [[30, 30, 34], 0.8], 80: [[90, 180, 230], 0.8], 81: [[240, 190, 60], 0.9], 98: [[235, 70, 70], 1], 99: [[214, 180, 80], 0.9], 100: [[240, 130, 40], 0.7], 103: [[170, 178, 190], 1], 146: [[240, 200, 50], 0.6], 149: [[165, 118, 70], 0.6],
+};
 
 const mins = s => (s >= 5400 ? `${Math.round(s / 360) / 10} h` : `${Math.max(1, Math.round(s / 60))} min`);
 
@@ -37,6 +43,7 @@ export class BuilderUI {
     this.site = null; // (what your builders are up to: from the server)
     this.plan = 'house';
     this.choices = {}; // plan -> what you chose for it
+    this.cut = Infinity; // (✂️: the picture shows only what's this high or lower)
     this.workers = 1;
     this.hours = 1;
     this.spot = { x: 0, z: 0, turn: 0, ok: false };
@@ -179,6 +186,7 @@ export class BuilderUI {
     const plans = document.createElement('div');
     plans.className = 'bld-plans';
     for (const [id, q] of Object.entries(PLANS)) {
+      if (q.old) continue;
       const b = document.createElement('button');
       b.className = `secondary${id === this.plan ? ' on' : ''}`;
       b.innerHTML = '<span class="big"></span><span></span>';
@@ -186,6 +194,7 @@ export class BuilderUI {
       b.lastChild.textContent = q.name;
       b.addEventListener('click', () => {
         this.plan = id;
+        this.cut = Infinity;
         this.sounds.click();
         this.render();
       });
@@ -202,7 +211,7 @@ export class BuilderUI {
     canvas.width = 520;
     canvas.height = 360;
     side.append(canvas);
-    if (p.sizes > 1) side.append(this.chips('📐', SIZE_NAMES.slice(0, p.sizes).map((n, i) => button(n, o.s === i, pick('s', i)))));
+    if (p.sizes > 1) side.append(this.chips('📐', SIZE_NAMES.slice(p.from || 0, (p.from || 0) + p.sizes).map((n, i) => button(n, o.s === i, pick('s', i)))));
     if (p.floors) {
       const [lo, hi, , step = 1] = p.floors, count = document.createElement('b');
       count.textContent = o.floors;
@@ -218,7 +227,7 @@ export class BuilderUI {
     const mats = p.wall ? MATERIALS : [0, ...MATERIALS];
     side.append(this.chips('🧱', mats.map(id => swatch('wall', id))), this.chips('🎨', mats.map(id => swatch('trim', id))));
     if (p.glow) side.append(this.chips('💡', GLOWS.map(id => swatch('glow', id))));
-    if (p.extra) side.append(this.chips('🛋️', [button('✅', o.extra, pick('extra', true)), button('❌', !o.extra, pick('extra', false))]));
+    if (p.extra || !p.old) side.append(this.chips('🛋️', [button('✅', o.extra, pick('extra', true)), button('❌', !o.extra, pick('extra', false))]));
     side.append(...this.crewRows());
 
     const n = plan.cells.length, time = n * BLOCK_TIME / this.workers, [w, d] = [plan.size[1] - plan.size[0] + 1, plan.size[3] + 1];
@@ -230,9 +239,23 @@ export class BuilderUI {
     go.textContent = fits ? '📍 Pick the spot' : `🚩 ${w} × ${d} ❓`;
     go.disabled = !fits;
     go.addEventListener('click', () => this.startPlacing());
-    canvas.after(info, go); // (always in sight: the choices scroll)
+    // ✂️ A look inside: slide it down, and the top comes off.
+    const look = document.createElement('label'), knife = document.createElement('input');
+    look.className = 'bld-look';
+    look.title = 'Look inside';
+    knife.type = 'range';
+    knife.min = 1;
+    knife.max = plan.size[4];
+    knife.value = Math.min(this.cut, plan.size[4]);
+    const show = () => this.draw(canvas, this.cut < plan.size[4] ? plan.cells.filter(c => c[1] <= this.cut) : plan.cells);
+    knife.addEventListener('input', () => {
+      this.cut = +knife.value < plan.size[4] ? +knife.value : Infinity;
+      show();
+    });
+    look.append('✂️', knife);
+    canvas.after(look, info, go); // (always in sight: the choices scroll)
     el.append(plans, side);
-    this.draw(canvas, plan.cells);
+    show();
   }
 
   cost = n => Math.ceil(n * BLOCK_TIME * WAGE / 3600);
@@ -245,7 +268,7 @@ export class BuilderUI {
     for (const c of cells) have.set((c[0] + 64) + (c[2] + 64) * 256 + c[1] * 65536, c);
     const solid = (a, y, b) => {
       const c = have.get((a + 64) + (b + 64) * 256 + y * 65536);
-      return !!c && typeof c[3] === 'number' && !BLOCKS[blockId(c[3])]?.shape && blockId(c[3]) !== 9;
+      return !!c && typeof c[3] === 'number' && !BLOCKS[blockId(c[3])]?.shape && !BLOCKS[blockId(c[3])]?.transparent;
     };
     let l = Infinity, r = -Infinity, t = Infinity, m = -Infinity;
     for (const [a, y, b] of cells) {
@@ -268,8 +291,9 @@ export class BuilderUI {
     for (const [a, y, b, v] of [...cells].sort((p, q) => (p[0] - p[2]) - (q[0] - q[2]) || p[1] - q[1])) {
       const id = typeof v === 'number' ? blockId(itemOf(v)) : v.id;
       if (solid(a, y + 1, b) && solid(a + 1, y, b) && solid(a, y, b - 1)) continue;
-      const color = colors[id] || [170, 130, 95], h = ['flat', 'rail'].includes(BLOCKS[id].shape) ? 0.1 : 1;
-      g.globalAlpha = id === 9 || id === 59 ? 0.55 : 1;
+      const small = SMALL[id], color = small?.[0] || colors[id] || [170, 130, 95], h = small ? small[1] : BLOCKS[id].shape === 'flat' ? 0.1 : BLOCKS[id].shape === 'picture' ? 0 : 1;
+      if (!h) continue;
+      g.globalAlpha = id === 9 || id === 59 || id === 112 ? 0.55 : 1;
       if (!solid(a, y, b - 1)) face(color, 0.86, [[a, y, b], [a + 1, y, b], [a + 1, y + h, b], [a, y + h, b]]);
       if (!solid(a + 1, y, b)) face(color, 0.66, [[a + 1, y, b], [a + 1, y, b + 1], [a + 1, y + h, b + 1], [a + 1, y + h, b]]);
       if (!solid(a, y + 1, b)) face(color, 1.08, [[a, y + h, b], [a + 1, y + h, b], [a + 1, y + h, b + 1], [a, y + h, b + 1]]);

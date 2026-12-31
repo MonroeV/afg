@@ -632,6 +632,8 @@ export function turnCells(cells, x, y, z, yaw) {
   // (A facing block turns with the building; g: its group, for a door's two halves or a bed.)
   const block = v => {
     if (typeof v !== 'object') return v;
+    // (A railing: along which sides of its cell. In blocks.js the bits go -z, +x, +z, -x.)
+    if (v.rails) return v.id | (v.rails.reduce((m, [da, db]) => m | [4, 2, 1, 8][faceDir(da * sx + db * ax, da * sz + db * az)], 0) << 8);
     const facing = v.da || v.db ? faceDir(v.da * sx + v.db * ax, v.da * sz + v.db * az) : 0, item = v.id | ((facing | v.m) << 8);
     return v.floor ? item + v.floor * 65536 : item; // (stack: see blocks.js)
   };
