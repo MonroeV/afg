@@ -2303,6 +2303,8 @@ $('quality').addEventListener('change', e => {
   saveSettings();
   applyQuality();
 });
+// (Opening the settings: are the voices on, and if not, why not?)
+document.querySelector('.pause-settings').addEventListener('toggle', () => ($('voices').options[0].textContent = `On ${voices.why || '✅'}`));
 $('voices').addEventListener('change', e => {
   settings.voices = e.target.value;
   saveSettings();
@@ -8075,12 +8077,12 @@ function frame(timestamp) {
   // screens at a steady 60, and never tries to catch up on frames that were skipped.
   const rate = frameRateNow();
   if (!rate) return;
-  const interval = 1000 / rate, since = timestamp - lastFrame;
+  const interval = 1000 / rate;
   if (timestamp - lastFrame < interval - 2) return;
   lastFrame = Math.max(lastFrame + interval, timestamp - interval);
   frameCount++;
   watchSpeed(timestamp);
-  if (rate >= 30) voices.frame(since);
+  if (rate >= 30) voices.frame(timestamp);
   timer.update(timestamp);
   const dt = Math.min(timer.getDelta(), 0.05);
   const time = timer.getElapsed();

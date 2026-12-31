@@ -334,7 +334,8 @@ customize your character, drive cars, build anything and play with friends.
   - **Only on computers that can manage it.** Not on the Lowest graphics setting, on weak computers,
     on slow or data-saving connections, or with the sound off, and they take a break for 20 seconds
     whenever the game drops below about 21 frames a second. Then it's speech bubbles, as before.
-    Turn them off in ⚙️ Settings: 🗣️ Voices.
+    Turn them off in ⚙️ Settings: 🗣️ Voices, which also says if they're on ✅ or what's stopping
+    them. (Before v1.54, a game running at 30 frames a second counted as too slow by mistake.)
   - **Hardly any work for the Raspberry Pi.** Each line is a file of about 10 KB, sent once to each
     computer the first time somebody there hears it (the browser keeps it). The server doesn't
     know about voices at all: the browser matches the words to the recording (`shared/voicecast.js`).

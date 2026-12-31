@@ -29,20 +29,31 @@ export class Voices {
     this.busy = 0;
     this.talking = new Map(); // who -> { stop, … }
     this.gap = 16;
+    this.last = 0;
     this.frames = 0;
     this.restTill = 0;
     this.has = f => this.list.has(f);
   }
 
   get on() {
-    const net = navigator.connection;
-    return this.canDo && this.settings.voices !== 'off' && this.settings.quality !== 'lowest' && this.sounds.volume > 0
-      && !net?.saveData && !/2g/.test(net?.effectiveType || '') && performance.now() > this.restTill;
+    return this.settings.voices !== 'off' && !this.why;
   }
 
-  // Every frame: how long since the last one (ms).
-  frame(ms) {
-    if (ms > 1000) return; // (back from another tab)
+  // What's stopping them ('': nothing). Shown in the settings.
+  get why() {
+    const net = navigator.connection;
+    if (!this.canDo || this.settings.quality === 'lowest') return '🐢 (not on this computer)';
+    if (!(this.sounds.volume > 0)) return '🔇';
+    if (net?.saveData || /2g/.test(net?.effectiveType || '')) return '📶 (slow internet)';
+    return performance.now() > this.restTill ? '' : '🐢⏳';
+  }
+
+  // Every frame drawn, and when (ms). (Since v1.54 it's the real time since the last one. It was
+  // the game's own count, which runs up to a frame ahead, so 30 a second looked like 20.) One long
+  // pause, something loading say, only counts as a slow frame.
+  frame(now) {
+    const ms = Math.min(100, now - this.last);
+    this.last = now;
     this.gap += (ms - this.gap) * 0.02;
     if (this.gap > SLOW) this.restTill = performance.now() + REST;
     if (!this.list && !this.asking && ++this.frames > 300 && this.on) this.loadList();
