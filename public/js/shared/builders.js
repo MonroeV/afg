@@ -6,6 +6,8 @@
 // as you hired them for (or till it's done). Out of hours, or out of coins, they stop, and the
 // building waits just as it is till you hire them again. When you leave, they stop too.
 //
+// Or (since v1.46) they only take things down: everything in a box you mark on your land (plan CLEAR).
+//
 // What's left to do is always worked out from what's really there (a level at a time), so it's
 // right after a restart, or if someone's changed something in the meantime.
 import { WORLD, blockId, blockKey, blockMeta, blocksVehicles, carryPaint, floorOf, inBounds, itemOf, shapeOf, isCrop, isFlower, BLOCKS } from './blocks.js';
@@ -18,6 +20,8 @@ export const MAX_BUILDERS = 3;
 export const WAGE = 120; // coins an hour, each
 export const BLOCK_TIME = 1; // seconds a block, each
 export const HIRE_HOURS = [1, 2, 3, 5, 0]; // (0: till it's done)
+export const CLEAR = 'clear'; // the job that's only taking down: opts { w, d }, from its corner (x, z)
+export const CLEAR_MAX = 48; // blocks each way
 const FLY = 16; // blocks a second
 const LEVELS = 6; // levels looked at in one tick (most are done already, or empty)
 const TELL = 2; // seconds between telling the owner how it's going
@@ -48,7 +52,7 @@ export class Builders {
   // ---------- Saving ----------
 
   save() {
-    return [...this.sites.values()].map(s => ({ key: s.key, plan: s.plan, opts: s.opts, x: s.x, z: s.z, turn: s.turn, workers: s.workers, left: Math.round(s.left), stage: s.stage, v: 2 }));
+    return [...this.sites.values()].map(s => ({ key: s.key, plan: s.plan, opts: s.opts, x: s.x, z: s.z, turn: s.turn, workers: s.workers, left: Math.round(s.left), stage: s.stage, v: 3 }));
   }
 
   load(list) {
@@ -58,6 +62,7 @@ export class Builders {
       // (Started before v1.45, when the plans were different: it's finished the way it was.)
       const site = this.make(s.key, s.v ? s : { ...s, plan: `old_${s.plan}` });
       if (!site) continue;
+      if (s.v === 2 && site.plan !== CLEAR) site.opts.was = 2; // (and so is one from v1.45)
       site.workers = Math.max(1, Math.min(MAX_BUILDERS, Math.floor(Number(s.workers)) || 1));
       site.left = Number.isFinite(s.left) ? s.left : 0;
       site.stage = s.stage === 'build' ? 'build' : 'clear';
@@ -67,14 +72,25 @@ export class Builders {
 
   // A building site, from what somebody asked for (null: it doesn't make sense).
   make(key, { plan, opts, x, z, turn }) {
-    const o = typeof plan === 'string' ? cleanPlan(plan, opts) : null;
+    const o = plan === CLEAR ? this.box(opts) : typeof plan === 'string' ? cleanPlan(plan, opts) : null;
     if (!o || !Number.isInteger(x) || !Number.isInteger(z) || ![0, 1, 2, 3].includes(turn) || !inBounds(x, 0, z)) return null;
     return { key, plan, opts: o, x, z, turn, workers: 1, left: 0, stage: 'clear', why: '', crew: [], owed: 0, tellT: 0, y: null, todo: [], stuck: false, busy: false, idle: false, waitT: 0, levels: null, rect: null, done: 0, fixed: 0, top: 0 };
+  }
+
+  box(opts) {
+    const { w, d } = opts || {}, ok = n => Number.isInteger(n) && n >= 1 && n <= CLEAR_MAX;
+    return ok(w) && ok(d) ? { w, d } : null;
   }
 
   // Its blocks, by level (only worked out when they get to work).
   prepare(s) {
     if (s.levels) return;
+    if (s.plan === CLEAR) {
+      s.levels = [];
+      s.rect = [s.x, s.z, s.x + s.opts.w - 1, s.z + s.opts.d - 1];
+      this.restart(s);
+      return;
+    }
     const cells = planCells(s.plan, s.opts, s.x, s.z, turnYaw(s.turn));
     s.levels = [];
     s.rect = [Infinity, Infinity, -Infinity, -Infinity];
@@ -86,6 +102,13 @@ export class Builders {
     s.sums = [0]; // (how many blocks there are below each level)
     for (let y = 0; y < s.levels.length; y++) s.sums.push(s.sums[y] + (s.levels[y]?.length || 0));
     this.restart(s);
+  }
+
+  // How much there is to take down (counted when they start, and after a restart).
+  count(s) {
+    s.total = 0;
+    s.done = 0;
+    for (let y = 0; y <= WORLD.maxY; y++) s.total += this.toClear(s, y).length;
   }
 
   // Back to the start of what they're doing (at the top to clear, at the bottom to build).
@@ -109,14 +132,18 @@ export class Builders {
     const key = nameKey(client.name), room = this.room;
     if (this.sites.has(key)) return client.send({ t: 'hired', no: 'busy' });
     const s = this.make(key, msg || {});
-    if (!s || PLANS[s.plan].old || !this.terms(s, msg)) return;
+    if (!s || PLANS[s.plan]?.old || !this.terms(s, msg)) return;
     this.prepare(s);
     if (!this.onLand(s)) return client.send({ t: 'hired', no: 'land' });
+    if (s.plan === CLEAR) {
+      this.count(s);
+      if (!s.total) return client.send({ t: 'hired', no: 'empty' });
+    }
     if (room.wallet(client).coins < s.workers) return client.send({ t: 'hired', no: 'coins' });
     this.sites.set(key, s);
     client.send({ t: 'hired' });
     this.tell(s, client);
-    room.log(`${client.name} hired ${s.workers} builder(s): ${PLANS[s.plan].name}`);
+    room.log(`${client.name} hired ${s.workers} builder(s): ${PLANS[s.plan]?.name || 'taking things down'}`);
     room.onDirty();
   }
 
@@ -158,11 +185,12 @@ export class Builders {
 
   info(s) {
     this.prepare(s);
+    if (s.plan === CLEAR && s.total === undefined) this.count(s);
     // How far they've got: the level they're down to, or the blocks that are up.
-    const pct = s.stage === 'clear' ? (s.top ? 1 - Math.max(0, s.y) / (s.top + 1) : 0) : s.fixed ? 0.99 : s.done / s.total;
+    const pct = s.plan === CLEAR ? s.done / Math.max(1, s.total) : s.stage === 'clear' ? (s.top ? 1 - Math.max(0, s.y) / (s.top + 1) : 0) : s.fixed ? 0.99 : s.done / s.total;
     return {
       plan: s.plan, opts: s.opts, x: s.x, z: s.z, turn: s.turn, rect: s.rect, workers: s.workers, left: Math.round(s.left), stage: s.stage, why: s.why,
-      pct: Math.round(pct * 1000) / 1000, eta: Math.ceil((s.stage === 'clear' ? s.total : s.total - s.done) * BLOCK_TIME / s.workers),
+      pct: Math.round(pct * 1000) / 1000, eta: Math.ceil((s.stage === 'clear' && s.plan !== CLEAR ? s.total : s.total - s.done) * BLOCK_TIME / s.workers),
     };
   }
 
@@ -224,6 +252,7 @@ export class Builders {
     for (let i = 0; i < LEVELS; i++) {
       if (busy) return false; // (they finish this level first)
       if (s.stage === 'clear' ? s.y < 0 : s.y >= s.levels.length) {
+        if (s.plan === CLEAR) return true;
         const again = s.stuck || s.fixed;
         if (s.stage === 'build' && !again) {
           s.fixed = 1; // (one last look over it all)
@@ -389,7 +418,7 @@ export class Builders {
     for (const c of n.job) this.put(c);
     s.busy = true;
     s.idle = false;
-    if (s.stage === 'build') s.done = Math.min(s.total, s.done + n.job.length);
+    if (s.stage === 'build' || s.plan === CLEAR) s.done = Math.min(s.total, s.done + n.job.length);
     n.job = null;
     npc.action = NPC_ACT.build;
     npc.actionT = 0.35;
@@ -414,13 +443,12 @@ export class Builders {
   // Ta-da!
   finish(s, client) {
     const [x0, z0, x1, z1] = s.rect, room = this.room, crew = s.crew;
+    // (Out in front of the building, or in the middle of what's gone.)
+    const clear = s.plan === CLEAR, yaw = turnYaw(s.turn), out = clear ? 0 : 2, fx = clear ? (x0 + x1) / 2 : s.x, fz = clear ? (z0 + z1) / 2 : s.z;
     s.crew = [];
     this.sites.delete(s.key);
     for (const [i, { npc }] of crew.entries()) {
-      npc.pos = [s.x + 0.5 + i * 1.5 - 1.5, 0, s.z + 0.5];
-      const yaw = turnYaw(s.turn);
-      npc.pos[0] += Math.sin(yaw) * 2; // (out in front of it, for a cheer)
-      npc.pos[2] += Math.cos(yaw) * 2;
+      npc.pos = [fx + 0.5 + i * 1.5 - 1.5 + Math.sin(yaw) * out, 0, fz + 0.5 + Math.cos(yaw) * out]; // (a cheer)
       npc.yaw = yaw + Math.PI;
       npc.pose = 0;
       npc.action = NPC_ACT.cheer;
@@ -428,9 +456,9 @@ export class Builders {
       npc.leaveAt = Date.now() + 9000;
       if (!i) room.npcs.say(npc, '🎉👷🎉', true);
     }
-    for (const [x, z, color] of [[x0, z0, '#ffd54f'], [x1, z1, '#e040fb'], [x0, z1, '#40c4ff'], [x1, z0, '#69f0ae']]) room.broadcast({ t: 'fx', kind: 'firework', x: x + 0.5, y: s.levels.length, z: z + 0.5, color, seed: Math.random() });
+    for (const [x, z, color] of [[x0, z0, '#ffd54f'], [x1, z1, '#e040fb'], [x0, z1, '#40c4ff'], [x1, z0, '#69f0ae']]) room.broadcast({ t: 'fx', kind: 'firework', x: x + 0.5, y: s.levels.length || 5, z: z + 0.5, color, seed: Math.random() });
     client.send({ t: 'site', site: null, done: s.plan });
-    room.log(`${client.name}'s builders finished: ${PLANS[s.plan].name}`);
+    room.log(`${client.name}'s builders finished: ${PLANS[s.plan]?.name || 'taking things down'}`);
     room.onDirty();
   }
 }

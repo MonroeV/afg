@@ -391,7 +391,11 @@ customize your character, drive cars, build anything and play with friends.
   - Choose the size (S, M, L; a few start at M), the floors, what the walls and the trim are made
     of, the color of the lights, and furniture or not. A picture shows just what you'll get: slide
     **✂️** down to take the top off and look inside.
-  - A v1.44 building that's half done carries on just as it was.
+  - A building from an older version that's half done carries on just as it was.
+  - **💥 Take It Down** (since v1.46), first in the list: they only take things down. Click one
+    corner, then the opposite one (up to 48 × 48, on your own land): everything in the orange box
+    goes, however tall, a block at a time from the top. It tells you how many blocks, how long and
+    about how much first. Same pay as building; 🛑 stops it and keeps what's left.
   - **📍 Pick the spot**: a green outline follows where you look, facing you, and stays on your
     own land (home or vacation). Click, and it tells you how many blocks are in the way, how long
     it'll take and about what it'll cost before anything happens. Right-click: never mind.

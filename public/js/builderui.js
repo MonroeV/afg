@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { BLOCKS, WORLD, blockId, itemOf } from './shared/blocks.js';
 import { GLOWS, MATERIALS, PLANS, SIZE_NAMES, cleanPlan, drawPlan } from './shared/buildplans.js';
-import { BLOCK_TIME, HIRE_HOURS, MAX_BUILDERS, WAGE } from './shared/builders.js';
+import { BLOCK_TIME, CLEAR, CLEAR_MAX, HIRE_HOURS, MAX_BUILDERS, WAGE } from './shared/builders.js';
 import { nameKey } from './shared/claims.js';
 import { designAxes } from './shared/toys.js';
 
@@ -21,6 +21,9 @@ const SMALL = {
   53: [[150, 105, 60], 0.9], 54: [[225, 225, 225], 0.55], 60: [[150, 105, 60], 0.7], 61: [[66, 120, 200], 0.6], 62: [[150, 105, 60], 0.7], 64: [[214, 60, 70], 0.55], 67: [[80, 160, 70], 0.7], 68: [[176, 120, 70], 0.7],
   79: [[30, 30, 34], 0.8], 80: [[90, 180, 230], 0.8], 81: [[240, 190, 60], 0.9], 98: [[235, 70, 70], 1], 99: [[214, 180, 80], 0.9], 100: [[240, 130, 40], 0.7], 103: [[170, 178, 190], 1], 146: [[240, 200, 50], 0.6], 149: [[165, 118, 70], 0.6],
 };
+
+const TAKE_DOWN = { name: 'Take It Down', icon: '💥' };
+const planOf = id => (id === CLEAR ? TAKE_DOWN : PLANS[id]);
 
 const mins = s => (s >= 5400 ? `${Math.round(s / 360) / 10} h` : `${Math.max(1, Math.round(s / 60))} min`);
 
@@ -47,6 +50,7 @@ export class BuilderUI {
     this.workers = 1;
     this.hours = 1;
     this.spot = { x: 0, z: 0, turn: 0, ok: false };
+    this.corner = null; // (💥: the first corner, once you've clicked it: { x, z, land })
     // Where it'll go: a see-through box, green (or red: it doesn't fit there), with an arrow-like
     // step at its front.
     this.ghost = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1).translate(0.5, 0.5, 0.5), new THREE.MeshBasicMaterial({ color: 0x69f0ae, transparent: true, opacity: 0.25, depthWrite: false, side: THREE.DoubleSide }));
@@ -70,11 +74,11 @@ export class BuilderUI {
     this.site = site;
     if (done) {
       this.sounds.magic?.();
-      this.toast(`👷 ${PLANS[done]?.icon || '🏠'} ✅ 🎉`);
+      this.toast(done === CLEAR ? '👷 🧹 ✅ 🎉' : `👷 ${PLANS[done]?.icon || '🏠'} ✅ 🎉`);
     } else if (site && was && site.why && site.why !== was.why) this.toast(`👷 ${WHY[site.why] || ''}`);
     this.row.classList.toggle('hidden', !site);
     if (site) {
-      const p = PLANS[site.plan];
+      const p = planOf(site.plan);
       this.rowWhat.textContent = `${site.stage === 'clear' ? '💥' : p.icon} ${Math.floor(site.pct * 100)}%`;
       this.rowSub.textContent = site.why ? WHY[site.why] : `⏱️ ${mins(site.eta)}`;
     }
@@ -83,7 +87,7 @@ export class BuilderUI {
   }
 
   answer({ no }) {
-    if (no) return this.toast({ land: '🚩❓ 👷', coins: '🪙❓ 👷', busy: '👷 🔨 ⏳' }[no] || '👷❌');
+    if (no) return this.toast({ land: '🚩❓ 👷', coins: '🪙❓ 👷', busy: '👷 🔨 ⏳', empty: '🧹 ✨ 👍' }[no] || '👷❌');
     this.toast('👷 🔨 👍');
     this.sounds.coin();
   }
@@ -113,7 +117,7 @@ export class BuilderUI {
   render() {
     const el = $('builders-body');
     // (Only when something's changed: a button swapped mid-tap would lose the tap.)
-    const s = this.site, sig = JSON.stringify(s ? [s.why, s.stage, s.workers, s.left < 0, this.sure, this.workers, this.hours] : [this.plan, this.opts(), this.workers, this.hours]);
+    const s = this.site, sig = JSON.stringify(s ? [s.why, s.stage, s.workers, s.left < 0, this.sure, this.workers, this.hours] : [this.plan, this.plan === CLEAR ? this.lands().length : this.opts(), this.workers, this.hours]);
     if (sig !== this.sig) {
       this.sig = sig;
       const at = el.querySelector('.bld-plans')?.scrollTop || 0;
@@ -160,7 +164,7 @@ export class BuilderUI {
     const box = document.createElement('div');
     box.className = 'bld-site';
     box.innerHTML = '<div class="bld-big"></div><div class="bld-bar"><i></i></div><div class="bld-how"></div>';
-    box.firstChild.textContent = `${PLANS[s.plan].icon} ${'👷'.repeat(s.workers)}`;
+    box.firstChild.textContent = `${planOf(s.plan).icon} ${'👷'.repeat(s.workers)}`;
     const acts = document.createElement('div');
     acts.className = 'bld-row';
     const hire = document.createElement('button');
@@ -171,7 +175,7 @@ export class BuilderUI {
     });
     acts.append(hire, button('🧭', false, () => {
       this.close();
-      this.guide({ x: s.x, z: s.z, icon: '👷', what: `👷 ${PLANS[s.plan].icon}` });
+      this.guide({ x: s.x, z: s.z, icon: '👷', what: `👷 ${planOf(s.plan).icon}` });
     }, 'Show me the way'), button(this.sure ? '✔️ Sure?' : '🛑 Stop', false, () => {
       if (this.sure) this.net.send({ t: 'crew_stop' });
       this.sure = !this.sure;
@@ -182,10 +186,9 @@ export class BuilderUI {
 
   renderPlans(el) {
     this.sure = false;
-    const o = this.opts(), p = PLANS[this.plan], plan = drawPlan(this.plan, o);
     const plans = document.createElement('div');
     plans.className = 'bld-plans';
-    for (const [id, q] of Object.entries(PLANS)) {
+    for (const [id, q] of [[CLEAR, TAKE_DOWN], ...Object.entries(PLANS)]) {
       if (q.old) continue;
       const b = document.createElement('button');
       b.className = `secondary${id === this.plan ? ' on' : ''}`;
@@ -200,6 +203,8 @@ export class BuilderUI {
       });
       plans.append(b);
     }
+    if (this.plan === CLEAR) return el.append(plans, this.clearSide());
+    const o = this.opts(), p = PLANS[this.plan], plan = drawPlan(this.plan, o);
     const pick = (k, v) => () => {
       o[k] = v;
       this.sounds.click();
@@ -258,6 +263,19 @@ export class BuilderUI {
     show();
   }
 
+  // 💥 Only taking things down: mark a box on your land, corner to corner.
+  clearSide() {
+    const side = document.createElement('div'), big = document.createElement('div'), go = document.createElement('button'), lands = this.lands();
+    side.className = 'bld-side';
+    big.className = 'bld-big bld-info';
+    big.textContent = '👷 💥 🏚️ ➡️ 🌱';
+    go.textContent = lands.length ? '📍 Mark 2 corners' : '🚩 ❓';
+    go.disabled = !lands.length;
+    go.addEventListener('click', () => this.startPlacing());
+    side.append(big, go, ...this.crewRows());
+    return side;
+  }
+
   cost = n => Math.ceil(n * BLOCK_TIME * WAGE / 3600);
   lands = () => this.claims().filter(c => c.key === nameKey(this.me()));
   fits = (c, w, d) => c.x1 - c.x0 + 1 >= w && c.z1 - c.z0 + 1 >= d;
@@ -305,13 +323,46 @@ export class BuilderUI {
 
   startPlacing() {
     this.placing = true;
+    this.corner = null;
     this.close();
-    this.toast('📍 🖱️');
+    this.toast(this.plan === CLEAR ? '📍 1️⃣ ➡️ 📍 2️⃣' : '📍 🖱️');
   }
 
   stopPlacing() {
     this.placing = false;
+    this.corner = null;
     this.ghost.visible = false;
+  }
+
+  // Where you're looking: the first block in the way, or the ground (or as far as you can point).
+  aim(player) {
+    const c = Math.cos(player.pitch), dx = -Math.sin(player.yaw) * c, dy = Math.sin(player.pitch), dz = -Math.cos(player.yaw) * c;
+    const { x, y, z } = player.pos;
+    for (let r = 0.5; r < AIM; r += 0.25) {
+      const h = y + 1.6 + dy * r;
+      if (h < 0 || this.blockAt(Math.floor(x + dx * r), Math.floor(h), Math.floor(z + dz * r))) return [Math.floor(x + dx * r), Math.floor(z + dz * r)];
+    }
+    return [Math.floor(x + dx * AIM), Math.floor(z + dz * AIM)];
+  }
+
+  // 💥 Every frame while you're marking what goes: a red box from the first corner to where you're
+  // looking (before that, just the block you're looking at), kept on that land.
+  updateClear(player) {
+    const s = this.spot, [tx, tz] = this.aim(player), a = this.corner;
+    const land = a ? a.land : this.lands().find(c => tx >= c.x0 && tx <= c.x1 && tz >= c.z0 && tz <= c.z1);
+    s.ok = !!land;
+    s.land = land;
+    const far = (from, to, lo, hi) => Math.max(lo, from - CLEAR_MAX + 1, Math.min(hi, from + CLEAR_MAX - 1, to));
+    const bx = a ? far(a.x, tx, land.x0, land.x1) : tx, bz = a ? far(a.z, tz, land.z0, land.z1) : tz, ax = a ? a.x : bx, az = a ? a.z : bz;
+    s.x = Math.min(ax, bx);
+    s.z = Math.min(az, bz);
+    s.turn = 0;
+    s.rect = [s.x, s.z, Math.max(ax, bx), Math.max(az, bz)];
+    this.ghost.position.set(s.x - 0.02, 0.02, s.z - 0.02);
+    this.ghost.scale.set(s.rect[2] - s.x + 1.04, a ? 24 : 3, s.rect[3] - s.z + 1.04);
+    const color = s.ok ? 0xff9100 : 0xff5252;
+    this.ghost.material.color.setHex(color);
+    this.edges.material.color.setHex(color);
   }
 
   // Every frame while you're choosing: its front where you're looking, facing you, kept on your land.
@@ -319,6 +370,7 @@ export class BuilderUI {
     if (!this.placing) return;
     this.ghost.visible = visible;
     if (!visible) return;
+    if (this.plan === CLEAR) return this.updateClear(player);
     const s = this.spot, size = drawPlan(this.plan, this.opts()).size, down = Math.tan(player.pitch);
     const r = Math.min(AIM, down < -0.01 ? (player.pos.y + 1.6) / -down : AIM);
     s.turn = ((Math.round(player.yaw / (Math.PI / 2)) % 4) + 4) % 4;
@@ -346,6 +398,7 @@ export class BuilderUI {
   }
 
   hint() {
+    if (this.plan === CLEAR) return this.spot.ok ? `💥 ${this.corner ? '2️⃣' : '1️⃣'} Click: corner · Right-click: ❌` : '🚩 On your own land · Right-click: ❌';
     return this.spot.ok ? '📍 Click: build here · Right-click: ❌' : '🚩 On your own land · Right-click: ❌';
   }
 
@@ -353,13 +406,22 @@ export class BuilderUI {
   choose() {
     const s = this.spot;
     if (!s.ok) return this.toast('🚩❓');
+    if (this.plan === CLEAR && !this.corner) {
+      this.corner = { x: s.x, z: s.z, land: s.land };
+      return this.sounds.click();
+    }
     let gone = 0;
     for (let x = s.rect[0]; x <= s.rect[2]; x++) for (let z = s.rect[1]; z <= s.rect[3]; z++) for (let y = 0; y <= WORLD.maxY; y++) if (this.blockAt(x, y, z)) gone++;
-    const plan = this.plan, opts = { ...this.opts() }, { x, z, turn } = s, n = drawPlan(plan, opts).cells.length + gone, cost = this.cost(n);
+    const clear = this.plan === CLEAR;
+    if (clear && !gone) {
+      this.corner = null;
+      return this.toast('🧹 ✨ 👍');
+    }
+    const plan = this.plan, opts = clear ? { w: s.rect[2] - s.rect[0] + 1, d: s.rect[3] - s.rect[1] + 1 } : { ...this.opts() }, { x, z, turn } = s, n = (clear ? 0 : drawPlan(plan, opts).cells.length) + gone, cost = this.cost(n);
     const lines = [`⏱️ ${mins(n * BLOCK_TIME / this.workers)} · 🪙 ${cost} (you have ${this.coins()}) · ${this.hours ? `⏰ ${this.hours} h` : '🏁'}`];
-    if (gone) lines.unshift(`💥 ${gone} blocks here will be taken down first!`);
+    if (gone) lines.unshift(clear ? `💥 ${opts.w} × ${opts.d}: all ${gone} blocks here will be gone!` : `💥 ${gone} blocks here will be taken down first!`);
     this.stopPlacing();
-    this.ask(`${PLANS[plan].icon} ${'👷'.repeat(this.workers)}`, lines.join(' '), gone ? '💥 👷 GO!' : '👷 GO!', '✕', () => {
+    this.ask(`${planOf(plan).icon} ${'👷'.repeat(this.workers)}`, lines.join(' '), gone ? '💥 👷 GO!' : '👷 GO!', '✕', () => {
       this.net.send({ t: 'hire', plan, opts, x, z, turn, workers: this.workers, hours: this.hours });
     }, () => {
       this.placing = true; // (a different spot, maybe)

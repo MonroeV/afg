@@ -62,6 +62,7 @@ export function cleanPlan(id, o) {
   }
   if (p.glow) out.glow = GLOWS.includes(o.glow) ? o.glow : p.glow;
   if (p.extra || !p.old) out.extra = o.extra !== false;
+  if (o.was === 2) out.was = 2; // (started in v1.45: drawn just as it was then)
   return out;
 }
 

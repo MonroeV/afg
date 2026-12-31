@@ -277,6 +277,9 @@ export const HOMES = {
     for (let i = 0; i < n; i++) {
       const y = i * h, [l, r] = i === n - 1 ? ['living', 'bedroom'] : themes[i % themes.length], m = { h: h - 1, glow: o.glow };
       k.keep(-1, 1, y, y + 1, c - 1, c);
+      // (Nothing out past the glass, where the tower's twisted in from the rooms' corners.)
+      const box = at(y);
+      if (o.was !== 2) for (let a = -q; a <= q; a++) for (let b = c - q; b <= c + q; b++) if (!box(a, b)) k.outside(a, y, b, h - 1);
       if (o.s) {
         k.room(l, -q, -2, c - q, c, y, W, m);
         k.room(themes[(i + 4) % themes.length][0], -q, -2, c + 1, c + q, y, W, m);
