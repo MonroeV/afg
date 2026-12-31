@@ -330,6 +330,8 @@ customize your character, drive cars, build anything and play with friends.
   leave your house to you. They'll step off your land to get round it (up to 4 blocks), but never
   onto anybody else's. And the sky's free: anyone can fly over guarded land, as long as they stay
   3 blocks above whatever's built there. No more huffing, puffing and blowing people away.
+  (Fixed in v1.61: a bodyguard chasing somebody up on a roof got lost and ended up in the middle of
+  town, and after that nobody could be talked to, and nothing could be clicked.)
 - **❄️💦 They throw them back!** (since v1.58): hit somebody in town with a snowball or a water
   balloon and they're not happy. Since v1.60 you can really tell: they stop what they're doing, turn
   on you, go red in the face, stamp their feet and shake their fists 💢 ("Hey! I'm soaked! That's not
@@ -2191,7 +2193,8 @@ tools/
                        Only what's new, unless you name some. `--tidy` clears out old ones
   lint.sh              Checks the code for mistakes (ESLint, installed once into tools/.lint)
   check.mjs            Quick check of the game's rules without a browser: a new world, saving and
-                       loading, junk sent to every kind of message (`node tools/check.mjs`)
+                       loading, junk sent to every kind of message, bodyguards under a roof
+                       (`node tools/check.mjs`)
   smoke.cjs            Opens the game (or the showroom) in a headless browser on a throwaway world
                        and reports any errors (`node tools/smoke.cjs`)
   perf-check.cjs, stutter-check.cjs   How heavy the game is to draw, and where it stutters

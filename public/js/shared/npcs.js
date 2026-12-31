@@ -754,7 +754,7 @@ export class NpcCrew {
   }
 
   info() {
-    return this.list.map(n => ({ id: n.id, name: n.def.title, look: n.look }));
+    return this.list.map(n => ({ id: n.id, name: n.def.title, look: n.look, pos: n.pos.map(v => Math.round(v * 100) / 100) }));
   }
 
   states() {
@@ -854,43 +854,16 @@ export class NpcCrew {
     if (!this.list.length) return;
     const now = Date.now();
     const players = [...this.room.clients.values()].filter(c => c.joined && !c.car);
+    // (One of them in trouble mustn't stop everybody else: it's written down, and they go home.)
     for (const n of this.list) {
-      n.actionT -= dt;
-      if (n.actionT <= 0 && n.action !== NPC_ACT.walk) n.action = NPC_ACT.idle;
-      if (n.upset && this.upsetTick(n, dt)) continue; // (hit with a snowball: they stop everything)
-      if (n.game) continue; // (a kid in a game of tag or hide-and-seek: playground.js moves them)
-      if (n.jump) {
-        this.jumpTick(n, dt);
-        continue;
+      try {
+        this.updateOne(n, dt, players, now);
+      } catch (err) {
+        if (!this.room.onError) throw err;
+        this.room.onError(`${n.def.name} (one of the town's people)`, err);
+        this.putBack(n);
       }
-      if (n.catch || n.escort || n.cute || n.helping) {
-        this.guardChase(n, dt); // (a bodyguard running after an intruder, or walking them off the land, or carrying a teeny-weeny one)
-        continue;
-      }
-      if (n.follow) {
-        if (n.def.home) this.followFamily(n, dt, now);
-        else this.followFriend(n, dt, now); // (someone's best friend: they come everywhere with them)
-        continue;
-      }
-      if (n.leaveAt && now > n.leaveAt) {
-        this.removeVisitor(n); // (a passenger, dropped off a while ago: off they go)
-        continue;
-      }
-      if (n.def.builder) continue; // (hard at work: builders.js moves them)
-      if (n.def.fare) {
-        // (Waiting for a ride: see fares.js.)
-        this.notice(n, players, now);
-        this.room.fares?.npcTick(n, players);
-        continue;
-      }
-      if (n.trip || n.def.shopper) {
-        this.outings.move(n, dt, players, now); // (out and about: outings.js)
-        continue;
-      }
-      if (n.def.reporter) this.report(n, dt, players);
-      this.notice(n, players, now);
-      if (n.nav) this.homeMove(n, dt, players);
-      else this.move(n, dt, players);
+      if (!n.pos.every(Number.isFinite)) this.putBack(n);
     }
     this.clock += dt;
     this.shutDoors(this.clock * 1000);
@@ -898,6 +871,57 @@ export class NpcCrew {
       this.tripClock = 0;
       this.outings.familyTrips(now, isNightTime(this.room.time ?? 0));
     }
+  }
+
+  updateOne(n, dt, players, now) {
+    n.actionT -= dt;
+    if (n.actionT <= 0 && n.action !== NPC_ACT.walk) n.action = NPC_ACT.idle;
+    if (n.upset && this.upsetTick(n, dt)) return; // (hit with a snowball: they stop everything)
+    if (n.game) return; // (a kid in a game of tag or hide-and-seek: playground.js moves them)
+    if (n.jump) {
+      this.jumpTick(n, dt);
+      return;
+    }
+    if (n.catch || n.escort || n.cute || n.helping) {
+      this.guardChase(n, dt); // (a bodyguard running after an intruder, or walking them off the land, or carrying a teeny-weeny one)
+      return;
+    }
+    if (n.follow) {
+      if (n.def.home) this.followFamily(n, dt, now);
+      else this.followFriend(n, dt, now); // (someone's best friend: they come everywhere with them)
+      return;
+    }
+    if (n.leaveAt && now > n.leaveAt) {
+      this.removeVisitor(n); // (a passenger, dropped off a while ago: off they go)
+      return;
+    }
+    if (n.def.builder) return; // (hard at work: builders.js moves them)
+    if (n.def.fare) {
+      // (Waiting for a ride: see fares.js.)
+      this.notice(n, players, now);
+      this.room.fares?.npcTick(n, players);
+      return;
+    }
+    if (n.trip || n.def.shopper) {
+      this.outings.move(n, dt, players, now); // (out and about: outings.js)
+      return;
+    }
+    if (n.def.reporter) this.report(n, dt, players);
+    this.notice(n, players, now);
+    if (n.nav) this.homeMove(n, dt, players);
+    else this.move(n, dt, players);
+  }
+
+  // Lost (a sum went wrong, and they're nowhere at all): back home, with nothing on their mind.
+  // Nowhere is worse than it sounds: each game thinks you're looking right at them, wherever you
+  // look, so nobody and nothing else can be clicked.
+  putBack(n) {
+    n.pos = n.home.slice();
+    if (!Number.isFinite(n.yaw)) n.yaw = 0;
+    n.goal = n.task = n.path = n.chase = n.plan = n.catch = n.escort = n.cute = n.helping = null;
+    n.stuckT = 0;
+    n.wait = 2;
+    n.action = NPC_ACT.idle;
   }
 
   // Say hello, admire things, go and pet pets.
@@ -2559,6 +2583,10 @@ export class NpcCrew {
   }
 
   runAt(n, x, z, d, speed, dt) {
+    if (d < 0.05) { // (right under them: they're up on the roof)
+      n.action = NPC_ACT.idle;
+      return;
+    }
     const step = Math.min(d, speed * dt), nx = n.pos[0] + ((x - n.pos[0]) / d) * step, nz = n.pos[2] + ((z - n.pos[2]) / d) * step;
     if (this.standable(Math.floor(nx), Math.round(n.pos[1]), Math.floor(nz), n.def)) {
       n.pos[0] = nx;

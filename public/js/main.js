@@ -992,8 +992,6 @@ function startGame(welcome, resume = false) {
       getOut();
       wakeUp(true);
     } catch { /* nothing to get out of */ }
-    for (const a of npcs.values()) a.dispose();
-    npcs.clear();
     coinMap.clear();
     clearTreats();
   }
@@ -1010,12 +1008,9 @@ function startGame(welcome, resume = false) {
   ground.setTunnels(world.tunnels);
   avatars.clear();
   for (const p of welcome.players) avatars.add(p);
-  for (const n of welcome.npcs || []) {
-    const a = new Avatar(scene, { id: n.id, name: n.name, look: n.look });
-    a.voice = voiceOf(n.id, n.look);
-    a.holdMic = n.id === REPORTER;
-    npcs.set(n.id, a);
-  }
+  for (const a of npcs.values()) a.dispose(); // (always: anyone left over would just stand there, and couldn't be talked to)
+  npcs.clear();
+  for (const n of welcome.npcs || []) addNpc(n);
   Object.assign(news, { on: !!welcome.news, place: welcome.news?.place || '', guest: welcome.news?.guest || 0, caption: '', cut: true });
   for (const [id, x, y, z, value] of welcome.coins || []) coinMap.set(id, { x, y, z, value });
   setHoliday(welcome.holiday || null, true);
@@ -1161,7 +1156,7 @@ net.on('states', ({ list, cars: carStates, npcs: npcStates, ts }) => {
   // The town's people: where they are and what they're doing.
   for (const [id, x, y, z, yaw, action, pose, ride, cabin] of npcStates || []) {
     const a = npcs.get(id);
-    if (!a) continue;
+    if (!a || !Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue; // (nowhere: they stay where they were)
     a.ride = ride || 0; // (a passenger, in a vehicle: they sit in its seat, below)
     // (One of a family off for a parachute jump: walking down the Chinook, then falling, then 🪂.)
     // (Or climbing a rope: its place and how far to go under a helicopter, or its two ends.)
@@ -1281,12 +1276,15 @@ net.on('npcs', ({ list }) => {
     a.dispose();
     npcs.delete(id);
   }
-  for (const n of list) if (!npcs.has(n.id)) {
-    const a = new Avatar(scene, { id: n.id, name: n.name, look: n.look });
-    a.voice = voiceOf(n.id, n.look);
-    npcs.set(n.id, a);
-  }
+  for (const n of list) if (!npcs.has(n.id)) addNpc(n);
 });
+// One of the town's people, standing where they are now (not in the middle of town till we hear).
+function addNpc(n) {
+  const a = new Avatar(scene, { id: n.id, name: n.name, look: n.look, pos: Array.isArray(n.pos) && n.pos.every(Number.isFinite) ? n.pos : undefined });
+  a.voice = voiceOf(n.id, n.look);
+  a.holdMic = n.id === REPORTER;
+  npcs.set(n.id, a);
+}
 net.on('guests_open', ({ guests, skye, visit }) => !toddler.on && openGuestList(guests, skye, visit));
 // A TOP SECRET file (and maybe Top Secret clearance).
 net.on('secret_file', ({ again, found, need, clear, left = [] }) => {
@@ -7836,6 +7834,7 @@ function npcRaycast(origin, dir, max) {
   let best = null;
   for (const a of npcs.values()) {
     const p = a.pos;
+    if (!Number.isFinite(p.x + p.y + p.z)) continue; // (nowhere would be right in front of you, wherever you look)
     const h = rayBox(origin, dir, [p.x - 0.4, p.y, p.z - 0.4, p.x + 0.4, p.y + 1.95, p.z + 0.4]);
     if (h && h.t < max && (!best || h.t < best.distance)) best = { npc: a, distance: h.t };
   }

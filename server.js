@@ -455,7 +455,7 @@ setInterval(() => {
   asleep = tidied = false;
   emptyAt = now;
   try {
-    room.tick((now - last) / 1000);
+    room.tick(Math.max(0, Math.min(2, (now - last) / 1000))); // (the Pi sets its clock when it gets online: that can jump, even backwards)
   } catch (err) {
     oops('the game clock', err);
   }

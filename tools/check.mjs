@@ -10,6 +10,7 @@ import fs from 'fs';
 import zlib from 'zlib';
 import { GameRoom, SAVE_VERSION } from '../public/js/shared/game.js';
 import { findClip, voiceOf } from '../public/js/shared/voicecast.js';
+import { blockKey } from '../public/js/shared/blocks.js';
 import { terminalLayers } from '../public/js/shared/isle.js';
 
 const problems = [];
@@ -73,6 +74,32 @@ for (const t of Object.keys(room.handlers)) {
 }
 for (let i = 0; i < 50; i++) room.tick(0.1);
 console.log(`messages: ${Object.keys(room.handlers).length} kinds, ${sent} junk sent`);
+
+// Bodyguards after somebody up on a roof, right over their heads (up to v1.60 they ran till they
+// were nowhere at all, and then nobody could click on anything): everybody's still somewhere.
+{
+  const x = 300, z = 300, climber = join('Climber'), rich = room.wallet(climber);
+  room.claims.push({ owner: 'Zed', key: 'zed', x0: x, z0: z, x1: x + 15, z1: z + 15, createdAt: Date.now() });
+  room.wallets.zed = { ...rich, owned: ['bodyguards'], guests: [] };
+  for (let i = 0; i < 12; i++) for (let j = 0; j < 12; j++) for (let y = 0; y < 20; y++) room.world.delete(blockKey(x + i, y, z + j));
+  for (let i = 4; i < 9; i++) for (let j = 4; j < 9; j++) room.world.set(blockKey(x + i, 3, z + j), 5);
+  room.updateGuards();
+  climber.pos = [x + 6.5, 4, z + 6.5];
+  room.handle(climber, { t: 'intrude', key: 'zed', how: 'foot' });
+  const guards = room.npcs.list.filter(n => n.def.land === 'zed'), put = room.npcs.putBack;
+  let after = false;
+  room.npcs.putBack = n => problems.push(`${n.def.name} got lost`) && put.call(room.npcs, n);
+  for (let i = 0; i < 300; i++) {
+    room.tick(0.066);
+    after ||= guards.some(n => n.catch);
+  }
+  if (!guards.length || !after) problems.push('no bodyguard went after the intruder on the roof');
+  room.npcs.putBack = put;
+  // And if somebody does get lost, they're put back.
+  guards[0].pos = [NaN, 0, NaN];
+  room.tick(0.066);
+  if (!guards[0].pos.every(Number.isFinite)) problems.push('a lost bodyguard stayed lost');
+}
 
 // The real saved world, if this computer has one.
 const file = new URL('../data/world.json', import.meta.url);
