@@ -15,14 +15,20 @@
 // - Space (or the ✋ on a touch screen) uses what you're looking at, since v1.29: opens and shuts
 //   a door, sits on a chair, hugs a teddy, plays a piano, pets a pet... (only the safe things:
 //   main.js toddlerUse). Looking at nothing like that, it's a hop, as before.
+// - Driving and flying (since v1.47): Space, E, a right click (or the ✋) on a vehicle gets in, right
+//   into the driver's seat, and it drives like it does for everyone. E (or 🚪) gets out. F and the
+//   Flight Cape fly as they do for everyone too.
 // - Any other key: a wave, a dance, a hop, hearts. Nothing that opens a menu, breaks anyone's
-//   builds, gets in a car, or types in the chat.
+//   builds, or types in the chat.
 // - The busy bits of the screen are hidden. (You still see through your own eyes: V changes it.)
 // - How fast the mouse turns you: its own slider, on the pause screen (sens).
 // Grown-ups switch it on and off from the menu (turning it off is press-and-hold, so a toddler
 // can't do it by accident).
 
 const PASS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'Escape', 'KeyG', 'KeyB']);
+// In a vehicle, the keys that work it as well: out (E, X), down or boost, the camera, 🆘.
+const RIDE = new Set(['KeyE', 'KeyX', 'ShiftLeft', 'ShiftRight', 'KeyV', 'KeyU']);
+const FLY = new Set(['KeyF', 'KeyC', 'ShiftLeft', 'ShiftRight']); // (flying: stop, down, faster)
 const ARROWS = { ArrowUp: 'KeyW', ArrowDown: 'KeyS', ArrowLeft: 'KeyA', ArrowRight: 'KeyD' };
 const LEVEL = -0.12; // (looking a little down: the ground just ahead, and the world)
 const TILT_UP = 0.5, TILT_DOWN = 0.45; // how far up and down the mouse can tilt it, from there
@@ -30,7 +36,8 @@ const TILT_HOLD = 1.2; // seconds after the last tilt before it eases back
 const SPIN = 1.4; // how fast you turn when you're stuck (radians a second: gently)
 
 export class Toddler {
-  // game: { player, keys, solid(x, y, z), fun(kind), build(), pop(), use(), riding() }
+  // game: { player, keys, solid(x, y, z), fun(kind), build(), pop(), use(), riding(),
+  // vehicle(), inside(), spying(), canFly() }
   constructor(game) {
     this.game = game;
     this.on = false;
@@ -56,8 +63,17 @@ export class Toddler {
   // A key went down: true if it's been dealt with (don't do anything else with it).
   key(e) {
     if (!this.on) return false;
+    const { game } = this, car = game.vehicle();
+    if (game.spying()) return false; // (a drone or the spy screens: their own keys, E to stop)
+    if (car ? RIDE.has(e.code) : game.inside() ? e.code === 'KeyE' : game.player?.flying ? FLY.has(e.code) : e.code === 'KeyF' && game.canFly()) return false;
+    if (e.code === 'KeyG' && car?.spec.easy) return true; // (the Chinook's menu: not for little ones)
+    // E: get in (or use what you're looking at), like Space.
+    if (e.code === 'KeyE' && !e.repeat && game.use()) {
+      e.preventDefault();
+      return true;
+    }
     // Space: use what you're looking at (a door, a chair...), or else hop.
-    if (e.code === 'Space' && (this.usedSpace || (!e.repeat && this.game.use()))) {
+    if (e.code === 'Space' && (this.usedSpace || (!e.repeat && !game.player?.flying && game.use()))) { // (flying: Space is up)
       e.preventDefault();
       this.usedSpace = true;
       return true;
@@ -134,11 +150,11 @@ export class Toddler {
     player.pitch = Math.max(LEVEL - TILT_DOWN, Math.min(LEVEL + TILT_UP, player.pitch));
     this.tilted += dt;
     if (this.tilted > TILT_HOLD) player.pitch += (LEVEL - player.pitch) * (1 - Math.exp(-2.5 * dt));
-    if (this.game.riding()) return;
-    if (player.flying) player.flying = false;
     // A pretend hop (from a click, a key, or a step in the way): Space is let go again after the
     // walking's seen it (a couple of frames, however slow they are).
+    // (Before the next line: getting in mid-hop mustn't leave Space held down.)
     if (this.hopFrames && --this.hopFrames === 0) keys.delete('Space');
+    if (this.game.riding()) return;
     const going = keys.has('KeyW') && !keys.has('KeyS');
     const { x, y, z } = player.pos;
     const fy = Math.floor(y + 0.01);
@@ -149,7 +165,7 @@ export class Toddler {
       this.fromX = x;
       this.fromZ = z;
     };
-    if (!going || player.climbing) {
+    if (!going || player.climbing || player.flying) {
       this.spin = 0;
       return still();
     }

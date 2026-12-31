@@ -326,6 +326,13 @@ customize your character, drive cars, build anything and play with friends.
   (walls hide it: you have to go looking). Each player finds each one once (`shared/secrets.js`,
   `secretsui.js`). Since v1.1 there are two more on Misty Mountain: its snowy peak, and the cave
   behind the waterfall.
+- **🧸 Little Kid Mode: driving and flying** (since v1.47):
+  - Look at a vehicle and press Space or E, right-click it, or tap ✋: in you get, right into the
+    driver's seat. It drives (or flies) just like it does for everyone. Vehicles for sale only get
+    a wave, so no coins are spent.
+  - E (or 🚪) gets out, also when Little Kid Mode was switched on while you were already in
+    something (before, you were stuck in there). Out of the RV or the Chinook you go right outside.
+  - The Super Flight Cape works, and so does F once flying is switched on.
 - **🧸 Little Kid Mode: left click builds, right click pops** (since v1.26):
   - A left click builds: mostly a whole building, and now and then a little toy (a picnic table
     is a new one).
@@ -694,7 +701,7 @@ customize your character, drive cars, build anything and play with friends.
   - Holding any mouse button (or W, or an arrow key) walks. Each click is a hop with sparkles.
   - Walk into a step and you hop up it. Walk into a wall and you slowly turn to go along it.
   - Any other key does something fun: a wave, a dance, a hop, hearts.
-  - Nothing can open a menu, break or build blocks, get in a vehicle or type in the chat.
+  - Nothing can open a menu, break or build blocks, or type in the chat. (Vehicles: since v1.47.)
   - The busy parts of the screen (hotbar, hints, chat) are hidden.
   - When paused, there's one giant ▶️ button, and a click anywhere plays again.
 - **Friendlier menus** (since v1.16):

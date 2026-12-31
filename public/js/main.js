@@ -2618,6 +2618,10 @@ const toddler = new Toddler({
   keys,
   solid: (x, y, z) => world.isSolid(x, y, z),
   riding: () => riding() || !!seated || sleeping,
+  vehicle: () => riding(),
+  inside: () => !!rv.inside,
+  spying: () => !!agency.active,
+  canFly: () => canFly,
   fun: toddlerFun,
   build: toddlerBuild,
   pop: toddlerPop,
@@ -2635,7 +2639,8 @@ net.on('toy', ({ cells }) => {
 // A right click: pop the build of yours they're looking at (since v1.25: before, a click on one of
 // yours popped it, whichever button). Nothing of theirs there? A hop.
 function toddlerPop() {
-  if (!player || riding()) return;
+  if (!player || riding() || rv.inside) return;
+  if (target?.car && toddlerUse()) return; // (a right click on a vehicle: in you get)
   if (target) return toddlerFun('wave'); // (a person, a pet or a car: hello!)
   // Looking at one of yours (anywhere along the way, through a doorway too)?
   let mine = hit && !hit.ground && myToys.has(hit.block.join(',')) ? hit.block : null;
@@ -2653,11 +2658,14 @@ function toddlerPop() {
   toddlerFun('hop');
 }
 // Space (or the ✋ on a touch screen, since v1.29): use what they're looking at, but only the safe
-// things: doors, seats, teddies, pianos, music blocks, light switches and pictures (on land you
+// things: vehicles (since v1.47), doors, seats, teddies, pianos, music blocks, light switches and pictures (on land you
 // can build on), pets, farm animals, the Build Park's toys and slides. Nothing that opens a menu,
 // talks to anyone, spends anything or goes anywhere. True if it did something (else it's a hop).
 function toddlerUse() {
-  if (!player || riding() || seated || sleeping || sliding) return false;
+  if (!player || riding() || seated || sleeping || sliding || rv.inside) return false;
+  // A vehicle: straight into the driver's seat (the RV's and the Chinook's too), or a passenger's.
+  // Not one that's for sale (that asks about coins).
+  if (target?.car) return target.car.price && !target.car.driver ? false : (requestEnter(target.car), true);
   if (target?.pet) return petThePet(target), true;
   const farmAnimal = farmAnimals.aimed(camera);
   if (farmAnimal) return net.send({ t: 'farm_pet', kind: farmAnimal.kind, i: farmAnimal.i }), true;
@@ -2687,7 +2695,7 @@ function toddlerUse() {
 }
 // A left click: build something. Mostly a whole building; now and then a little toy.
 function toddlerBuild() {
-  if (!player || riding()) return;
+  if (!player || riding() || rv.inside) return;
   if (target) return toddlerFun('wave'); // (a person, a pet or a car: hello!)
   const little = Math.random() < 0.25;
   // Where it goes: where they're looking (if it's not right on top of them), or just ahead.
@@ -2776,7 +2784,7 @@ function setToddler(on, quiet = false) {
   settings.toddler = on;
   saveSettings();
   for (const b of document.querySelectorAll('.toddler-toggle')) showToddlerButton(b);
-  if (!quiet) hud?.toast(on ? '🧸✅' : '🧸👋');
+  if (!quiet) hud?.toast(on ? (riding() && !touch ? '🧸✅ E 🚪' : '🧸✅') : '🧸👋');
 }
 // The switch (on the menu and the pause screen): a tap turns it on; turning it off is
 // press-and-hold (a toddler can't do it by accident).
@@ -3729,6 +3737,7 @@ function enterCar(car) {
   }
   if (car.spec.skate) hud.toast(touch ? '🛹 Ramp ➡ 🕹️ spin · ⬆ flip!' : '🛹 Up a ramp! In the air: A/D spin · Space flip');
   if (car.kind === 'firetruck') hud.toast(touch ? '🚒 ⭐ 🚨 lights · again: 💦 hose' : '🚒 G: 🚨 lights & siren · G again: 💦 water hose');
+  if (toddler.on && !touch) hud.toast('E 🚪'); // (how to get out: the help bar's hidden)
   sounds.setEngineVoice(car.id, car.kind);
   if ((!car.spec.flying || car.spec.plane) && !car.spec.skate) sounds.engine(0.15, 0);
   sounds.spawnCar();
@@ -3783,6 +3792,7 @@ function hopOut() {
   }
   if (myCar) leaveCar(true);
   else if (myRide) leaveRide(true);
+  if (toddler.on && rv.inside) stepOutside(); // (Little Kid Mode: right out, not left standing inside)
 }
 
 // E inside the RV or the Chinook: outside (up in the air, out you jump: 🪂).
@@ -6047,7 +6057,11 @@ function useItem() {
 
 // Right click: interact with things (never breaks anything).
 function interact() {
-  if (toddler.on) return toddlerUse() || toddlerFun('wave'); // (doors, chairs, teddies...: no shops, cars or menus)
+  if (toddler.on) {
+    if (agency.active) return agency.stop();
+    if (rv.inside) return stepOutside();
+    return toddlerUse() || toddlerFun('wave'); // (vehicles, doors, chairs, teddies...: no shops or menus)
+  }
   if (builderUI.placing && !riding()) {
     builderUI.stopPlacing();
     return hud.toast('📍❌');
@@ -7645,7 +7659,7 @@ function noPowersToast() {
 // 🦸 The Super Flight Cape: double-tap Space to fly, and again to stop.
 let capeTapAt = -Infinity;
 function capeTap() {
-  if (!hud.wearing(FLIGHTCAPE) || riding() || toddler.on) return;
+  if (!hud.wearing(FLIGHTCAPE) || riding()) return;
   if (inTag()) return noPowersToast();
   const now = performance.now();
   if (now - capeTapAt > 450) {
