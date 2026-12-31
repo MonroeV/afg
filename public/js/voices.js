@@ -159,7 +159,7 @@ export class Voices {
   loadList(then = null) {
     if (this.asking) return;
     this.asking = true;
-    fetch(asset('sounds/people/list.json')).then(r => r.json()).then(({ rev, clips }) => {
+    return fetch(asset('sounds/people/list.json')).then(r => r.json()).then(({ rev, clips }) => {
       this.rev = rev;
       this.list = new Set(Object.entries(clips).flatMap(([v, all]) => all.map(c => `${v}/${c}`)));
       then?.();

@@ -759,15 +759,18 @@ export class Sounds {
     this.others = new Map(); // other people's vehicles we can hear: id -> { sampler, name }
   }
 
+  // What engine recordings there are (while the game's loading, or when first wanted).
+  loadInfo() {
+    return (this.engineInfoLoading ||= fetch(asset('sounds/engines.json')).then(r => r.json()).then(info => (this.engineInfo = info)).catch(() => null));
+  }
+
   // The recordings for an engine voice: ready (an array of buffers), or null (and they start
   // loading, if they haven't yet).
   engineVoice(name) {
     const ctx = this.ensure();
     if (!ctx || !name) return null;
     if (!this.engineInfo) {
-      if (!this.engineInfoLoading) {
-        this.engineInfoLoading = fetch(asset('sounds/engines.json')).then(r => r.json()).then(info => (this.engineInfo = info)).catch(() => null);
-      }
+      this.loadInfo();
       return null;
     }
     const got = this.engineBuffers[name];

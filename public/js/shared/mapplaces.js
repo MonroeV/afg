@@ -10,7 +10,7 @@ export const MAP_PLACES = {
   firestation: ['🚒', 'Fire Station'], dealer: ['🚗', 'Cars'], raceway: ['🏎️', 'Raceway'], space: ['🚀', 'Space Center'],
   stadium: ['🏟️', 'Stadium'], golf: ['⛳', 'Golf'], skatepark: ['🛹', 'Skatepark'], hospital: ['🏥', 'Hospital'],
   library: ['📚', 'Library'], school: ['🏫', 'School'], mall: ['🛍️', 'Mall'], cinema: ['🎬', 'Cinema'], castle: ['🏰', 'Castle'],
-  airport: ['✈️', 'Airport'], heliport: ['🚁', 'Heliport'], skytowers: ['🏙️', 'Sky Towers'], weather: ['🌦️', 'Weather'], buildpark: ['🧱', 'Build Park'],
+  airport: ['✈️', 'Airport'], heliport: ['🚁', 'Heliport'], busdepot: ['🚌', 'Bus Depot'], skytowers: ['🏙️', 'Sky Towers'], weather: ['🌦️', 'Weather'], buildpark: ['🧱', 'Build Park'],
   intlair: ['🛫', 'Flights'], isle_air: ['🏝️', 'Airport'], shop_tiki: ['🗿', 'Tiki'], shop_coconut: ['🥥', 'Coconuts'], shop_cityhall: ['🏗️', 'Builders'],
   maze: ['🌿', 'Hedge Maze'], igloos: ['⛄', 'Igloo Village'], snowfort: ['❄️', 'Snowball Fort'], orchard: ['🍎', 'Orchard'], pool: ['🏊', 'Splash Pool'], mountain: ['⛰️', 'Misty Mountain'],
 };

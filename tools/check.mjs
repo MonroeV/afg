@@ -52,6 +52,17 @@ terminals(again, 'new world');
 // Nobody has anybody else's number (talking to one of them would reach the other).
 const ids = again.npcs.list.map(n => n.id), twice = ids.filter((id, i) => ids.indexOf(id) !== i);
 if (twice.length) problems.push(`two people share a number: ${twice}`);
+// The Bus Depot's there, and there's a road from it to enough places for a route.
+const busRoute = (r, what) => {
+  const c = r.connect(() => {}, () => {});
+  r.handle(c, { t: 'join', name: 'Driver', look: {} });
+  r.startTask(c, 'bus');
+  for (let i = 0; i < 300 && !Array.isArray(r.jobs.get(c.id)?.paths[0]); i++) r.tick(0.05);
+  if (!Array.isArray(r.jobs.get(c.id)?.paths[0]) || r.jobs.get(c.id).stops.length < 4) problems.push(`${what}: no bus route`);
+  if ([...r.vehicles.values()].filter(v => v.kind === 'citybus').length !== 2) problems.push(`${what}: no city buses`);
+  r.disconnect(c);
+};
+busRoute(again, 'new world');
 for (const key of ['intlair', 'isle_air']) for (const [k, v] of terminalLayers(again.places[key], key === 'isle_air').first) again.world.set(k, v);
 const sealed = JSON.parse(JSON.stringify(again.serialize())), opened = new GameRoom({ log: () => {} });
 sealed.version = 67;
@@ -108,7 +119,10 @@ if (fs.existsSync(file)) {
   const data = JSON.parse((bytes[0] === 0x1f && bytes[1] === 0x8b ? zlib.gunzipSync(bytes) : bytes).toString('utf8'));
   const r = new GameRoom({ log: () => {} });
   if (!r.load(data)) problems.push('data/world.json would not load');
-  else terminals(r, 'data/world.json');
+  else {
+    terminals(r, 'data/world.json');
+    busRoute(r, 'data/world.json');
+  }
   console.log(`data/world.json: version ${data.version} -> ${SAVE_VERSION}, ${JSON.stringify(counts(r))}`);
 }
 

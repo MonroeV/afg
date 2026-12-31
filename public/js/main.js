@@ -419,10 +419,33 @@ async function townPreview() {
   return { blocks: gen.blocks.flat(), cars: gen.cars };
 }
 
+// The loading bar (while the page starts, and again while you join): what's happening just now,
+// and how far along it is (0 to 1). Wait for it, and it's on the screen before the work starts.
+// (Not for ever: a tab that's put away draws nothing.)
+function loading(text, k) {
+  $('loading-text').textContent = text;
+  $('loading-fill').style.width = `${Math.round(k * 100)}%`;
+  $('menu').classList.remove('hidden');
+  $('loading').classList.remove('hidden');
+  $('join-form').classList.add('hidden');
+  return new Promise(done => {
+    const t = setTimeout(done, 100);
+    requestAnimationFrame(() => setTimeout(() => {
+      clearTimeout(t);
+      done();
+    }, 0));
+  });
+}
+function loadingDone() {
+  $('loading').classList.add('hidden');
+  $('join-form').classList.remove('hidden');
+}
+
 async function load() {
   const town = townPreview(); // (on its way while the textures are made)
   const anisotropy = renderer.capabilities.getMaxAnisotropy();
-  textures = await generateTextures(anisotropy, p => ($('loading-fill').style.width = `${p * 100}%`));
+  textures = await generateTextures(anisotropy, p => void loading('🎨 Painting the blocks…', p * 0.5));
+  await loading('🧱 Stacking the blocks…', 0.52);
   materials = createBlockMaterials(textures);
   for (const m of new Set(Object.values(materials).flat())) if (m.userData.shine) reflections.addShiny(m, m.userData.shine);
   // Lamp models' glowing parts get brighter at night (indoor ones stay on all day).
@@ -430,6 +453,8 @@ async function load() {
   view.materials = materials;
   icons = Object.fromEntries(ICON_ITEMS.map(i => [i, makeIcon(i, textures, paintHex())]));
   view.setPaint(paintHex());
+  await loading('🔊 Loading the sounds…', 0.58);
+  await Promise.race([Promise.all([sounds.loadInfo(), voices.on && voices.loadList()]), new Promise(r => setTimeout(r, 2500))]); // (they can come later, too)
   world = new World(scene, materials);
   structures = new Structures(world);
   minimap = new Minimap({ world, textures, small: $('minimap'), big: $('bigmap-canvas'), bigBox: $('bigmap') });
@@ -509,10 +534,14 @@ async function load() {
   ground = new Ground(scene, textures);
 
   // Show the town behind the main menu.
+  await loading('🗺️ Unrolling the map…', 0.64);
   const preview = await town;
+  await loading('🏙️ Drawing the town…', 0.72);
   world.load(preview.blocks);
+  await loading('🚗 Parking the cars…', 0.86);
   preview.cars.forEach((c, i) => cars.add({ ...c, id: -1 - i, driver: 0, color: c.color || FIREWORK_COLORS[i % FIREWORK_COLORS.length] }));
 
+  await loading('🎒 Packing your backpack…', 0.94);
   hud = new Hud({
     icons, settings, sounds, onPaint: choosePaint, onGear: gearChanged,
     onChange: item => {
@@ -643,8 +672,7 @@ async function load() {
   showQuality();
   $('fps').value = String(settings.fps);
   $('voices').value = settings.voices;
-  $('loading').classList.add('hidden');
-  $('join-form').classList.remove('hidden');
+  loadingDone();
   if (!IS_TOUCH) $('name').focus();
   requestAnimationFrame(frame);
   // Coming back after a lost connection (or an update): straight back into the game.
@@ -820,26 +848,27 @@ $('join-form').addEventListener('submit', async e => {
 // carries on as soon as the server's back.
 
 async function joinServer() {
-  $('status').textContent = 'Connecting…';
+  loading('📡 Calling the town…', 0.05);
   let welcome;
   try {
-    welcome = await net.connect(settings.name, settings.look, { onOpen: () => ($('status').textContent = 'Loading the world…') });
+    welcome = await net.connect(settings.name, settings.look, { onOpen: () => void loading('🗺️ Getting the map…', 0.2) });
   } catch (err) {
     net.drop();
-    $('status').textContent = '';
+    loadingDone();
     return connectionTrouble(err?.message === 'full' ? 'full' : 'start');
   }
   online = true;
-  startGame(welcome);
+  await startGame(welcome);
 }
 
 // Play by yourself: the world that's saved in this browser.
 async function playSolo() {
   net.drop();
   leaveWorld();
+  await loading('📖 Opening your world…', 0.1);
   const welcome = await net.connectOffline(settings.name, settings.look);
   online = false;
-  startGame(welcome);
+  await startGame(welcome);
 }
 
 // Out of the game we were in (before starting another one without reloading the page).
@@ -949,6 +978,7 @@ function backToMenuHere() {
   $('hud').classList.add('hidden');
   $('pause').classList.add('hidden');
   $('menu').classList.remove('hidden');
+  loadingDone();
   $('status').textContent = '';
   $('play').disabled = false;
   updateOverlays();
@@ -966,7 +996,19 @@ $('pause-online').addEventListener('click', async () => {
 // Everything that comes with arriving in a world (from the server, or our own).
 // resume: back after the connection cut out for a moment: carry on just where you are (only
 // the blocks that changed meanwhile are redrawn, and nobody says welcome again).
-function startGame(welcome, resume = false) {
+// (Since v1.62 it stops for a moment between the big jobs, so the loading bar can say what it's
+// doing. Messages from the server wait meanwhile: see hold in network.js. Not when resuming: that's
+// done all at once, as it always was.)
+async function startGame(welcome, resume = false) {
+  try {
+    await putUpWorld(welcome, resume);
+  } finally {
+    net.release();
+    if (!resume) loadingDone();
+  }
+}
+
+async function putUpWorld(welcome, resume) {
   if (!resume) stopFlying(); // (the magic words only last while you're connected)
   // The server has a newer version of the game than this page (it was updated while this
   // tab was open): load the new version (and go straight back in). Only once, so it can never
@@ -979,7 +1021,7 @@ function startGame(welcome, resume = false) {
       sessionStorage.setItem('buildzone-update', welcome.build);
     } catch { /* storage unavailable */ }
     if (tried !== welcome.build) {
-      $('status').textContent = 'BuildZone was updated! Loading the new version…';
+      loading('🎁 New version! Getting it…', 0.5);
       rejoin();
       return;
     }
@@ -997,8 +1039,10 @@ function startGame(welcome, resume = false) {
   }
   myId = welcome.id;
   setSubway(subwayCells(welcome.train), hangarCells(welcome.base)); // (the subway's stations, and the secret hangar: open underground for everyone)
+  if (!resume) await loading('🏙️ Drawing the town…', 0.45);
   if (resume) world.sync(welcome.world);
   else world.load(welcome.world);
+  if (!resume) await loading('🌱 Planting the grass…', 0.65);
   world.loadPaints(welcome.paints);
   world.setHoles(welcome.holes || []);
   world.setTunnels(welcome.tunnels || []); // (secret: only Tunnel Diggers get these)
@@ -1006,6 +1050,10 @@ function startGame(welcome, resume = false) {
   ground.set(welcome.holes || []);
   ground.setSubway();
   ground.setTunnels(world.tunnels);
+  if (!resume) await loading('👋 Waking everybody up…', 0.72);
+  onRope = null;
+  if (job?.kind === 'detective') mystery.quit();
+  if (job) endJob(); // (the server forgets it when we go)
   avatars.clear();
   for (const p of welcome.players) avatars.add(p);
   for (const a of npcs.values()) a.dispose(); // (always: anyone left over would just stand there, and couldn't be talked to)
@@ -1017,6 +1065,7 @@ function startGame(welcome, resume = false) {
   for (const [id, x, y, z, value] of welcome.treats || []) addTreat(id, x, y, z, value);
   $('coins').classList.remove('hidden');
   $('hunger-chip').classList.remove('hidden');
+  if (!resume) await loading('🚗 Parking the cars…', 0.8);
   cars.clear();
   for (const c of welcome.cars) cars.add(c);
   setClaims(welcome.claims || []);
@@ -1024,6 +1073,7 @@ function startGame(welcome, resume = false) {
   gasStations = (welcome.landmarks || []).filter(([k]) => /^gas\d/.test(k));
   landmarks = welcome.landmarks || [];
   minimap.setPlaces(landmarks);
+  passengers?.clear();
   passengers?.setFares(welcome.fares);
   gasPumps.set(welcome.homePumps);
   setAlong(0); // (they went home if we were cut off)
@@ -1071,7 +1121,9 @@ function startGame(welcome, resume = false) {
     ? 'Tip: look at a car or the helicopter and tap ✋ to drive it. Tap 🎒 to see the Build Book!'
     : 'Tip: right-click a car or the helicopter to drive it. Press E to see the Build Book!' });
 
+  await loading('✨ Switching on the lights…', 0.9);
   warmUpShaders();
+  await loading('🎉 Ready!', 1);
   inGame = true;
   $('pause-online').classList.toggle('hidden', online);
   respawn(true, welcome.resume);
@@ -1253,7 +1305,8 @@ net.on('books', ({ books, got }) => {
   library.setBooks(hud.books, got);
   if (got) hud.toast(`📖 ${hud.books.length}/3 · 🎒`);
 });
-net.on('fare_on', msg => passengers?.start(msg, myCar?.id));
+net.on('fare_on', msg => passengers?.start(msg));
+net.on('fare_gone', ({ id }) => passengers?.gone(id));
 // 🤒 and 🙋 (people waiting for a ride) on the map and over their heads: only if you want them (N).
 function showRides(on, quiet = false) {
   settings.rides = on;
@@ -1265,7 +1318,7 @@ function showRides(on, quiet = false) {
   minimap.bigTimer = 0;
   hud.toast(on ? '🤒 🙋 🗺️ ✓' : '🤒 🙋 🗺️ ✕');
 }
-net.on('fare_need', ({ kind }) => hud.toast(kind === 'sick' ? '🤒 ➡️ 🚁 🚑' : '🙋 ➡️ 🚗'));
+net.on('fare_need', ({ kind }) => hud.toast(kind === 'sick' ? '🤒 ➡️ 🚁 🚑 🚌' : '🙋 ➡️ 🚗'));
 net.on('fare_done', msg => {
   passengers?.done(msg);
   if (myCar) effects.sparkle(myCar.pos.x, myCar.pos.y + 2, myCar.pos.z, 30);
@@ -3024,6 +3077,7 @@ window.addEventListener('keydown', e => {
   if (e.code === 'KeyE') {
     if (rv.inside) stepOutside();
     else if (riding()) hopOut();
+    else if (locked && useRope()) return;
     else if (target?.car?.spec.walkIn && locked) enterRV(target.car);
     else if (target?.car && locked) requestEnter(target.car);
     else toggleInventory(!inventoryOpen);
@@ -3810,6 +3864,8 @@ function enterCar(car) {
   wakeUp(true);
   standUp(true);
   myCar = car;
+  car.hover = car.roping = false;
+  onRope = null;
   car.ghostUntil = performance.now() + 10000; // (10 seconds to get clear of anything it's parked in: see Cars.passes)
   flightLog = { air: 0, was: true };
   car.driver = myId;
@@ -3873,13 +3929,19 @@ function getOut() {
   leaveRV(true);
 }
 
-// E: out of your seat. Flying the Chinook, it lands itself first (E again: jump!). In the RV or the
-// Chinook you're still inside, on your feet.
+// E: out of your seat. In the RV or the Chinook you're still inside, on your feet; but up in the air
+// in the Chinook (since v1.62), it stops, a rope drops and down you slide, and it hovers there till
+// you climb back up (just off the ground, it lands itself instead).
 function hopOut() {
   wakeInVan();
   if (myCar?.spec.easy && !myCar.onGround && !myCar.autoland) {
-    myCar.autoland = true;
-    hud.toast('🛬');
+    if (myCar.pos.y - ropeEnd(myCar) < ROPE_LEAST || cars.empty(myCar)) {
+      myCar.autoland = true;
+      hud.toast('🛬');
+    } else if (!myCar.roping) {
+      myCar.roping = true; // (once it's stopped: see the frame loop)
+      hud.toast('🪢 ⬇️');
+    }
     return;
   }
   if (myCar) leaveCar(true);
@@ -3892,7 +3954,76 @@ function stepOutside() {
   const car = rv.car;
   if (!car.spec.flying || car.pos.y - groundBelow(car.pos.x, car.pos.y, car.pos.z) < 1.5) return leaveRV();
   leaveRV(true);
+  if (car.spec.easy && (car.hover || (car.speed || 0) < 3)) return startRope(car, -1);
   bailOut(car);
+}
+
+// ---------- The Chinook's rope (since v1.62) ----------
+// Down it, and back up: you slide along by yourself, and E turns you round. While it's hovering with
+// its rope down, anybody can climb up it.
+const ROPE_LEAST = 4; // (nearer the ground than this, it just lands)
+const ROPE_REACH = 2.5; // how near the rope you have to be to grab it
+let onRope = null; // { id, dir: -1 down, 1 up }
+const ropeCars = []; // (the Chinooks with a rope down just now: see drawRopes)
+
+// What a rope from it would reach: the highest thing under the four corners of you.
+function ropeEnd(car) {
+  let y = 0;
+  for (const dx of [-0.3, 0.3]) for (const dz of [-0.3, 0.3]) y = Math.max(y, groundBelow(car.pos.x + dx, car.pos.y - 0.5, car.pos.z + dz));
+  return y;
+}
+
+function startRope(car, dir) {
+  onRope = { id: car.id, dir };
+  if (dir < 0) player.pos.set(car.pos.x, car.pos.y - 1.5, car.pos.z);
+  player.vel.set(0, 0, 0);
+  player.flying = player.parachute = false;
+  sounds.whoosh();
+}
+
+// The Chinook whose rope you could grab from here.
+function ropeNear() {
+  if (riding() || rv.inside) return null;
+  for (const car of ropeCars) if (car.hover && Math.hypot(player.pos.x - car.pos.x, player.pos.z - car.pos.z) < ROPE_REACH && player.pos.y < car.pos.y - 2 && player.pos.y > ropeEnd(car) - 1.5) return car;
+  return null;
+}
+
+// E (or ✋): grab the rope, or turn round on it. True if there was one.
+function useRope() {
+  if (onRope) {
+    onRope.dir *= -1;
+    return true;
+  }
+  const car = !sleeping && !seated && ropeNear();
+  if (!car) return false;
+  startRope(car, 1);
+  return true;
+}
+
+// On the rope, every frame. True while you are.
+function updateRope(dt) {
+  if (!onRope) return false;
+  const car = cars.list.get(onRope.id);
+  if (!car || Math.hypot(player.pos.x - car.pos.x, player.pos.z - car.pos.z) > 6) {
+    // (It's gone, or you are: warped away, say.)
+    onRope = null;
+    if (!car && player.pos.y - groundBelow(player.pos.x, player.pos.y, player.pos.z) > 4) player.parachute = true;
+    return false;
+  }
+  const end = ropeEnd(car), high = car.pos.y - end;
+  player.pos.set(car.pos.x, player.pos.y + onRope.dir * Math.max(4.5, high / 4) * dt, car.pos.z);
+  player.vel.set(0, 0, 0);
+  if (onRope.dir < 0 && player.pos.y <= end) {
+    player.pos.y = end;
+    onRope = null;
+    sounds.land();
+    if (car.hover) hud.toast(touch ? '🪢 ✋ ⬆️ 🚁' : '🪢 E ⬆️ 🚁');
+  } else if (onRope.dir > 0 && player.pos.y >= car.pos.y - 1.5) {
+    onRope = null;
+    enterRV(car, 'cab');
+    if (!car.driver) requestEnter(car); // (back in the pilot's seat)
+  }
+  return true;
 }
 
 // Ouch! A big fall or a hard crash: you're hurt (🤕: a bit slower) till you get better at the
@@ -3960,19 +4091,24 @@ net.on('rescued', ({ name, coins }) => {
 });
 
 // Gets out of the vehicle. `tell` sends the news to the server.
-function leaveCar(tell = false) {
+function leaveCar(tell = false, rope = false) {
   const car = myCar;
   if (!car) return;
   wakeInVan();
   // Up in the air: out you jump, and your parachute opens (out of an airplane, or a helicopter
   // high enough up: since v0.72). A helicopter you jump out of lands itself, gently.
   const heli = car.spec.flying && !car.spec.plane;
-  const bail = tell && car.spec.flying && !car.onGround && car.pos.y - groundBelow(car.pos.x, car.pos.y, car.pos.z) > (heli ? HELI_JUMP : 2);
+  const bail = tell && !rope && car.spec.flying && !car.onGround && car.pos.y - groundBelow(car.pos.x, car.pos.y, car.pos.z) > (heli ? HELI_JUMP : 2);
   if (bail && heli) bailOut(car);
-  if (tell && heli && !car.onGround) dropHelicopter(car, bail || car.spec.easy);
+  if (tell && heli && !rope && !car.onGround) dropHelicopter(car, bail || car.spec.easy);
   if (tell) {
     sendCarState();
-    net.send(bail && !heli ? { t: 'car_exit', id: car.id, vel: [car.vel.x, car.vel.y, car.vel.z].map(v => Math.round(v * 100) / 100) } : { t: 'car_exit', id: car.id });
+    net.send(bail && !heli ? { t: 'car_exit', id: car.id, vel: [car.vel.x, car.vel.y, car.vel.z].map(v => Math.round(v * 100) / 100) } : { t: 'car_exit', id: car.id, ...(rope && { rope: true }) });
+  }
+  car.roping = false;
+  if (rope) {
+    car.hover = true;
+    car.vel.set(0, 0, 0);
   }
   myCar = null;
   kartUI?.reset();
@@ -3982,7 +4118,8 @@ function leaveCar(tell = false) {
   car.braking = car.reversing = car.autoland = car.cloaked = false;
   car.stunting = null;
   if (car.ghostLook) cars.setGhost(car, false);
-  if (car.spec.walkIn && tell && !bail) enterRV(car, 'cab'); // (out of the RV's driver's seat: still inside it)
+  if (rope) startRope(car, -1);
+  else if (car.spec.walkIn && tell && !bail) enterRV(car, 'cab'); // (out of the RV's driver's seat: still inside it)
   else if (bail && !heli) bailOut(car);
   else if (!bail) stepOut(car, -1); // the driver's door is on the left
   hud.setCarHelp(null);
@@ -4779,6 +4916,24 @@ function drawRopes() {
     ropeM.makeScale(1, hi - lo, 1).setPosition(x, lo, z);
     ropes.setMatrixAt(k++, ropeM);
   }
+  // The Chinook's own: hovering with nobody at the controls, or somebody's on their way up or down.
+  ropeCars.length = 0;
+  for (const car of cars.list.values()) {
+    if (!car.spec.easy) continue;
+    let down = car.hover || onRope?.id === car.id;
+    for (const a of avatars.list.values()) {
+      a.climbing &&= a.climbs !== car.id;
+      if (a.seat || Math.abs(a.pos.x - car.pos.x) > 0.3 || Math.abs(a.pos.z - car.pos.z) > 0.3 || a.pos.y > car.pos.y - 1 || a.pos.y < groundBelow(a.pos.x, a.pos.y, a.pos.z) + 0.3) continue;
+      a.climbing = down = true;
+      a.climbs = car.id;
+    }
+    if (!down || k >= ROPES) continue;
+    ropeCars.push(car);
+    ropes ||= makeRopes();
+    const lo = ropeEnd(car);
+    ropeM.makeScale(1, Math.max(0.1, car.pos.y + 0.3 - lo), 1).setPosition(car.pos.x, lo, car.pos.z);
+    ropes.setMatrixAt(k++, ropeM);
+  }
   if (!ropes) return;
   ropes.count = k;
   ropes.visible = k > 0;
@@ -5047,7 +5202,7 @@ function sendState() {
   const rot = myCar ? [r(myCar.h), 0] : inBed() ? [r(sleeping.yaw), 0] : [r(player.yaw), r(player.pitch)];
   const ballPos = ball.active && !ball.carried ? [r(ball.pos.x), r(ball.pos.y), r(ball.pos.z)] : 0;
   const balloon = hud.item === BALLOON && !riding() && !sleeping;
-  const flags = (sleeping || vanSleep || rv.bed >= 0 ? FLAG.sleeping : 0) | (seated || sliding || loopExpress?.sitting || funRides?.riding || airlineUI.riding || rv.sit || liftRide || contraptions.riding === 'swing' || contraptions.riding === 'zip' || contraptions.riding === 'carousel' ? FLAG.sitting : 0) | (job ? FLAG.pizza : 0) | (contraptions.riding === 'balloon' ? FLAG.hotair : 0) | (player.crouching && !riding() ? FLAG.crouching : 0) |
+  const flags = (sleeping || vanSleep || rv.bed >= 0 ? FLAG.sleeping : 0) | (seated || sliding || loopExpress?.sitting || funRides?.riding || airlineUI.riding || rv.sit || liftRide || contraptions.riding === 'swing' || contraptions.riding === 'zip' || contraptions.riding === 'carousel' ? FLAG.sitting : 0) | (job && job.kind !== 'bus' ? FLAG.pizza : 0) | (contraptions.riding === 'balloon' ? FLAG.hotair : 0) | (player.crouching && !riding() ? FLAG.crouching : 0) |
     (player.jetting && !riding() ? FLAG.jet : 0) | (hud.wearing(TRAIL) && !riding() ? FLAG.trail : 0) | (sledding && !balloon ? FLAG.sled : 0) | (player.parachute && !balloon ? FLAG.parachute : 0) | (player.swimming && !balloon && !riding() ? FLAG.swim : 0) | (perks.has('zoo') && !balloon ? FLAG.parrot : 0) | (perks.has('fire') && !balloon ? FLAG.helmet : 0) |
     (balloon ? FLAG.balloon | (hexToRgb(paintHex()) << 8) : 0);
   const act = idle.lastInput > idle.sent ? 1 : 0; // (pressed a key, moved the mouse, touched the screen since last time: see updateIdle in game.js)
@@ -5332,12 +5487,12 @@ jobRow('.todo-quit').addEventListener('click', () => {
   endJob();
   hud.toast(`${icon} Job given up`);
 });
-const jobIcon = kind => (kind === 'courier' ? '📦' : kind === 'detective' ? '🔍' : '🍕');
+const jobIcon = kind => (kind === 'bus' ? '🚌' : kind === 'courier' ? '📦' : kind === 'detective' ? '🔍' : '🍕');
 document.getElementById('todo').append(jobBanner);
 // What the row says (not every frame: updateJob does the arrow, distance and clock).
 function showJobRow() {
   jobRow('.todo-icon').textContent = jobIcon(job.kind);
-  jobRow('.todo-what').textContent = job.kind === 'courier' ? `Deliver package ${job.stop} of ${job.of} to the 📦 house`
+  jobRow('.todo-what').textContent = job.kind === 'bus' ? `${job.last ? '🏁' : '🚏'} ${job.stop}/${job.of} · ${job.icon} ${job.name}` : job.kind === 'courier' ? `Deliver package ${job.stop} of ${job.of} to the 📦 house`
     : job.kind === 'detective' ? (job.accuse ? 'Go back to the ❓ and say who did it!' : `Find clue ${job.clue} of ${job.of} near ${job.icon} ${job.name}`)
       : 'Take the pizza to the 🍕 house';
   jobRow('.todo-pay').textContent = job.reward ? `🪙 ${job.reward}` : '';
@@ -5375,8 +5530,58 @@ const jobMarker = (() => {
   return g;
 })();
 
+// 🚌 The way to the next stop (since v1.62; the rules are in shared/busline.js): a blue line along
+// the road, and on the map. One flat strip, made again at each stop.
+const busLine = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0x2196f3, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide }));
+busLine.visible = false;
+busLine.frustumCulled = false;
+busLine.renderOrder = 2;
+scene.add(busLine);
+function drawBusLine(path) {
+  busLine.visible = !!path;
+  if (minimap) minimap.route = path;
+  if (!path) return;
+  const pos = [], W = 0.45, Y = 0.14;
+  for (let i = 0; i + 3 < path.length; i += 2) {
+    const [ax, az, bx, bz] = path.slice(i, i + 4), d = Math.hypot(bx - ax, bz - az) || 1, ux = ((bx - ax) / d) * W, uz = ((bz - az) / d) * W;
+    const c = [[ax - ux - uz, az - uz + ux], [ax - ux + uz, az - uz - ux], [bx + ux - uz, bz + uz + ux], [bx + ux + uz, bz + uz - ux]];
+    for (const k of [0, 1, 2, 2, 1, 3]) pos.push(c[k][0], Y, c[k][1]);
+  }
+  busLine.geometry.dispose();
+  busLine.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+}
+const inBus = () => !!myCar && (myCar.kind === 'citybus' || myCar.kind === 'bus');
+// The nearest bus nobody's driving (to point the way to).
+let freeBus = null, freeBusAt = 0;
+function nearestBus() {
+  const now = performance.now();
+  if (now < freeBusAt) return freeBus;
+  freeBusAt = now + 500;
+  freeBus = null;
+  let best = Infinity;
+  for (const c of cars.list.values()) {
+    if ((c.kind !== 'citybus' && c.kind !== 'bus') || c.driver || c.aboard) continue;
+    const d = c.pos.distanceTo(player.pos);
+    if (d < best) [best, freeBus] = [d, c];
+  }
+  return freeBus;
+}
+net.on('bus_note', ({ what, paid }) => {
+  if (what === 'doors') {
+    sounds.pop();
+    hud.toast('🚏 🚪 ⏳');
+  } else if (what === 'wait') hud.toast('🚏 ✋ ⏳');
+  else if (what === 'route') hud.toast('🗺️ ↩️ 🟦');
+  else if (what === 'bump') hud.toast('💥 🚌 😬');
+  else if (what === 'paid') {
+    sounds.coin();
+    hud.toast(`🚏 ✓ +${paid} 🪙`);
+  }
+});
+
 function endJob() {
   job = null;
+  drawBusLine(null);
   jobMarker.visible = false;
   jobBanner.classList.add('hidden');
   showTodo();
@@ -5385,7 +5590,20 @@ function endJob() {
 net.on('job', msg => {
   const { x, z, reward, par, again, kind } = msg;
   if (!Number.isFinite(x) || !Number.isFinite(z)) return;
-  if (kind === 'courier') {
+  if (kind === 'bus') {
+    // 🚌 The next stop on the route, and the way there.
+    job = { kind, x, z, stop: msg.stop, of: msg.of, last: !!msg.last, icon: msg.icon, name: msg.name, reward, end: performance.now() + (msg.left || 0) * 1000, left: msg.left || 0, going: !!msg.going };
+    jobMarker.setIcon(msg.last ? '🏁' : '🚏');
+    drawBusLine(Array.isArray(msg.path) && msg.path.length >= 4 && msg.path.every(Number.isFinite) ? msg.path : null);
+    if (msg.paid) {
+      sounds.coin();
+      if (myCar) effects.sparkle(myCar.pos.x, myCar.pos.y + 3, myCar.pos.z, 24);
+      hud.toast(`${msg.good ? '⭐' : '🚏'} +${msg.paid} 🪙${msg.off ? ` · 👋 ${msg.off}` : ''}${msg.on ? ` · 🧍 +${msg.on}` : ''}`);
+    } else if (!again) {
+      sounds.magic();
+      hud.toast(`🚌 ➡️ 🚏 × ${msg.of - 1} ➡️ 🏁 🪙🪙🪙`);
+    }
+  } else if (kind === 'courier') {
     // 📦 The next stop on the route (and the route's clock: msg.left seconds).
     job = { kind, x, z, reward, bonus: msg.bonus, stop: msg.stop, of: msg.of, end: performance.now() + (msg.left || 0) * 1000, sent: false };
     jobMarker.setIcon('📦');
@@ -5424,7 +5642,11 @@ net.on('job_done', msg => {
   const at = player.pos;
   effects.sparkle(at.x, at.y + 1, at.z, kind ? 60 : 30);
   sounds.coin();
-  if (kind === 'courier') {
+  if (kind === 'bus') {
+    if (fast) effects.heartsAt(at.x, at.y + 3, at.z, 10);
+    sounds.party?.();
+    hud.toast(`🚌🏁 ${fast ? '⭐ ' : ''}+${total} 🪙 🎉`);
+  } else if (kind === 'courier') {
     if (fast) effects.heartsAt(at.x, at.y + 2, at.z, 8);
     hud.toast(fast ? `📦🏁 All delivered, in time! +${coins} 🪙 (${total} 🪙 in all) 🎉` : `📦🏁 All delivered! +${coins} 🪙 (${total} 🪙 in all)`);
   } else if (kind === 'detective') {
@@ -5460,6 +5682,18 @@ function updateJob(dt, time) {
       net.send({ t: 'job_done' });
       setTimeout(() => job && (job.sent = false), 2000);
     }
+    return;
+  }
+  if (job.kind === 'bus') {
+    // (Not in a bus? The way to one.)
+    const bus = inBus(), to = bus ? null : nearestBus();
+    jobMarker.visible = true;
+    jobMarker.position.set(job.x, 0, job.z);
+    jobMarker.pizza.position.y = 5 + Math.sin(time * 2.5) * 0.25;
+    jobMarker.pizza.material.rotation = 0;
+    pointTo(jobArrow, jobFar, to ? to.pos.x : job.x, to ? to.pos.z : job.z, player, camera, 3);
+    const s = job.going ? Math.max(0, (job.end - performance.now()) / 1000) : job.left;
+    setText(jobHow, bus ? (s > 0 ? `⏱ ${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')} ⭐` : '⏱ 🐢') : '➡️ 🚌');
     return;
   }
   // The spot is on the ground just outside the door (under any roof that hangs over the step):
@@ -6174,6 +6408,7 @@ function interact() {
   if (toddler.on) {
     if (agency.active) return agency.stop();
     if (rv.inside) return stepOutside();
+    if (useRope()) return;
     return toddlerUse() || toddlerFun('wave'); // (vehicles, doors, chairs, teddies...: no shops or menus)
   }
   if (builderUI.placing && !riding()) {
@@ -6182,6 +6417,7 @@ function interact() {
   }
   if (agency.active) return agency.stop();
   if (elevators.riding) return;
+  if ((onRope || (!target?.npc && !target?.car)) && useRope()) return;
   // On a train: sit down on a bench.
   const trainSeat = loopExpress.pickSeat(eye, lookDir);
   if (trainSeat) return loopExpress.sit(trainSeat, player);
@@ -8162,6 +8398,9 @@ function frame(timestamp) {
       if (myCar.autoland && myCar.onGround) {
         carCam.yaw = 0;
         hopOut(); // (landed by itself: up out of your seat)
+      } else if (myCar.roping && myCar.speed < 0.6 && Math.abs(myCar.vel.y) < 0.6) {
+        carCam.yaw = 0;
+        leaveCar(true, true); // (stopped: down the rope)
       }
     } else if (myRide) {
       player.pos.copy(vanSleep ? cars.bed(myRide, mySeat()).position : cars.seat(myRide, mySeat()).position);
@@ -8170,6 +8409,8 @@ function frame(timestamp) {
       if (vanSleep && touch?.enabled && Math.hypot(touch.stick.x, touch.stick.y) > 0.5) wakeInVan();
     } else if (rv.inside) {
       updateRV(dt, active ? held : noKeys);
+    } else if (updateRope(dt)) {
+      // On the Chinook's rope.
     } else if (elevators.update(dt, player)) {
       // Riding an elevator.
     } else if (agency.active === 'drone' && agency.flyDrone(dt, active ? held : noKeys, player.yaw, touch?.enabled && active ? touch.stick : null)) {
@@ -8319,6 +8560,8 @@ function frame(timestamp) {
       hint = trainHint;
     } else if (rv.inside) {
       hint = rv.bed >= 0 ? '😴 Zzz… (move to get up)' : rv.sit ? '🛋️ Move to get up' : rvSpot?.hint || (rv.car.spec.easy ? '🚁 G: 👨‍👩‍👧 🚗 ⛽ · E: 🚪' : '') || '🚐 Walk around (WASD) · Right-click things · E: go outside';
+    } else if (onRope || ropeNear()) {
+      hint = onRope ? '🪢 E: ⬆️ / ⬇️' : '🪢 E: ⬆️ 🚁';
     } else if (rodOut) {
       hint = !fishing ? '🎣 Click to cast · Move to get up' : fishing.phase === 'bite' ? '❗ A bite! Click, quick!' : fishing.phase === 'reel' ? '🎣 Reeling in…' : '🎣 Wait for the bobber to dip…';
     } else if (target?.car) {
@@ -8519,6 +8762,7 @@ function frame(timestamp) {
     myBody.targetYaw = inBed() ? sleeping.yaw : player.yaw;
     myBody.targetPitch = inBed() ? 0 : player.pitch;
     myBody.flying = player.flying;
+    myBody.climbing = !!onRope;
     myBody.swing = view.swingT;
     myBody.sitting = !!seated || !!sliding || loopExpress.sitting || funRides.riding || rocketUI.riding || airlineUI.riding || !!liftRide || contraptions.riding === 'swing' || contraptions.riding === 'zip' || contraptions.riding === 'carousel';
     myBody.hotair = contraptions.riding === 'balloon';
@@ -8528,7 +8772,7 @@ function frame(timestamp) {
     myBody.parrot = perks.has('zoo');
     myBody.helmet = perks.has('fire');
     myBody.crouching = player.crouching && !riding();
-    myBody.pizza = !!job;
+    myBody.pizza = !!job && job.kind !== 'bus';
     myBody.balloon = hud.item === BALLOON && !riding() && !sleeping ? paintHex() : null;
     myBody.update(dt, time);
 
@@ -8565,7 +8809,7 @@ function frame(timestamp) {
         hud.setVehicleInfo(myCar.spec.plane
           ? `✈️ ⬆️ ${Math.max(0, Math.round(myCar.pos.y - ground))} m · ${kmh} km/h · 🔥 ${Math.round((myCar.throttle || 0) * 100)}% · ${myCar.spec.stealth ? `👻 ${Math.round((myCar.charge ?? 1) * 100)}% · ` : ''}${health}${gas}`
           : myCar.spec.easy
-          ? `⬆️ ${Math.max(0, Math.round(myCar.pos.y - ground))} m · ${kmh} km/h${myCar.autoland ? ' · 🛬' : ''} · 🧍 ${1 + myCar.passengers.length + npcsIn(myCar.id)}${myCar.cargo.length ? ` · 🚗 ${myCar.cargo.length}` : ''} · ${health}${gas} · 🛢️ ${myCar.cans}`
+          ? `⬆️ ${Math.max(0, Math.round(myCar.pos.y - ground))} m · ${kmh} km/h${myCar.autoland ? ' · 🛬' : myCar.roping ? ' · 🪢' : ''} · 🧍 ${1 + myCar.passengers.length + npcsIn(myCar.id)}${myCar.cargo.length ? ` · 🚗 ${myCar.cargo.length}` : ''} · ${health}${gas} · 🛢️ ${myCar.cans}`
           : myCar.spec.flying
           ? `⬆️ ${Math.max(0, Math.round(myCar.pos.y - ground))} m · ${kmh} km/h · Tilt: ${tilt} · Rotor ${Math.round(myCar.rotorSpin * 100)}% · ${health}${gas}`
           : myCar.spec.boat ? `🚤 ${kmh} km/h · ${health}`

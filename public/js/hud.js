@@ -724,7 +724,7 @@ export class Hud {
         : kind === 'borer'
           ? '<kbd>W</kbd><kbd>S</kbd> Dig forward / back <kbd>A</kbd><kbd>D</kbd> Turn <kbd>G</kbd> ➡️ ⬇️ ⬆️ <kbd>H</kbd> Horn <kbd>V</kbd> Camera ' + sos + '<kbd>E</kbd> Get out'
         : kind === 'chinook'
-          ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Fly <kbd>Mouse</kbd> Turn <kbd>Space</kbd> Up <kbd>Shift</kbd> Down <kbd>G</kbd> 👨‍👩‍👧 🚗 ⛽ <kbd>V</kbd> Camera ' + sos + '<kbd>E</kbd> Land / get up'
+          ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Fly <kbd>Mouse</kbd> Turn <kbd>Space</kbd> Up <kbd>Shift</kbd> Down <kbd>G</kbd> 👨‍👩‍👧 🚗 ⛽ <kbd>V</kbd> Camera ' + sos + '<kbd>E</kbd> 🪢 Rope down / get up'
         : kind === 'stealth'
           ? '<kbd>W</kbd><kbd>S</kbd> Throttle <kbd>Mouse</kbd> Turn <kbd>Space</kbd> Nose up <kbd>Shift</kbd> Nose down <kbd>A</kbd><kbd>D</kbd> Turn harder <kbd>Space</kbd>×2 ➰ Loop <kbd>A</kbd>/<kbd>D</kbd>×2 🌀 Roll <kbd>G</kbd> 👻 Invisible + 🚀 <kbd>V</kbd> Camera ' + sos + '<kbd>E</kbd> Jump out 🪂'
         : kind === 'heli'

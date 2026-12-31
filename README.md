@@ -326,6 +326,25 @@ customize your character, drive cars, build anything and play with friends.
   (walls hide it: you have to go looking). Each player finds each one once (`shared/secrets.js`,
   `secretsui.js`). Since v1.1 there are two more on Misty Mountain: its snowy peak, and the cave
   behind the waterfall.
+- **🚌 Drive the city bus!** (since v1.62): the **Bus Depot** (🚌 on the map) is by the road just north
+  of the town square, with two city buses. Talk to **Winnie** there and she gives you a route: up to
+  seven stops all round town, then back to the depot. A blue line on the road (and on the map) shows
+  the way. Stop at each 🚏 and wait a moment: people get off, and people get on (up to 10 aboard).
+  - It's the best-paid job there is: 18 🪙 a stop, 3 🪙 for everybody you bring, 6 🪙 more for each stop
+    done properly ⭐ (on time, along the blue line, no bumps), and 40 🪙 for a perfect route. That's
+    about 280 🪙 for a perfect one, and still nearly 200 if it's a bit wobbly (Inspector Ivy's best
+    is 150).
+  - The school bus will do, too. Worlds from before v1.62 get the depot on empty land nobody owns.
+- **🪢 Down the Chinook's rope** (since v1.62): press **E** (🚪) up in the air and the Chinook stops, a
+  rope drops and down you slide. It hovers up there, rotors turning, till you come back: stand by the
+  rope and press **E** (✋), and up you go, back into the pilot's seat. (E on the rope turns you round.)
+  Your family and passengers wait aboard, and friends can climb up too. If you leave the game, or go
+  right across the world for five minutes, it lands itself. Just off the ground, E lands it, as before.
+- **🤒🙋 Ten at a time** (since v1.62): the Chinook and the buses pick up as many as 10 people who need
+  a ride, poorly ones and 🙋 together, and you can let them off in any order: there's a 📍 over every
+  place somebody's going. While you're flying or driving one, more people turn up needing a ride.
+- **⏳ What's it doing?** (since v1.62): the loading bar says what's going on ("🔊 Loading the
+  sounds…", "🏙️ Drawing the town…", "🚗 Parking the cars…"), and there's one while you join, too.
 - **🛡️ Bodyguards stay outside** (since v1.59): they walk round and round the edge of your land and
   leave your house to you. They'll step off your land to get round it (up to 4 blocks), but never
   onto anybody else's. And the sky's free: anyone can fly over guarded land, as long as they stay
@@ -2163,6 +2182,7 @@ public/
       minigolf.js      Putt Putt Paradise: the nine holes (lanes, par, windmill, pond, bumpers, loop, castle)
       skatepark.js     Ramp City Skate Park: kickers, fun box, half-pipe, quarter pipes, rails, boards and bikes
       hospital.js      BuildZone Hospital: the building, beds, the ambulance bay and its ambulances
+      busline.js       The Bus Depot, and Winnie's bus routes: stops, the way there, riders, pay
       fares.js         Passenger jobs: who needs a ride where, pickups, drop-offs, pay
       meadows.js       The hedge maze, Igloo Village, Snowball Fort, the orchard, the pool; the paths to them
       mapplaces.js     The places on the map (emoji and names)

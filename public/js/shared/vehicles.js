@@ -116,6 +116,11 @@ export const VEHICLES = {
     name: 'School Bus', mass: 9000, length: 8.4, width: 2.5, ride: 0.45, bodyH: 2.0, cabinH: 0, wheelR: 0.5, maxSpeed: 15, accel: 5, gears: 3, respawn: 60,
     seats: [[-0.65, 1.0, -3.3], ...[-2, -1, 0, 1, 2, 3].flatMap(z => [[-0.6, 1.0, z * 0.95], [0.6, 1.0, z * 0.95]])], special: 'stop', engine: 'diesel', pitch: 0.9,
   },
+  // A city bus (since v1.62, at the Bus Depot: busline.js): flat at the front, with big windows.
+  citybus: {
+    name: 'City Bus', mass: 9500, length: 9, width: 2.5, ride: 0.4, bodyH: 2.25, cabinH: 0, wheelR: 0.5, maxSpeed: 16, accel: 6, gears: 3, respawn: 60,
+    seats: [[-0.65, 1.0, -3.7], ...[-2, -1, 0, 1, 2, 3].flatMap(z => [[-0.6, 1.0, z * 1.05], [0.6, 1.0, z * 1.05]])], engine: 'diesel', pitch: 0.95,
+  },
   // A gas truck (since v1.43): a cab with a big shiny tank behind. The town's own drivers drive
   // them (gastrucks.js), taking gas to the pumps people have at home. Nobody else can.
   tanker: {

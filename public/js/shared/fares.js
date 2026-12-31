@@ -5,7 +5,9 @@
 //  - 🙋 Someone wants a lift (waving, by one of the town's places): stop beside them in anything
 //    with room for a passenger (not a plane, a board or a go-kart), and take them where they're
 //    going.
-// The further it is, the more it pays. One passenger per vehicle at a time. Whoever's driving
+// The further it is, the more it pays. One passenger per vehicle at a time, but up to 10 in the
+// Chinook or a bus (since v1.62: 🤒 and 🙋 together, let off in any order).
+//  Whoever's driving
 // when they get there is paid (so a friend can take over). The passengers are bodyguard-style
 // NPCs that come and go (npcs.js, with def.fare); the riders' screens show where they are, and
 // where to go: see passengers.js.
@@ -15,10 +17,14 @@ import { WORLD, ISLE_SIDE } from './blocks.js';
 import { MAP_PLACES } from './mapplaces.js';
 
 export const FARE_KINDS = { sick: { icon: '🤒', most: 2 }, taxi: { icon: '🙋', most: 3 } };
+const BIG = new Set(['chinook', 'bus', 'citybus']), BIG_LOAD = 10;
+const BIG_MOST = 6; // how many of each are waiting while somebody's out in one of those (and they come quicker)
+const BIG_SPAWN = 5, BIG_RIDE = 45 * 60 * 1000;
+export const mostFares = vkind => (BIG.has(vkind) ? BIG_LOAD : 1);
 const SECOND = 1000;
 const WAIT = 8 * 60 * SECOND; // nobody came: they go home (and someone else needs a ride)
 const RIDE_MAX = 12 * 60 * SECOND; // (taken for a ride and never brought: they hop out and walk)
-const PICKUP = 7; // how close (blocks) a stopped vehicle has to be to pick someone up
+const PICKUP = 7, BIG_PICKUP = 11; // how close (blocks) a stopped vehicle has to be to pick someone up (a long one: from its middle)
 const NO_TAXI = new Set(['plane', 'cub', 'jet', 'nighthawk', 'kart', 'bumper', 'skateboard', 'bmx', 'borer']);
 // Where they wait, and want to go: the places on the map (not the hospital: that's for 🤒).
 const NAMES = ['Pat', 'Sam', 'Robin', 'Alex', 'Jamie', 'Casey', 'Morgan', 'Riley', 'Quinn', 'Charlie', 'Frankie', 'Jordan'];
@@ -30,7 +36,7 @@ export const farePay = (kind, d) => (kind === 'sick' ? Math.min(16, 6 + Math.rou
 export const canCarry = (kind, vkind) => {
   const spec = VEHICLES[vkind];
   if (!spec) return false;
-  if (kind === 'sick') return vkind === 'ambulance' || (spec.flying && !spec.plane);
+  if (kind === 'sick') return vkind === 'ambulance' || vkind === 'bus' || vkind === 'citybus' || (spec.flying && !spec.plane);
   return !NO_TAXI.has(vkind) && seatCount(spec) >= 2;
 };
 
@@ -41,6 +47,7 @@ export class Fares {
     this.nextId = 1;
     this.spawnT = 20;
     this.sig = '';
+    this.thanks = []; // (just hopped out: [who, what they say])
   }
 
   // The places on the map (for where they wait, and where they're going).
@@ -127,11 +134,18 @@ export class Fares {
       else if (f.car) this.riding(f, now);
       else this.waiting(f);
     }
+    if (this.thanks.length) {
+      this.room.npcs.tellAll();
+      for (const [n, text] of this.thanks.splice(0).slice(0, 3)) this.room.npcs.say(n, text, true); // (not ten at once)
+    }
     // New ones now and then (while anybody's playing).
+    const big = [...room.vehicles.values()].some(v => BIG.has(v.kind) && room.clients.has(v.driver) && !room.bus.onRoute(v));
+    if (big) this.spawnT = Math.min(this.spawnT, BIG_SPAWN);
     if (anyone && (this.spawnT -= 1) <= 0) {
       this.spawnT = 45 + Math.random() * 45;
-      for (const kind of Object.keys(FARE_KINDS)) {
-        if (this.list.filter(f => f.kind === kind).length < FARE_KINDS[kind].most) {
+      const n = kind => this.list.filter(f => f.kind === kind && !f.car).length;
+      for (const kind of Object.keys(FARE_KINDS).sort((a, b) => n(a) - n(b))) {
+        if (n(kind) < (big ? BIG_MOST : FARE_KINDS[kind].most)) {
           this.spawn(kind);
           break;
         }
@@ -144,8 +158,9 @@ export class Fares {
   waiting(f) {
     const [x, , z] = f.npc.pos;
     for (const v of this.room.vehicles.values()) {
-      if (!v.driver || v.npc || v.fare || Math.abs(v.speed || 0) > 1.5) continue;
-      if (Math.hypot(v.x - x, v.z - z) > PICKUP || Math.abs(v.y - f.npc.pos[1]) > 4) continue;
+      if (!v.driver || v.npc || Math.abs(v.speed || 0) > 1.5) continue;
+      if (Math.hypot(v.x - x, v.z - z) > (BIG.has(v.kind) ? BIG_PICKUP : PICKUP) || Math.abs(v.y - f.npc.pos[1]) > 4) continue;
+      if (this.aboard(v.id).length >= mostFares(v.kind) || this.room.bus.onRoute(v)) continue; // (full, or driving a bus route)
       if (!canCarry(f.kind, v.kind)) {
         // (The wrong kind of vehicle: say what they need, now and then.)
         if (Date.now() - (v.fareHintAt || 0) > 20 * SECOND) {
@@ -157,10 +172,8 @@ export class Fares {
       if ((v.passengers?.length || 0) + this.room.npcs.ridersIn(v.id) + 1 >= seatCount(VEHICLES[v.kind])) continue;
       f.car = v.id;
       f.since = Date.now();
-      v.fare = f.id;
       f.npc.ride = v.id; // (they sit in a seat, for everyone to see: npcs.js states)
-      const driver = this.room.clients.get(v.driver);
-      driver?.send({ t: 'fare_on', kind: f.kind, to: f.toName, dest: f.dest, pay: f.pay });
+      this.tell(f, this.room.clients.get(v.driver));
       return;
     }
   }
@@ -168,8 +181,8 @@ export class Fares {
   // On the way: there yet (stopped by the place)? Or the vehicle's gone?
   riding(f, now) {
     const v = this.room.vehicles.get(f.car);
-    if (!v || v.fare !== f.id || now - f.since > RIDE_MAX || !(v.hp > 0)) {
-      if (v?.fare === f.id) v.fare = null;
+    if (!v || now - f.since > (BIG.has(v.kind) ? BIG_RIDE : RIDE_MAX) || !(v.hp > 0)) {
+      for (const c of this.room.clients.values()) if (c.joined) c.send({ t: 'fare_gone', id: f.id });
       return this.end(f);
     }
     const [dx, dz] = f.dest, hosp = f.kind === 'sick' && this.room.places?.hospital?.rect;
@@ -180,28 +193,44 @@ export class Fares {
     const VEH = VEHICLES[v.kind];
     if (VEH.flying && v.y > 30) return; // (a helicopter has to come down to land)
     const driver = this.room.clients.get(v.driver);
-    v.fare = null;
     if (driver) {
       const w = this.room.wallet(driver);
       w.coins += f.pay;
       this.room.sendWallet(driver);
       if (f.kind === 'sick') this.room.progress(driver, 'medic', 'rescue', 1, true);
-      driver.send({ t: 'fare_done', kind: f.kind, coins: f.pay, name: f.npc.def.name });
+      driver.send({ t: 'fare_done', id: f.id, kind: f.kind, coins: f.pay, name: f.npc.def.name });
       this.room.log(`${driver.name} brought a passenger (${f.kind}) +${f.pay} coins`);
       if (f.kind === 'sick' && Math.random() < 0.3) this.room.npcs.headline(`${driver.name} flew a poorly friend to the hospital! What a hero! 🚁🏥`);
     }
     this.room.broadcast({ t: 'fx', kind: 'sparkle', x: v.x, y: v.y + 2, z: v.z });
     this.room.npcs.removeVisitor(f.npc);
     // (They hop out, say thanks, and off they go: a little while later they're gone.)
-    const out = this.room.npcs.findStand(v.x + 3, Math.max(0, Math.round(v.y)), v.z, null) || this.room.npcs.findStand(v.x - 3, Math.max(0, Math.round(v.y)), v.z, null);
+    // (Lots of them: in a row along each side.)
+    const k = this.thanks.length, y = Math.max(0, Math.round(v.y)), side = VEHICLES[v.kind].width / 2 + 2, along = ((k >> 1) % 6) * 1.2 - 2.4, sin = Math.sin(v.h), cos = Math.cos(v.h);
+    const spot = s => this.room.npcs.findStand(v.x + cos * side * s + sin * along, y, v.z - sin * side * s + cos * along, null);
+    const out = spot(k % 2 ? -1 : 1) || spot(k % 2 ? 1 : -1);
     if (out) {
-      const n = this.room.npcs.addVisitor({ ...f.npc.def, id: -5000 - f.id, fare: null, title: f.npc.def.name, hello: () => ['Thank you!! 💖'], look: { ...f.npc.def.look, face: 'grin' } }, out, 25);
+      const n = this.room.npcs.addVisitor({ ...f.npc.def, id: -5000 - f.id, fare: null, title: f.npc.def.name, hello: () => ['Thank you!! 💖'], look: { ...f.npc.def.look, face: 'grin' } }, out, 25, true);
       if (n) {
         this.room.npcs.act(n, NPC_ACT.wave, 3);
-        this.room.npcs.say(n, f.kind === 'sick' ? 'Thank you! I feel better already! 💖' : 'Thanks for the ride! 💖', true);
+        this.thanks.push([n, f.kind === 'sick' ? 'Thank you! I feel better already! 💖' : 'Thanks for the ride! 💖']);
       }
     }
     this.list = this.list.filter(g => g !== f);
+  }
+
+  // Who's in this vehicle.
+  aboard(id) {
+    return this.list.filter(f => f.car === id);
+  }
+
+  // Tells a driver about someone aboard, and where they're going (all: everybody who's in there,
+  // when they get in at the wheel).
+  tell(f, driver, quiet = false) {
+    driver?.send({ t: 'fare_on', id: f.id, kind: f.kind, to: f.toName, dest: f.dest, pay: f.pay, n: this.aboard(f.car).length, most: mostFares(this.room.vehicles.get(f.car)?.kind), car: f.car, quiet });
+  }
+  tellDriver(v, driver) {
+    for (const f of this.aboard(v.id)) this.tell(f, driver, true);
   }
 
   end(f) {

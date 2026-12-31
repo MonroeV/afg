@@ -1,13 +1,13 @@
 // Passenger jobs on your screen (since v0.95; the rules are in shared/fares.js): a 🤒 or 🙋 floating
 // over everyone waiting for a ride (seen through walls, so you can find them), the same on the
-// map, and once someone's in your vehicle a 📍 over where they're going.
+// map, and once someone's in your vehicle a 📍 over where they're going. (Since v1.62 there can be
+// up to 10 of them, in the Chinook or a bus: a 📍 for each place, in any order.)
 // Since v1.38 they're only shown when you want them: N (or the 🤒🙋 button on the big map) turns
 // them on and off. (The 📍, once someone's aboard, always shows.)
 import * as THREE from 'three';
 import { MAP_PLACES } from './minimap.js';
 
 const ICONS = { sick: '🤒', taxi: '🙋' };
-const RIDE_MAX = 12 * 60; // (seconds: the same as the server's)
 
 function emojiMaterial(emoji) {
   const c = document.createElement('canvas');
@@ -32,11 +32,10 @@ export class Passengers {
     this.mats = { sick: emojiMaterial(ICONS.sick), taxi: emojiMaterial(ICONS.taxi), pin: emojiMaterial('📍') };
     this.sprites = new Map(); // fare id → sprite
     this.waiting = []; // [[id, kind, x, y, z]]
-    this.job = null; // { kind, icon, name, dest: [x, z], pay, car, t }
-    this.pin = new THREE.Sprite(this.mats.pin);
-    this.pin.renderOrder = 10;
-    this.pin.visible = false;
-    scene.add(this.pin);
+    this.jobs = new Map(); // fare id → { dest: [x, z], car }: who's aboard
+    this.pins = []; // [sprite]: one over each place they're going to (kept, and used again)
+    this.pinsFor = null; // (the vehicle they're set out for)
+    this.got = { n: 0, coins: 0, at: -1e9 }; // (several off at one stop: one toast)
   }
 
   // Show who's waiting for a ride (or stop showing them).
@@ -72,44 +71,77 @@ export class Passengers {
     this.marks();
   }
 
-  // Someone climbed into your vehicle.
-  start({ kind, to, dest, pay }, carId) {
-    const [icon, name] = to === '🏥' ? ['🏥', 'Hospital'] : MAP_PLACES[to] || ['📍', to];
-    this.job = { kind, icon, name, dest, pay, car: carId, t: 0 };
-    this.pin.position.set(dest[0], 14, dest[1]);
+  // Someone climbed into your vehicle (quiet: they were in there already).
+  start({ id, kind, to, dest, pay, n = 1, most = 1, car, quiet }) {
+    this.jobs.set(id, { dest, car });
+    if (!quiet) {
+      const [icon, name] = to === '🏥' ? ['🏥', 'Hospital'] : MAP_PLACES[to] || ['📍', to];
+      this.sounds.coin();
+      this.hud.toast(`${ICONS[kind] || '🙋'} ➡️ ${icon} ${name} · ${pay} 🪙${most > 1 ? ` · 🧍 ${n}/${most}` : ''}`);
+    }
+    this.changed();
+  }
+
+  done({ id, coins }) {
+    this.gone(id);
     this.sounds.coin();
-    this.hud.toast(`${ICONS[kind] || '🙋'} ➡️ ${icon} ${name} · ${pay} 🪙`);
+    const now = performance.now(), g = this.got;
+    if (now - g.at > 1500) g.n = g.coins = 0;
+    g.at = now;
+    g.n++;
+    g.coins += coins;
+    this.hud.toast(`💖${g.n > 1 ? ` × ${g.n}` : ''} +${g.coins} 🪙`);
+  }
+
+  // Not aboard any more.
+  gone(id) {
+    if (this.jobs.delete(id)) this.changed();
+  }
+
+  // (Out of one world, into another.)
+  clear() {
+    this.jobs.clear();
+    this.changed();
+  }
+
+  changed() {
+    this.pinsFor = null;
     this.marks();
   }
 
-  done({ coins }) {
-    this.job = null;
-    this.pin.visible = false;
-    this.sounds.coin();
-    this.hud.toast(`💖 +${coins} 🪙`);
-    this.marks();
+  // The places this vehicle's passengers are going to (each once).
+  places(car = 0) {
+    const out = new Map();
+    for (const j of this.jobs.values()) if (!car || j.car === car) out.set(j.dest.join(), j.dest);
+    return [...out.values()];
   }
 
   marks() {
     const m = (this.shown ? this.waiting : []).filter(([, kind]) => ICONS[kind]).map(([, kind, x, , z]) => ({ x, z, icon: ICONS[kind] }));
-    if (this.job) m.push({ x: this.job.dest[0], z: this.job.dest[1], icon: '📍' });
+    for (const [x, z] of this.places()) m.push({ x, z, icon: '📍' });
     this.minimap.marks = m;
   }
 
-  // Every frame. myCar: the vehicle you're driving (the 📍 only shows while you're in the one
-  // with your passenger).
+  // Every frame. myCar: the vehicle you're driving (the 📍s only show while you're in the one
+  // with your passengers).
   update(dt, myCar, time) {
     const bob = Math.sin(time * 3) * 0.25;
     for (const s of this.sprites.values()) s.position.y = s.userData.y + bob;
-    if (this.job) {
-      this.job.t += dt;
-      if (this.job.t > RIDE_MAX) {
-        this.job = null;
-        this.marks();
+    const car = (this.jobs.size && myCar?.id) || 0;
+    if (this.pinsFor !== car) {
+      this.pinsFor = car;
+      const to = car ? this.places(car) : [];
+      while (this.pins.length < to.length) {
+        const p = new THREE.Sprite(this.mats.pin);
+        p.renderOrder = 10;
+        this.scene.add(p);
+        this.pins.push(p);
       }
+      this.pins.forEach((p, i) => {
+        p.visible = i < to.length;
+        if (to[i]) p.position.set(to[i][0], 14, to[i][1]);
+      });
     }
-    const show = !!this.job && myCar?.id === this.job.car;
-    this.pin.visible = show;
-    if (show) this.pin.scale.set(0.16 + bob * 0.03, 0.16 + bob * 0.03, 1);
+    if (car) for (const p of this.pins) p.scale.set(0.16 + bob * 0.03, 0.16 + bob * 0.03, 1);
   }
 }

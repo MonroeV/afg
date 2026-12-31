@@ -75,6 +75,8 @@ const RULES = [
   ['playground.js', /^(start|finish)$/, who(d => d.coach)],
   ['playground.js', /^(updateTag|updateHide)$/, who(d => d.kid)],
   ['fares.js', /^(spawn|riding)$/, ['w', 'y']],
+  ['busline.js', /^start$/, who(d => d.job === 'bus')],
+  ['busline.js', /^(waiting|served)$/, ['w', 'y'], /bus!|driver/],
 ];
 const NAMES = /^(c|client|other|d|p)\.(name|helper)$|^(n|me|name|guest|who)$/;
 const trees = new Map();

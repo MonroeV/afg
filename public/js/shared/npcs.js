@@ -105,6 +105,13 @@ export const NPCS = [
     tips: ['🔍 ➡️ 🗺️ ➡️ 💎', 'Warmer… warmer… HOT! 🔥'],
   },
   {
+    // Since v1.62: Winnie at the Bus Depot: drive a city bus round a route (busline.js).
+    id: -124, place: 'busdepot', name: 'Winnie', title: 'Winnie 🚌', roam: 0, job: 'bus',
+    look: { face: 'glasses', hair: 'bob', hat: 'cap', shirt: 'jacket', pants: 'jeans', extra: 'none', skin: '#c68642', hairColor: '#4e342e', hatColor: '#1565c0', shirtColor: '#1565c0', shirtColor2: '#ffd54f', pantsColor: '#263238', shoesColor: '#111111' },
+    hello: n => [`Hi ${n}! Want to drive a bus? 🚌`, `${n}! I need a bus driver! 🚌🪙`],
+    tips: ['🚌 ➡️ 🚏🚏🚏 ➡️ 🪙', 'Follow the blue line! 🟦', 'Wait for everybody to get on! 🚏'],
+  },
+  {
     // Since v1.44: builders for hire (builders.js), at the Build Park too.
     id: -98, place: 'buildpark', name: 'Frankie', title: 'Foreman Frankie 👷', roam: 3, foreman: true,
     look: { face: 'grin', hair: 'short', hat: 'cap', shirt: 'jacket', pants: 'jeans', skin: '#8d5524', hairColor: '#1b1209', hatColor: '#fdd835', shirtColor: '#fb8c00', shirtColor2: '#fdd835', pantsColor: '#37474f', shoesColor: '#5d4037' },
@@ -865,6 +872,7 @@ export class NpcCrew {
       }
       if (!n.pos.every(Number.isFinite)) this.putBack(n);
     }
+    if (this.gone) this.tellAll();
     this.clock += dt;
     this.shutDoors(this.clock * 1000);
     if ((this.tripClock += dt) > 5) {
@@ -2226,6 +2234,7 @@ export class NpcCrew {
         n.action = NPC_ACT.idle;
         return;
       }
+      if (in_?.hover && !v) return void (n.outT = 0); // (their person's just gone down the rope: they wait up here)
       n.ride = 0;
       n.stuckT = 0;
       if (in_ && this.room.airborne(in_)) return this.letGo(n); // (their person's jumped out! After them)
@@ -2357,13 +2366,15 @@ export class NpcCrew {
   }
 
   tellAll() {
+    this.gone = false;
     this.room.broadcast({ t: 'npcs', list: this.info() });
   }
 
+  // (Everybody hears in a moment: lots of them at once, hopping off a bus say, is one message.)
   removeVisitor(n) {
     const was = this.list.length;
     this.list = this.list.filter(o => o !== n);
-    if (this.list.length !== was) this.room.broadcast({ t: 'npcs', list: this.info() });
+    if (this.list.length !== was) this.gone = true;
   }
 
   // Families (from the Luxe Store) living on their owners' land: [{ key, owner, rect, members }].

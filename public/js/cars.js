@@ -183,7 +183,7 @@ export function buildCarModel(kind, color) {
     // Car paint with a glossy clear coat on top, so it reflects the world around it.
     // (Vans and trucks have big flat sides: less shiny, so they show their color, not the sky.)
     // (A fire truck: a deep fire-engine red that doesn't wash out in the sun.)
-    paint: kind === 'firetruck' || kind === 'bus' || kind === 'tanker' ? new THREE.MeshPhysicalMaterial({ color, metalness: 0, roughness: 0.6, clearcoat: 0.25, clearcoatRoughness: 0.4, envMapIntensity: 0.35 }) : ['camper', 'pickup', 'dump', 'rv'].includes(kind)
+    paint: kind === 'firetruck' || kind === 'bus' || kind === 'citybus' || kind === 'tanker' ? new THREE.MeshPhysicalMaterial({ color, metalness: 0, roughness: 0.6, clearcoat: 0.25, clearcoatRoughness: 0.4, envMapIntensity: 0.35 }) : ['camper', 'pickup', 'dump', 'rv'].includes(kind)
       ? new THREE.MeshPhysicalMaterial({ color, metalness: 0.1, roughness: 0.55, clearcoat: 0.4, clearcoatRoughness: 0.3 })
       : new THREE.MeshPhysicalMaterial({ color, metalness: 0.5, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.06 }),
     dark: new THREE.MeshStandardMaterial({ color: 0x1d1f24, roughness: 0.7 }),
@@ -195,7 +195,7 @@ export function buildCarModel(kind, color) {
     reverse: new THREE.MeshStandardMaterial({ color: 0xdddddd, emissive: 0xffffff, emissiveIntensity: 0.05 }),
     red: new THREE.MeshStandardMaterial({ color: 0x661111, emissive: 0xff1a1a, emissiveIntensity: 0.2 }),
     blue: new THREE.MeshStandardMaterial({ color: 0x112266, emissive: 0x1a5cff, emissiveIntensity: 0.2 }),
-    label: kind === 'police' ? new THREE.MeshStandardMaterial({ map: textTexture('POLICE', '#111111', '#ffffff'), roughness: 0.4 }) : kind === 'firetruck' ? new THREE.MeshStandardMaterial({ map: textTexture('FIRE DEPT', '#c62828', '#ffffff'), roughness: 0.4 }) : kind === 'ambulance' ? new THREE.MeshStandardMaterial({ map: textTexture('✚ AMBULANCE', '#ffffff', '#d32f2f'), roughness: 0.4 }) : kind === 'tanker' ? new THREE.MeshStandardMaterial({ map: textTexture('⛽ GAS', '#ffffff', '#d32f2f'), roughness: 0.4 }) : null,
+    label: kind === 'police' ? new THREE.MeshStandardMaterial({ map: textTexture('POLICE', '#111111', '#ffffff'), roughness: 0.4 }) : kind === 'firetruck' ? new THREE.MeshStandardMaterial({ map: textTexture('FIRE DEPT', '#c62828', '#ffffff'), roughness: 0.4 }) : kind === 'ambulance' ? new THREE.MeshStandardMaterial({ map: textTexture('✚ AMBULANCE', '#ffffff', '#d32f2f'), roughness: 0.4 }) : kind === 'tanker' ? new THREE.MeshStandardMaterial({ map: textTexture('⛽ GAS', '#ffffff', '#d32f2f'), roughness: 0.4 }) : kind === 'citybus' ? new THREE.MeshStandardMaterial({ map: textTexture('CITY BUS', '#1d1f24', '#ffca28'), roughness: 0.4 }) : null,
     flash: new THREE.MeshStandardMaterial({ color: 0x777777, emissive: 0xffffff, emissiveIntensity: 0.2 }),
     cream: new THREE.MeshStandardMaterial({ color: 0xf4efe4, roughness: 0.5 }),
     wood: new THREE.MeshStandardMaterial({ color: 0xb07a45, roughness: 0.7 }),
@@ -228,6 +228,7 @@ export function buildCarModel(kind, color) {
   else if (kind === 'tractor') tractorBody(add, B, s);
   else if (kind === 'ambulance') ambulanceBody(add, B, s);
   else if (kind === 'bus') extra.stopSign = busBody(add, B, s, g);
+  else if (kind === 'citybus') cityBusBody(add, B, s);
   else {
     add(B(W, bodyH, L), 'paint', 0, bodyY, 0);
     // Cabin: glass all round with a painted roof and pillars.
@@ -245,11 +246,11 @@ export function buildCarModel(kind, color) {
     add(B(0.36, 0.16, 0.04), 'tail', x * (W / 2 - 0.3), bodyY + 0.08, L / 2 + 0.01);
     add(B(0.14, 0.08, 0.04), 'reverse', x * (W / 2 - 0.55), bodyY + 0.08, L / 2 + 0.01);
     if (kind === 'tractor') continue; // (no mirrors)
-    const mirrorZ = kind === 'camper' || kind === 'firetruck' || kind === 'ambulance' || kind === 'bus' || kind === 'tanker' ? -L / 2 + 0.45 : kind === 'dump' ? -L / 2 + 0.35 : kind === 'rv' ? -L / 2 + 0.3 : kind === 'pickup' ? -1.2 : -0.55;
+    const mirrorZ = kind === 'camper' || kind === 'firetruck' || kind === 'ambulance' || kind === 'bus' || kind === 'tanker' || kind === 'citybus' ? -L / 2 + 0.45 : kind === 'dump' ? -L / 2 + 0.35 : kind === 'rv' ? -L / 2 + 0.3 : kind === 'pickup' ? -1.2 : -0.55;
     add(B(0.08, kind === 'rv' ? 0.3 : 0.06, 0.16), kind === 'rv' ? 'dark' : 'paint', x * (W / 2 + (kind === 'rv' ? 0.12 : 0.04)), kind === 'rv' ? ride + 1.5 : ride + bodyH + 0.02, mirrorZ);
   }
   // A third brake light along the top of the back window.
-  if (!extra.roof && !extra.bed && !extra.awning && kind !== 'pickup' && kind !== 'sports' && kind !== 'firetruck' && kind !== 'tractor' && kind !== 'ambulance' && kind !== 'bus' && kind !== 'tanker') add(B(cabinW * 0.4, 0.05, 0.03), 'brake', 0, ride + bodyH + cabinH - 0.09, 0.15 + cabinL / 2 + 0.03);
+  if (!extra.roof && !extra.bed && !extra.awning && kind !== 'pickup' && kind !== 'sports' && kind !== 'firetruck' && kind !== 'tractor' && kind !== 'ambulance' && kind !== 'bus' && kind !== 'tanker' && kind !== 'citybus') add(B(cabinW * 0.4, 0.05, 0.03), 'brake', 0, ride + bodyH + cabinH - 0.09, 0.15 + cabinL / 2 + 0.03);
   const wz = L / 2 - wheelR - (kind === 'monster' ? 0.05 : 0.3);
   if (kind === 'monster') {
     for (const z of [-1, 1]) add(B(W - 0.2, 0.12, 0.12), 'chrome', 0, wheelR, z * wz);
@@ -629,6 +630,27 @@ function busBody(add, B, { length: L, width: W, ride, bodyH }, g) {
   arm.add(sign, label);
   g.add(arm);
   return arm;
+}
+
+// A city bus (since v1.62): flat at the front with a great big windshield, windows all along, two
+// doors on the right, a white stripe, and CITY BUS in lights over the windshield.
+function cityBusBody(add, B, { length: L, width: W, ride, bodyH }) {
+  const top = ride + bodyH + 0.1, winY = ride + bodyH - 0.62;
+  add(B(W * 0.8, 0.3, L - 0.3), 'dark', 0, ride + 0.15, 0); // the chassis
+  add(B(W, bodyH, L), 'paint', 0, ride + bodyH / 2 + 0.1, 0);
+  add(B(W * 0.8, 0.16, L * 0.5), 'white', 0, top + 0.08, 0.6); // (on the roof)
+  add(B(W * 0.92, 1.0, 0.04), 'glass', 0, winY - 0.08, -L / 2 - 0.01); // the windshield
+  add(B(W * 0.7, 0.6, 0.04), 'glass', 0, winY, L / 2 + 0.01);
+  add(new THREE.PlaneGeometry(W * 0.8, 0.3), 'label', 0, top - 0.17, -L / 2 - 0.02, Math.PI);
+  for (const x of [-1, 1]) {
+    for (let i = 0; i < 6; i++) {
+      const z = -L / 2 + 1.75 + i * 1.2;
+      if (x < 0 || (i !== 0 && i !== 3)) add(B(0.03, 0.72, 1.08), 'glass', x * (W / 2 + 0.005), winY, z);
+      else add(B(0.04, bodyH - 0.35, 1.02), 'dark', x * (W / 2 + 0.005), ride + bodyH / 2 + 0.05, z); // (the doors)
+    }
+    add(B(0.02, 0.2, L - 0.05), 'white', x * (W / 2 + 0.004), ride + 0.85, 0);
+    add(new THREE.PlaneGeometry(1.7, 0.26), 'label', x * (W / 2 + 0.02), top - 0.17, -0.4, x * Math.PI / 2);
+  }
 }
 
 // An ambulance: a cab up front (windows all round), a tall box behind it, red stripes along the
@@ -1565,9 +1587,10 @@ export class Cars {
     for (const id of [...this.list.keys()]) this.remove(id);
   }
 
-  setDriver({ id, driver, passengers, x, y, z, h, loaded, fuel, dirt, siren, aboard = 0, az = 0 }) {
+  setDriver({ id, driver, passengers, x, y, z, h, loaded, fuel, dirt, siren, aboard = 0, az = 0, hover = 0 }) {
     const car = this.list.get(id);
     if (!car) return;
+    car.hover = !!hover; // (a Chinook, up in the air with its rope down: waiting for its pilot)
     if (Number.isFinite(fuel)) car.fuel = fuel;
     if (Number.isFinite(dirt)) this.applyDirt(car, dirt);
     car.driver = driver;
@@ -2216,7 +2239,7 @@ export class Cars {
     car.rotorSpin = empty ? Math.max(0.78, car.rotorSpin - dt / 6) : Math.min(1, car.rotorSpin + dt / 1.6);
     const f = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0), side = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
     let up = (keys.has('Space') ? 1 : 0) - (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1 : 0);
-    if (f || side || up) car.autoland = false;
+    if (f || side || up) car.autoland = car.roping = false;
     if (empty && (up > 0 || f) && !(car.noGasT > 0)) {
       car.noGasT = 4;
       car.noGas = true;
@@ -3350,7 +3373,8 @@ export class Cars {
           car.pitch += (car.targetPitch - car.pitch) * k;
           car.roll += (car.targetRoll - car.roll) * k;
         }
-        if (car.spec.flying && !car.driver) car.rotorSpin = Math.max(0, car.rotorSpin - dt / 6);
+        if (car.hover) car.rotorSpin = Math.min(1, car.rotorSpin + dt / 2);
+        else if (car.spec.flying && !car.driver) car.rotorSpin = Math.max(0, car.rotorSpin - dt / 6);
         if (car.falling) this.fallPlane(car, dt);
       }
       const s = car.spec;

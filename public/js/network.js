@@ -59,7 +59,19 @@ export class Network {
   }
 
   dispatch(msg) {
-    this.handlers[msg.t]?.(msg);
+    if (this.held) this.held.push(msg);
+    else this.handlers[msg.t]?.(msg);
+  }
+
+  // While the world's being put up (a bit at a time, so the loading bar can move): whatever comes
+  // in waits its turn, till release().
+  hold() {
+    this.held ||= [];
+  }
+  release() {
+    const list = this.held || [];
+    this.held = null;
+    for (const msg of list) this.dispatch(msg);
   }
 
   // Resolves with the server's welcome message, or rejects if there is no server. A server that
@@ -100,7 +112,7 @@ export class Network {
         if (!welcomed) reject(new Error('closed'));
         if (welcomed && this.ws === ws && !this.leaving) {
           this.online = this.connected = false;
-          this.handlers.disconnect?.();
+          this.dispatch({ t: 'disconnect' });
         }
       };
       ws.onmessage = e => {
@@ -115,6 +127,7 @@ export class Network {
           clearTimeout(timer);
           welcomed = true;
           this.online = this.connected = true;
+          this.hold(); // (till startGame's done)
           this.heartbeat(ws);
           resolve(msg);
         } else if (msg.t === 'full') {
@@ -195,7 +208,11 @@ export class Network {
 
     const client = room.connect(msg => {
       // Deliver asynchronously, like a real network would.
-      queueMicrotask(() => (msg.t === 'welcome' ? resolve(msg) : this.dispatch(msg)));
+      queueMicrotask(() => {
+        if (msg.t !== 'welcome') return this.dispatch(msg);
+        this.hold(); // (till startGame's done)
+        resolve(msg);
+      });
     });
     this.local = { room, client, save };
     this.connected = true;
@@ -231,6 +248,7 @@ export class Network {
     const ws = this.ws;
     this.ws = null;
     this.online = this.connected = false;
+    this.held = null;
     try {
       ws?.close();
     } catch { /* already closed */ }
@@ -241,7 +259,7 @@ export class Network {
     if (!this.online) return;
     this.why = `nothing heard for ${Math.round((performance.now() - this.heardAt) / 1000)} s`;
     this.drop();
-    this.handlers.disconnect?.();
+    this.dispatch({ t: 'disconnect' });
   }
 
   // Is the server there? (Asks for the page, without waiting long.)
