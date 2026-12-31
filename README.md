@@ -337,7 +337,16 @@ customize your character, drive cars, build anything and play with friends.
     runway and flies right round the town (a lap and a half) before it heads out to sea, and it goes
     round the town again on the way home. A message says who's off, ✈️ shows where it is on the map,
     you hear its engines, and its lights blink at night.
-  - **The flight** takes under two minutes: takeoff, the town and then clouds going by the window, and a
+  - **Out of the windows is the real world** (since v1.51): the runway, everyone's houses in the
+    town far below, the sea and the island, just as they are right now, from where the airliner
+    really is. It leans over to the side you're looking out of, so you get a good look down. (It's
+    a small picture of its own, 12 to 30 times a second. The cabin itself is hardly any work to
+    draw, so it costs about as much as being in town.)
+  - **The security arch has gates** (since v1.51): red and white, shut till your bag's been checked,
+    then they drop into the floor. The marker shows the front door 🚪, everyone you need to see, and
+    the open arch ✅. (In worlds that were there before v1.49, both terminals had been built with no
+    doors, desks or gates at all. They're put right when the world loads: save version 68.)
+  - **The flight** takes under two minutes: takeoff, a lap and a half of the town, the island, and a
     little movie on the screens (Pip the Little Cloud). The flight attendants bring the cart round:
     pick a meal (1 to 6, or scroll and click, or tap) and your food bar fills right up. If you
     don't pick, they choose for you.
@@ -851,6 +860,11 @@ customize your character, drive cars, build anything and play with friends.
   for the view. The mountain belongs to nobody, so you can visit but not build there
   (`shared/mountain.js`). The new **Waterfall** block (Town tab) is see-through water that moves
   and that you can walk through, for your own falls.
+  - **Nothing left of the old railway** (since v1.51): pieces of the old stairs, platforms and
+    pillars were still standing in some worlds (wherever a car was parked close by when the line
+    came down). They go when the world loads (save version 68), and so does anything else on a
+    station's own land that isn't the station or the street. Never on anyone's land, and a big
+    build that reaches in from next door stays (`tidyStations` in `train.js`).
 - **The City Line** 🚉 (since v0.96; underground since v1.4): a train from the middle of town out to the Outer Loop. A
   🏙️ **City** station high up beside the road east out of town (stairs up from the street), and a
   🔁 **Outer Loop** station at the other end, a short walk from the Loop Express's East Road

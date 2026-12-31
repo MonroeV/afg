@@ -17,7 +17,7 @@ import { buildShops, buildOuterShops } from './shops.js';
 import { buildChurch, meetingOn, meetingAt, giftSpots, clockAt, MEETING_COINS, MEETING_STAY, GIFT_COINS } from './church.js';
 import { buildAirport, hangarPlanes, planesOutOfTheWay, airportCurb, addTaxiway, inApproach, airportFrame, airportFuel, FUEL_SIGN_TEXT } from './airport.js';
 import { buildPark } from './park.js';
-import { buildTrainLine, buildStation, fixPlatforms, trimCityLine, takeDownElevated, subwayCells } from './train.js';
+import { buildTrainLine, buildStation, fixPlatforms, trimCityLine, takeDownElevated, tidyStations, subwayCells } from './train.js';
 import { buildFunLand, rideSigns } from './funland.js';
 import { buildZoo, ANIMALS } from './zoo.js';
 import { buildFarm, FARM_ANIMALS, GIVE_EVERY, inFarmField } from './farm.js';
@@ -60,14 +60,14 @@ import { Strays } from './strays.js';
 import { Builders } from './builders.js';
 import { City } from './citycrew.js';
 import { Airline } from './airline.js';
-import { buildIntlTerminal, buildIsle } from './isle.js';
+import { buildIntlTerminal, buildIsle, terminalLayers } from './isle.js';
 import { MAP_PLACES } from './mapplaces.js';
 import { CASES, CASE } from './mysteries.js';
 import { CLUBS, clubById, PIZZA_TIP, MAGNET, STREAK_MAX } from './clubs.js';
 import { landKind, normalizeRect, claimSizeOk, rectsOverlap, canBuild, claimAt, nameKey, CLAIM_EXPIRE_DAYS, CLAIM_MAX, LAND_STEPS, landMax, possessive } from './claims.js';
 
 const PLANE_HOME_AFTER = 300; // seconds a town airplane sits idle away from the airport before it's taken back
-export const SAVE_VERSION = 67;
+export const SAVE_VERSION = 68;
 const MAX_FAMILY = 5; // people in a family (from the Luxe Store)
 const MAX_HOLES = 3000; // holes in the ground at once
 const JOB_TIP = 2; // extra coins for a quick pizza delivery
@@ -441,6 +441,7 @@ export class GameRoom {
       this.upgradeTo65();
       this.upgradeTo66();
       this.upgradeTo67();
+      this.upgradeTo68(gen);
       this.setOriginal(gen);
       this.populate();
       return true;
@@ -605,6 +606,7 @@ export class GameRoom {
     if (data.version < 65) this.upgradeTo65();
     if (data.version < 66) this.upgradeTo66();
     if (data.version < 67) this.upgradeTo67();
+    if (data.version < 68) this.upgradeTo68(gen);
     this.setOriginal(gen, data.damaged);
     this.populate();
     return true;
@@ -1616,12 +1618,15 @@ export class GameRoom {
   // owns), and Paradise Island, out at sea where there's never been anything.
   upgradeTo67() {
     const get = (x, y, z) => this.get(x, y, z), airport = this.places?.airport;
-    const set = (x, y, z, v) => {
-      if (inBounds(x, y, z) && v && !this.world.has(blockKey(x, y, z))) this.world.set(blockKey(x, y, z), v);
+    // (Planned first, then put in the empty spots: it's built in layers, and the doors, the carpet
+    // and the desks go where a wall or the floor was.)
+    const plan = new Map(), set = (x, y, z, v) => {
+      if (inBounds(x, y, z) && v) plan.set(blockKey(x, y, z), v);
     };
     const land = this.siteLand(), near = airport ? [airport.x, airport.z] : [200, 200];
     const intl = this.places?.intlair ? null : buildIntlTerminal({ get, set, near, canUse: (x, z) => land(x, z) && !this.holes.has(`${x},${z}`) });
     const isle = intl && buildIsle({ set });
+    for (const [k, v] of plan) if (!this.world.has(k)) this.world.set(k, v);
     for (const made of [intl, isle]) {
       if (!made) continue;
       this.claims.push(made.claim);
@@ -1630,6 +1635,45 @@ export class GameRoom {
       for (const car of made.cars || []) this.spawn(this.addHome(car));
     }
     this.log(`Added BuildZone International and Paradise Island (${isle ? 'yes' : 'no room'})`);
+    this.onDirty();
+  }
+
+  // Version 67 left both terminals sealed up in worlds that already existed: only the first layer
+  // of each spot was built, so no doors, carpet, desks or gate. Put right wherever it's still just
+  // as that left it. (The terminals are the town's own land, and nobody else's.)
+  // And the old elevated train's leftovers go (see tidyStations in train.js).
+  upgradeTo68(gen) {
+    let n = 0;
+    for (const key of ['intlair', 'isle_air']) {
+      const place = this.places?.[key];
+      if (!place?.origin) continue;
+      const { first, last } = terminalLayers(place, key === 'isle_air');
+      for (const [k, v] of last) {
+        if (first.get(k) === v || this.world.get(k) !== first.get(k)) continue;
+        this.world.set(k, v);
+        n++;
+      }
+    }
+    this.log(`Opened up the airport terminals (${n} blocks)`);
+    const made = new Map(gen.blocks.map(([x, y, z, v]) => [blockKey(x, y, z), v]));
+    const left = tidyStations({
+      world: this.world, stations: this.places?.train?.stations,
+      get: (x, y, z) => this.world.get(blockKey(x, y, z)) || 0,
+      set: (x, y, z, v) => this.world.set(blockKey(x, y, z), v),
+      remove: (x, y, z) => {
+        const k = blockKey(x, y, z);
+        this.world.delete(k);
+        this.paints.delete(k);
+        this.signs.delete(k);
+      },
+      land: (x, z) => {
+        const c = claimAt(this.claims, x, z);
+        return !c ? 'free' : c.permanent && /^subway\d+$/.test(c.key) ? 'subway' : null;
+      },
+      town: (k, v) => made.get(k) === v,
+      mine: k => this.strays.map.has(k),
+    });
+    this.log(`Cleared what was left of the old elevated train (${left} blocks)`);
     this.onDirty();
   }
 

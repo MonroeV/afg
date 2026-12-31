@@ -12,7 +12,7 @@
 // through the open doors, ride, and walk out at any station you like (see trainui.js). The
 // track, its tunnels and the trains are drawn by the game (nothing to knock down); the stations
 // only ever go under empty land nobody owns (and then it's theirs).
-import { DAY_LENGTH, makeBlock, SIGN, isDeepWaterValue } from './blocks.js';
+import { DAY_LENGTH, WORLD, blockId, blockKey, floorOf, itemOf, makeBlock, SIGN, isDeepWaterValue } from './blocks.js';
 import { tunnelKey } from './underground.js';
 import { RING } from './outerlands.js';
 import { FAR_ROADS } from './frontier.js';
@@ -608,6 +608,114 @@ export function takeDownElevated({ get, remove, canUse, stations }) {
   }
   return { gone, signs };
 }
+
+// The strip of ground the old stations stood over, between the tracks: "x,z" -> true for its middle,
+// false for its edges. (Only the straight parts: that's where stations go.)
+function oldStrip() {
+  const strip = new Map(), add = (ax, a, across) => {
+    for (let c = 0; c < 3; c++) strip.set(ax ? `${a},${across + c}` : `${across + c},${a}`, c === 1);
+  };
+  for (let s = 0; s < TRACK.length; s++) {
+    const p = trackPoint(s), ax = Math.abs(Math.sin(p.yaw)) > 0.999;
+    if (!ax && Math.abs(Math.cos(p.yaw)) < 0.999) continue;
+    add(ax, Math.floor(ax ? p.x : p.z), Math.floor((ax ? p.z + Math.sign(p.z) * APART / 2 : p.x + Math.sign(p.x) * APART / 2) - 1.5));
+  }
+  for (let x = CITY.x0; x < CITY.x1; x++) add(true, x, Math.floor(CITY.z - 1.5));
+  return strip;
+}
+
+// v1.51: bits of the old line that takeDownElevated left standing (it kept 5 blocks clear of every
+// parked vehicle, so a car by the stairs saved a piece of them), and anything else on the stations'
+// own land that doesn't belong there. Two parts:
+//   - where the old stations and pillars stood: only blocks of ours, at the heights we put them;
+//   - on a station's land: everything but the station itself, the street over it (paving, lamps,
+//     whatever the world was made with) and part of a big build that reaches in from next door.
+// land(x, z): 'free' (nobody's), 'subway' (a station's) or null (anyone else's: never touched).
+// town(k, v): did the world maker put this here? mine(k): did a player (as far as we know)?
+// Returns how many blocks went.
+export function tidyStations({ world, get, set, remove, land, town, mine, stations }) {
+  const ST = (stations || []).filter(st => st?.under && Number.isFinite(st.a0)), own = new Map();
+  for (const st of ST) buildStation({ ...st }, (x, y, z, v) => own.set(blockKey(x, y, z), v), [], '');
+  const P = OLD_PLATFORM_Y, id = v => (v ? blockId(itemOf(v)) : 0), gone = new Set();
+  const drop = (x, y, z) => {
+    const k = blockKey(x, y, z);
+    if (gone.has(k) || own.has(k)) return;
+    gone.add(k);
+    remove(x, y, z);
+  };
+  // The old stations: their stairs (with the concrete under them), platforms and roofs.
+  const strip = oldStrip(), old = [];
+  for (const [k, v] of world) {
+    const [x, y, z] = k.split(',').map(Number);
+    if (y < 0 || y > P + 4) continue;
+    const mid = strip.get(`${x},${z}`);
+    if (mid === undefined || !land(x, z) || own.has(k) || town(k, v) || mine(k)) continue;
+    const b = id(v);
+    if (b === STAIRS ? y <= P : y === P ? (mid ? b === 3 || b === 13 : b === 16) : y === P + 4 ? b === 12 : y > P && mid && [13, 41, 60, SIGN].includes(b)) old.push([x, y, z, b]);
+  }
+  for (const [x, y, z, b] of old) {
+    if (b === STAIRS) for (let yy = y - 1; yy >= 0 && get(x, yy, z) === 13; yy--) drop(x, yy, z);
+    if (b === STAIRS && !y) for (const [dx, dz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) if (get(x + dx, 0, z + dz) === 45 && land(x + dx, z + dz)) drop(x + dx, 0, z + dz); // (the lanterns at the foot of them)
+    drop(x, y, z);
+  }
+  // The old pillars.
+  const pillars = oldPillars([]);
+  for (let ti = LOOP_TRACKS.length; ti < TRACKS.length; ti++) pillars.push(...linePillars(ti, ST.filter(st => st.line === 'city'), true));
+  const top = Math.floor(OLD_TRACK_Y);
+  for (const [x, z] of pillars) {
+    if (!land(x, z) || get(x, top, z)) continue;
+    let ours = true;
+    for (let y = 0; y < top && ours; y++) ours = get(x, y, z) === pillarBlock(y);
+    if (ours) for (let y = 0; y < top; y++) drop(x, y, z);
+  }
+  // The stations' land.
+  const street = v => PAVING.has(id(v)) || (PAVING.has(blockId(floorOf(v))) && [45, 46].includes(id(v)));
+  const lampPost = (x, y, z) => {
+    while (id(get(x, y, z)) === 17) y++;
+    return id(get(x, y, z)) === 46;
+  };
+  const stays = (x, y, z, v) => {
+    const k = blockKey(x, y, z);
+    return own.get(k) === v || town(k, v) || (y === 0 && street(v)) || lampPost(x, y, z);
+  };
+  for (const st of ST) {
+    const [x0, z0, x1, z1] = layout(st).rect, seen = new Set();
+    for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) for (let y = 0; y <= WORLD.maxY; y++) {
+      const v = get(x, y, z), k = blockKey(x, y, z);
+      if (!v || seen.has(k) || land(x, z) !== 'subway' || stays(x, y, z, v)) continue;
+      // (All of what it's joined to: a big build from next door keeps its corner.)
+      const group = [[x, y, z]];
+      let outside = 0;
+      seen.add(k);
+      for (let i = 0; i < group.length && outside < BIG_BUILD; i++) {
+        const [gx, gy, gz] = group[i];
+        for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
+          const n = [gx + dx, gy + dy, gz + dz], nk = blockKey(...n), nv = n[1] >= 0 && get(...n);
+          if (!nv || seen.has(nk) || stays(...n, nv)) continue;
+          seen.add(nk);
+          group.push(n);
+          if (n[0] < x0 || n[0] > x1 || n[2] < z0 || n[2] > z1) outside++;
+        }
+      }
+      if (outside >= BIG_BUILD) continue;
+      for (const [gx, gy, gz] of group) if (gx >= x0 && gx <= x1 && gz >= z0 && gz <= z1) drop(gx, gy, gz);
+    }
+    // (And in its rooms and stairs underground.)
+    stationCells(st, (x, y, z) => get(x, y, z) && drop(x, y, z));
+  }
+  // Anything of a station's own that a leftover was in the way of.
+  for (const [k, v] of own) {
+    const [x, y, z] = k.split(',').map(Number);
+    if (get(x, y, z) === v || land(x, z) !== 'subway') continue;
+    if (get(x, y, z)) {
+      gone.add(k);
+      remove(x, y, z);
+    }
+    set(x, y, z, v);
+  }
+  return gone.size;
+}
+const PAVING = new Set([22, 23, 24, 55]), BIG_BUILD = 40;
 
 // Where a City Line track's pillars went (before v1.4): every 24 blocks, and one near each end.
 // (all: every 24 blocks the whole way, as v0.96 built them.)

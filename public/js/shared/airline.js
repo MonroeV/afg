@@ -28,8 +28,9 @@ const REACH = 9; // how near you have to be to someone's desk
 // CABINS flights in the air at once, each at its own spot.
 export const ROWS = 6, ROW = 1.35, FIRST_ROW = 2.6, SEAT_X = [-1.75, -1.0, 1.0, 1.75], SEATS = ROWS * 4, CABINS = 6;
 export const cabinAt = slot => [860, 200, -300 + slot * 100];
-// The seats in the order they fill up: the windows first, from the middle rows out.
-const ORDER = [2, 3, 1, 4, 0, 5].flatMap(r => [r * 4, r * 4 + 3]).concat([2, 3, 1, 4, 0, 5].flatMap(r => [r * 4 + 1, r * 4 + 2]));
+// The seats in the order they fill up: the windows first, from the middle rows out, the right-hand
+// one before the left (it goes round the town clockwise, so that's the side the town's on).
+const ORDER = [2, 3, 1, 4, 0, 5].flatMap(r => [r * 4 + 3, r * 4]).concat([2, 3, 1, 4, 0, 5].flatMap(r => [r * 4 + 1, r * 4 + 2]));
 export function seatAt(slot, seat) {
   const [x, y, z] = cabinAt(slot);
   return [x + SEAT_X[seat % 4], y, z + FIRST_ROW + Math.floor(seat / 4) * ROW];
@@ -208,7 +209,8 @@ export class Airline {
           f.phase = 'flight';
           f.at = now;
           this.send(f);
-          for (const c of this.room.clients.values()) if (c.joined) c.send(this.sky(f, riders[0].client.name));
+          const first = riders.find(r => r.seat === ORDER.find(i => f.seats[i])); // (whoever got on first)
+          for (const c of this.room.clients.values()) if (c.joined) c.send(this.sky(f, first.client.name));
         }
         continue;
       }

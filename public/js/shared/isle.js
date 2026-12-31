@@ -5,7 +5,7 @@
 //
 // The island starts out empty but for its airport: the city builders do the rest (citycrew.js).
 // It's laid out in lots with roads between them.
-import { ISLE, WORLD, offMap, makeBlock, stack, SIGN, DOOR_TOP } from './blocks.js';
+import { ISLE, WORLD, offMap, blockKey, makeBlock, stack, SIGN, DOOR_TOP } from './blocks.js';
 import { makeSite } from './worldgen.js';
 import { findBigSite } from './airport.js';
 
@@ -27,6 +27,10 @@ export const HALL = [2, 7, 55, 31]; // (the building: u0, v0, u1, v1)
 const STAFF = { checkin: [11, 14], passport: [22, 14], security: [31, 17], gate: [42, 28], arrive: [45, 14] };
 const ARRIVE = [48.5, 17]; // (where you come out of the airliner)
 
+// (The two of them: the one in town, and the island's.)
+const AWAY = { prefix: 'air', key: 'intlair', owner: 'BuildZone International', title: '🛫 BUILDZONE INTERNATIONAL 🌍', to: '🏝️ Paradise Island' };
+const HERE = { prefix: 'isle', key: 'isleair', owner: 'Paradise Island Airport', title: '🏝️ WELCOME TO PARADISE ISLAND 🌺', to: '🏠 BuildZone' };
+
 export function buildIntlTerminal({ get, set, canUse, near }) {
   let site = findBigSite({ L, D, tall: 14, near, get, canUse });
   if (!site) {
@@ -45,7 +49,7 @@ export function buildIntlTerminal({ get, set, canUse, near }) {
     }
     if (best) site = makeSite({ axis: 'x', c: best[1] - 4 }, 1, best[0]);
   }
-  return site && terminalAt(site, set, { prefix: 'air', key: 'intlair', owner: 'BuildZone International', title: '🛫 BUILDZONE INTERNATIONAL 🌍', to: '🏝️ Paradise Island' });
+  return site && terminalAt(site, set, AWAY);
 }
 
 function terminalAt(site, set, { prefix, key, owner, title, to }) {
@@ -150,6 +154,21 @@ function terminalAt(site, set, { prefix, key, owner, title, to }) {
   return { signs, places, area: [rect[0] - 1, rect[1] - 1, rect[2] + 1, rect[3] + 1], claim: { owner, key, x0: rect[0], z0: rect[1], x1: rect[2], z1: rect[3], createdAt: 0, permanent: true } };
 }
 
+// What belongs where in a terminal that's already there (place: its entry in the world's places).
+// It's built in layers (walls, then the doors in them; the floor, then the carpet and desks on it):
+// first is the bottom layer of each spot and last what should be there. Two maps, "x,y,z" -> block.
+export function terminalLayers(place, isle) {
+  const first = new Map(), last = new Map(), { origin, along, away } = place;
+  const pos = (u, v) => [origin[0] + along[0] * u + away[0] * v, origin[1] + along[1] * u + away[1] * v];
+  const site = { road: { axis: along[0] ? 'x' : 'z' }, dirU: along, dirV: away, pos, at: (u, v) => pos(u + 0.5, v + 0.5).map(Math.floor) };
+  terminalAt(site, (x, y, z, b) => {
+    const k = blockKey(x, y, z);
+    if (!first.has(k)) first.set(k, b);
+    last.set(k, b);
+  }, isle ? HERE : AWAY);
+  return { first, last };
+}
+
 // Where (x, z) is in a terminal's own space: [u, v].
 export function terminalUV(p, x, z) {
   const dx = x - p.origin[0], dz = z - p.origin[1];
@@ -189,7 +208,7 @@ export function roadAt(x, z) {
 export function buildIsle({ set }) {
   const put = (x, y, z, b) => !offMap(x, z) && set(x, y, z, b);
   const site = makeSite({ axis: 'x', c: TERMINAL_ROAD }, 1, ISLE.cx - L / 2);
-  const t = terminalAt(site, put, { prefix: 'isle', key: 'isleair', owner: 'Paradise Island Airport', title: '🏝️ WELCOME TO PARADISE ISLAND 🌺', to: '🏠 BuildZone' });
+  const t = terminalAt(site, put, HERE);
   const z0 = t.claim.z1 + 5;
   for (let x = ISLE.cx - 75; x <= ISLE.cx + 75; x++) for (let z = z0; z < z0 + 9; z++) {
     const end = Math.abs(x - ISLE.cx) > 68, mid = z === z0 + 4;

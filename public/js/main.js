@@ -204,14 +204,15 @@ let seasonLook = null, worldDay = 0; // the seasons (the server counts the days)
 // shadowEvery: shadows are redrawn every this many frames (they barely change between two).
 // view: how far you can see (the haze comes in to there); live: how many times a second the BZ
 // Live camera's picture on the TVs is drawn (it's the whole town drawn a second time).
+// windows: the same for the airliner's cabin windows, and aloft: how far you can see out of them.
 // Lowest is for slow computers (since v0.78). props, things, people (since v0.83): how far off
 // small things (lamps, furniture, flowers), vehicles and people are drawn, on the lower settings:
 // they're most of what there is to draw.
 const QUALITY = {
-  high: { pixelRatio: 1.5, shadowMap: 2048, shadowSoftness: 3, shadowEvery: 2, lamps: 8, bloom: true, reflections: 128, reflectEvery: 2, live: 12 },
-  medium: { pixelRatio: 1, shadowMap: 1024, shadowSoftness: 2, shadowEvery: 3, lamps: 6, bloom: true, reflections: 64, reflectEvery: 4, live: 8 },
-  low: { pixelRatio: 0.75, shadowMap: 0, shadowSoftness: 1, shadowEvery: 4, lamps: 3, bloom: false, reflections: 0, view: 140, live: 6, props: 70, things: 90, people: 90 },
-  lowest: { pixelRatio: 0.6, shadowMap: 0, shadowSoftness: 1, shadowEvery: 4, lamps: 2, bloom: false, reflections: 0, view: 90, live: 3, props: 40, things: 55, people: 55 },
+  high: { pixelRatio: 1.5, shadowMap: 2048, shadowSoftness: 3, shadowEvery: 2, lamps: 8, bloom: true, reflections: 128, reflectEvery: 2, live: 12, windows: 30, aloft: 400 },
+  medium: { pixelRatio: 1, shadowMap: 1024, shadowSoftness: 2, shadowEvery: 3, lamps: 6, bloom: true, reflections: 64, reflectEvery: 4, live: 8, windows: 30, aloft: 400 },
+  low: { pixelRatio: 0.75, shadowMap: 0, shadowSoftness: 1, shadowEvery: 4, lamps: 3, bloom: false, reflections: 0, view: 140, live: 6, windows: 20, aloft: 330, props: 70, things: 90, people: 90 },
+  lowest: { pixelRatio: 0.6, shadowMap: 0, shadowSoftness: 1, shadowEvery: 4, lamps: 2, bloom: false, reflections: 0, view: 90, live: 3, windows: 12, aloft: 280, props: 40, things: 55, people: 55 },
 };
 const quality = () => QUALITY[settings.quality] || QUALITY.high;
 function applyQuality() {
@@ -5222,7 +5223,7 @@ function showNear(at, distance) {
 }
 function showMine(viewDist) {
   world.propView = quality().props || Infinity;
-  world.updateVisibility(camera.position, viewDist);
+  world.updateVisibility((airlineUI?.outsideCamera || camera).position, viewDist);
 }
 
 // Draws the live picture (several times a second, small, and only while a TV nearby shows it).
@@ -8624,9 +8625,17 @@ function frame(timestamp) {
     weather.indoors = !!airlineUI?.riding;
     sky.rain = weather.update(dt, camera);
   }
-  sky.update(dt, camera, world, materials);
+  // Where the world's seen from: your own eyes, or, on the airliner, out of its windows (the sky,
+  // the town's blocks, cars and people are drawn round there). In the cabin itself nothing's more
+  // than a few steps off, so your own picture is hardly any work, and the windows' gets the rest.
+  const lookout = airlineUI?.outsideCamera || camera, seenFrom = lookout.position, aloft = lookout !== camera;
+  if (camera.far !== (aloft ? 40 : 1000)) {
+    camera.far = aloft ? 40 : 1000;
+    camera.updateProjectionMatrix();
+  }
+  sky.update(dt, lookout, world, materials);
   if (structures) {
-    lightPools.update(world, structures.version, sky.lampK || 0, camera.position);
+    lightPools.update(world, structures.version, sky.lampK || 0, seenFrom);
     camera.getWorldDirection(mapLook);
     passengers.update(dt, myCar, time);
     airRadar.update(dt, myCar?.spec.stealth && myCar.pos.y > 0 ? myCar : null, cars.list.values());
@@ -8640,10 +8649,13 @@ function frame(timestamp) {
   }
   // On the lower settings you can't see as far: the haze comes in to there, so the town fades out
   // instead of stopping (and fewer cars are drawn).
-  if (quality().view && scene.fog.far > quality().view) scene.fog.far = quality().view;
+  if (aloft) { // (further from up in the airliner, or the town would be lost in the haze)
+    scene.fog.near *= quality().aloft / 110;
+    scene.fog.far *= quality().aloft / 230;
+  } else if (quality().view && scene.fog.far > quality().view) scene.fog.far = quality().view;
   const viewDist = scene.fog.far;
-  world.propView = quality().props || Infinity;
-  world.updateVisibility(camera.position, viewDist);
+  world.propView = Math.min(quality().props || Infinity, aloft ? 110 : Infinity); // (too small to see from up there)
+  world.updateVisibility(seenFrom, viewDist);
   world.update(dt);
   for (const a of avatars.list.values()) a.fishing = a.sitting && !!BLOCKS[blockId(itemOf(world.get(Math.floor(a.pos.x), Math.floor(a.pos.y + 0.5), Math.floor(a.pos.z))))]?.fishing;
   avatars.update(dt, time);
@@ -8665,14 +8677,14 @@ function frame(timestamp) {
     updateTreats(dt, time);
     updateSparkly(dt, time);
     updateFiesta(dt);
-    loopExpress.update(dt, gameTime(worldDay, sky.time), camera.position);
-    funRides.update(dt, gameTime(worldDay, sky.time), camera.position);
-    zooAnimals.update(dt, gameTime(worldDay, sky.time), camera.position);
-    farmAnimals.update(dt, gameTime(worldDay, sky.time), camera.position);
+    loopExpress.update(dt, gameTime(worldDay, sky.time), seenFrom);
+    funRides.update(dt, gameTime(worldDay, sky.time), seenFrom);
+    zooAnimals.update(dt, gameTime(worldDay, sky.time), seenFrom);
+    farmAnimals.update(dt, gameTime(worldDay, sky.time), seenFrom);
     kartUI.update(gameTime(worldDay, sky.time), myCar, camera.position);
     rocketUI.update(dt, camera.position);
-    airlineUI.update(dt, time, player, camera.position, sky.dayK);
-    ground.showIsle(player.pos.x, dt);
+    airlineUI.update(dt, time, player, camera.position);
+    ground.showIsle(airlineUI.outsideCamera?.position.x ?? player.pos.x, dt);
     structures.drain(dt);
     stadiumUI.update(dt, time, player, camera.position, !riding() && !rocketUI.riding && !player.flying);
     golfUI.update(dt, gameTime(worldDay, sky.time), player);
@@ -8689,10 +8701,10 @@ function frame(timestamp) {
         hud.toast('🤕 ➡ 🏥🛏️');
       }
     }
-    airportLights.update(performance.now() / 1000, camera.position, 1 - sky.dayK);
+    airportLights.update(performance.now() / 1000, seenFrom, 1 - sky.dayK);
     updateChurch(dt, time);
   }
-  cars.setView(camera.position, Math.min(scene.fog.far, quality().things || Infinity));
+  cars.setView(seenFrom, Math.min(scene.fog.far, quality().things || Infinity));
   if (inGame) questHud.update(time, player, camera, npcs);
   cars.setPoliceLights(quality().lamps >= 6); // (police lights light up the street, except on Low)
   cars.update(dt, time, nightK, myCar?.id);
@@ -8748,16 +8760,17 @@ function frame(timestamp) {
   // reflections, one side a frame, and the TV news) take turns on the frames in between: never
   // two heavy ones in the same frame (since v0.86: when they all came together, that frame took
   // several times as long, and the game stuttered).
-  farCull.update(dt, camera.position, viewDist);
+  farCull.update(dt, seenFrom, viewDist, camera.position);
   const shadowsNow = quality().shadowMap > 0 && frameCount % quality().shadowEvery === 0;
   if (shadowsNow) renderer.shadowMap.needsUpdate = true;
   let busy = shadowsNow;
-  busy = reflections.update(dt, camera, {
+  if (!aloft) busy = reflections.update(dt, camera, { // (nothing in the airliner's cabin reflects)
     hide: [highlight, crack], hold: fireworks.flash * nightK > 0.03, busy,
     near: at => showNear(at, REFLECT_VIEW), mine: () => showMine(viewDist),
   }) || busy;
   reflections.refresh(sky.dayK);
-  renderLive(dt, time, viewDist, busy);
+  if (!aloft) renderLive(dt, time, viewDist, busy);
+  if (inGame) airlineUI.drawOutside(renderer, dt, camera, 1 / quality().windows, quality().view ? 640 : 1280);
   if (glow.enabled) {
     glow.render(sky.dayK, sky.glare);
   } else {

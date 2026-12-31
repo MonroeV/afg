@@ -9,6 +9,7 @@
 import fs from 'fs';
 import zlib from 'zlib';
 import { GameRoom, SAVE_VERSION } from '../public/js/shared/game.js';
+import { terminalLayers } from '../public/js/shared/isle.js';
 
 const problems = [];
 const t0 = Date.now();
@@ -34,6 +35,24 @@ const again = new GameRoom({ log: () => {} });
 if (!again.load(saved)) problems.push('a saved new world would not load');
 else if (JSON.stringify(counts(again)) !== JSON.stringify(counts(room))) problems.push(`save and load changed it: ${JSON.stringify(counts(again))}`);
 
+// Both airport terminals all there (doors, desks, gate), also in a world where version 67 left
+// them sealed up.
+const terminals = (r, what) => {
+  for (const key of ['intlair', 'isle_air']) {
+    if (!r.places?.[key]) problems.push(`${what}: no ${key}`);
+    else {
+      const wrong = [...terminalLayers(r.places[key], key === 'isle_air').last].filter(([k, v]) => r.world.get(k) !== v).length;
+      if (wrong) problems.push(`${what}: ${wrong} blocks of ${key} wrong or missing`);
+    }
+  }
+};
+terminals(again, 'new world');
+for (const key of ['intlair', 'isle_air']) for (const [k, v] of terminalLayers(again.places[key], key === 'isle_air').first) again.world.set(k, v);
+const sealed = JSON.parse(JSON.stringify(again.serialize())), opened = new GameRoom({ log: () => {} });
+sealed.version = 67;
+if (!opened.load(sealed)) problems.push('a version 67 world would not load');
+else terminals(opened, 'version 67 world');
+
 // Junk for every message: nothing should throw (handle() reports it to onError).
 const junk = [undefined, null, 0, -1, 1e9, NaN, '', 'x'.repeat(300), [], [1, 2, 3], {}, { x: 1 }, true];
 const pick = () => junk[Math.floor(Math.random() * junk.length)];
@@ -58,7 +77,8 @@ if (fs.existsSync(file)) {
   const data = JSON.parse((bytes[0] === 0x1f && bytes[1] === 0x8b ? zlib.gunzipSync(bytes) : bytes).toString('utf8'));
   const r = new GameRoom({ log: () => {} });
   if (!r.load(data)) problems.push('data/world.json would not load');
-  else console.log(`data/world.json: version ${data.version} -> ${SAVE_VERSION}, ${JSON.stringify(counts(r))}`);
+  else terminals(r, 'data/world.json');
+  console.log(`data/world.json: version ${data.version} -> ${SAVE_VERSION}, ${JSON.stringify(counts(r))}`);
 }
 
 if (problems.length) {

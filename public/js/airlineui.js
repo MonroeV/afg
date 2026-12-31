@@ -1,8 +1,8 @@
 // Flying to Paradise Island, as you see it (the rules and the flights: shared/airline.js; the
 // buildings: shared/isle.js). Round the airport: what's next, along the top of the screen and
 // bouncing over whoever you need to see; your passport and its stamps; your bag going through the
-// x-ray; and the airliner standing at the gate. Then in the cabin: your seat, the sky going by
-// outside, the movie (airmovie.js) on the screen in front of you, and the flight attendants coming
+// x-ray; and the airliner standing at the gate. Then in the cabin: your seat, the
+// real world going by outside the windows, the movie (airmovie.js) on the screen in front of you, and the flight attendants coming
 // down the aisle with the food.
 //
 // The cabin is really there, high up over the sea (cabinAt), built when you board and taken away
@@ -11,13 +11,14 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Avatar } from './avatars.js';
 import { drawFace } from './character.js';
-import { BARRIER, HALL, PLANE, terminalUV } from './shared/isle.js';
+import { ARCH, BARRIER, HALL, PLANE, terminalUV } from './shared/isle.js';
 import { FIRST_ROW, FLIGHT, LANDING, MEAL, MEALS, MOVIE, ROW, ROWS, SCAN, SEAT_X, TOUCH, LIFTOFF, ROLL, cabinAt, seatAt, sideOf } from './shared/airline.js';
 import { Airliners } from './airliners.js';
 import { drawMovie, LENGTH, MovieSound } from './airmovie.js';
 
 const CABIN_L = FIRST_ROW + ROWS * ROW + 1.6, HALF_W = 2.3, HIGH = 2.35;
 const STEPS = [['checkin', '🎫'], ['passport', '🛂'], ['security', '🎒'], ['gate', '✈️']];
+const PANE_W = 0.86, PANE_H = 0.82, SILL = 0.8; // (the windows: big ones, there's a lot to see)
 const SEAT_DROP = 0.42; // (sitting down, your eyes are lower)
 const CREW = [
   { id: -291, name: 'Poppy', look: { face: 'grin', hair: 'topbun', skin: '#f1c9a5', hairColor: '#8d3b1b', shirt: 'jacket', shirtColor: '#0d47a1', shirtColor2: '#ffd54f', pants: 'jeans', pantsColor: '#102027' } },
@@ -87,67 +88,79 @@ function airlinerModel(tail) {
   return m;
 }
 
-// What's outside the windows: the airport at the bottom, then clouds, then blue sky. (Drawn once:
-// flying is just sliding it along, and up and down.)
-function outside() {
-  const c = document.createElement('canvas');
-  c.width = 1024;
-  c.height = 1024;
-  const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 1024);
-  g.addColorStop(0, '#2f86d6');
-  g.addColorStop(0.55, '#8fd0f5');
-  g.addColorStop(0.8, '#d5eefc');
-  x.fillStyle = g;
-  x.fillRect(0, 0, 1024, 1024);
-  const puff = (cx, cy, s) => {
-    x.fillStyle = 'rgba(255,255,255,0.92)';
-    for (const wrap of [-1024, 0, 1024]) for (const [dx, dy, r] of [[-0.7, 0.1, 0.4], [-0.2, -0.15, 0.55], [0.35, -0.05, 0.45], [0.75, 0.15, 0.3], [0, 0.2, 0.5]]) {
-      x.beginPath();
-      x.arc(cx + dx * s + wrap, cy + dy * s, r * s, 0, Math.PI * 2);
-      x.fill();
-    }
-  };
-  for (let i = 0; i < 9; i++) puff((i * 379) % 1024, 60 + ((i * 137) % 330), 24 + (i * 17) % 40);
-  for (let i = 0; i < 14; i++) puff((i * 211) % 1024, 420 + ((i * 71) % 150), 40 + (i * 23) % 60);
-  // The town, from up above: grass and roads, and houses and towers with their roofs.
-  x.fillStyle = '#86c97c';
-  x.fillRect(0, 742, 1024, 110);
-  x.fillStyle = '#6b7278';
-  x.fillRect(0, 792, 1024, 11);
-  for (let i = 0; i < 8; i++) x.fillRect(i * 128 + 40, 742, 9, 110);
-  for (let i = 0; i < 44; i++) {
-    const row = i % 3, tall = i % 7 === 0, bx = (i * 151) % 1000, by = [758, 788, 836][row], w = 20 + (i * 5) % 16, h = tall ? 46 + (i * 11) % 26 : 15 + (i * 3) % 8;
-    x.fillStyle = ['#f6efe0', '#ffd9b0', '#cfe8f5', '#f7c6d0'][i % 4];
-    x.fillRect(bx, by - h, w, h);
-    x.fillStyle = tall ? '#90a4ae' : ['#d84343', '#3f6fb5', '#a0623a'][i % 3];
-    x.fillRect(bx - 2, by - h - (tall ? 3 : 8), w + 4, tall ? 4 : 9);
-    x.fillStyle = '#5d7f94';
-    for (let y = by - h + 6; y < by - 5; y += 9) for (let k = 4; k < w - 4; k += 8) x.fillRect(bx + k, y, 4, 4);
+// What's outside the windows is the real world below (since v1.51), drawn from where the airliner
+// really is (airliners.js), into a small picture of its own. It's drawn a bit wider than you see,
+// looking the way you're looking, and each window shows the part of it that's in its direction: so
+// both sides are right, and stay right as you turn your head between one picture and the next.
+const WIDER = 1.25, UP = new THREE.Vector3(0, 1, 0), NOSE = new THREE.Quaternion().setFromAxisAngle(UP, -Math.PI / 2); // (the cabin's front is -z, the airliner's nose +x)
+
+const LEAN = 0.6, NOSEWARD = new THREE.Vector3(0, 0, 1), ahead = new THREE.Vector3(), leaning = new THREE.Quaternion();
+
+class Outside {
+  constructor() {
+    this.camera = new THREE.PerspectiveCamera(60, 1, 0.5, 1000);
+    this.target = new THREE.WebGLRenderTarget(640, 360, { type: THREE.HalfFloatType });
+    this.look = new THREE.Quaternion(); // (which way you were looking, in the cabin, when it was drawn)
+    this.turn = new THREE.Quaternion();
+    this.toPicture = new THREE.Matrix4();
+    this.matrix = new THREE.Matrix4();
+    this.wait = 0;
+    this.material = new THREE.ShaderMaterial({
+      uniforms: { picture: { value: this.target.texture }, toPicture: { value: this.toPicture } },
+      vertexShader: `varying vec3 vWay;
+        void main() {
+          vec4 at = modelMatrix * vec4(position, 1.0);
+          vWay = at.xyz - cameraPosition;
+          gl_Position = projectionMatrix * viewMatrix * at;
+        }`,
+      fragmentShader: `uniform sampler2D picture; uniform mat4 toPicture; varying vec3 vWay;
+        void main() {
+          vec4 p = toPicture * vec4(vWay, 1.0);
+          gl_FragColor = vec4(texture2D(picture, clamp(p.xy / max(p.w, 0.001) * 0.5 + 0.5, 0.002, 0.998)).rgb, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    });
   }
-  // Down on the ground: hills, trees, a strip of runway.
-  x.fillStyle = '#7cb87a';
-  x.fillRect(0, 850, 1024, 60);
-  for (let i = 0; i < 26; i++) {
-    x.fillStyle = i % 2 ? '#3f8f46' : '#55a35a';
-    x.beginPath();
-    x.arc((i * 157) % 1024, 868, 14 + (i * 7) % 14, 0, Math.PI * 2);
-    x.fill();
+
+  // plane: the airliner's mesh (up there, or at the gate).
+  follow(plane) {
+    this.turn.setFromAxisAngle(UP, plane.rotation.y).multiply(NOSE); // (level: see draw)
+    this.camera.position.set(0, 4.4, 0).applyQuaternion(this.turn).add(plane.position);
   }
-  x.fillStyle = '#6aab5f';
-  x.fillRect(0, 872, 1024, 152);
-  x.fillStyle = '#5c6268';
-  x.fillRect(0, 940, 1024, 84);
-  x.fillStyle = '#fff';
-  for (let i = 0; i < 8; i++) x.fillRect(i * 128, 976, 70, 8);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = THREE.RepeatWrapping;
-  return t;
+
+  // Is it time for a new picture? (Sooner if you've turned your head.)
+  due(dt, eye) {
+    return (this.wait -= dt) <= 0 || this.look.angleTo(eye.quaternion) > 0.12;
+  }
+
+  draw(renderer, scene, eye, every, wide) {
+    this.wait = every;
+    if (this.target.width !== wide) this.target.setSize(wide, wide * 9 / 16);
+    const c = this.camera;
+    c.fov = Math.min(130, 2 * Math.atan(Math.tan(eye.fov * Math.PI / 360) * WIDER) * 180 / Math.PI);
+    c.aspect = eye.aspect;
+    c.updateProjectionMatrix();
+    this.look.copy(eye.quaternion);
+    // (From a seat you'd see mostly sky: up in the air, it leans over to the side you're looking
+    // out of, so there's the town, down below. Not on the ground, or it would look odd.)
+    const side = ahead.set(0, 0, -1).applyQuaternion(eye.quaternion).x, high = Math.min(1, Math.max(0, (c.position.y - 8) / 30));
+    leaning.setFromAxisAngle(NOSEWARD, -LEAN * high * Math.max(-1, Math.min(1, side * 1.4)));
+    c.quaternion.copy(this.turn).multiply(leaning).multiply(eye.quaternion);
+    this.toPicture.copy(c.projectionMatrix).multiply(this.matrix.makeRotationFromQuaternion(eye.quaternion).invert());
+    renderer.setRenderTarget(this.target);
+    renderer.clear();
+    renderer.render(scene, c);
+    renderer.setRenderTarget(null);
+  }
+
+  dispose() {
+    this.target.dispose();
+    this.material.dispose();
+  }
 }
 
-const SHOWN = 0.13; // (how much of that picture a window shows, top to bottom)
-
-function cabinModel(screen, sky) {
+function cabinModel(screen, glass) {
   const g = new THREE.Group(), p = new Parts(true), L = CABIN_L, wall = '#eef2f5', trim = '#c9d3da';
   // The shell: floor (a blue carpet down the aisle), walls with a gap for each window, the ceiling,
   // the bins over the seats, and the walls at each end.
@@ -156,16 +169,14 @@ function cabinModel(screen, sky) {
   const windows = [], rows = [...Array(ROWS + 1).keys()].map(r => FIRST_ROW - ROW * 0.45 + (r - 0.5) * ROW + ROW / 2).filter(z => z < L - 0.6);
   for (const s of [-1, 1]) {
     const x = s * HALF_W;
-    p.box(0.1, 0.95, L, x, 0.475, L / 2, wall).box(0.1, HIGH - 1.5, L, x, (HIGH + 1.5) / 2, L / 2, wall).box(0.12, 0.07, L, x - s * 0.02, 0.9, L / 2, trim);
+    p.box(0.1, SILL, L, x, SILL / 2, L / 2, wall).box(0.1, HIGH - SILL - PANE_H, L, x, (HIGH + SILL + PANE_H) / 2, L / 2, wall).box(0.12, 0.07, L, x - s * 0.02, SILL - 0.05, L / 2, trim);
     let from = 0;
     for (const z of [...rows, null]) {
-      const to = z === null ? L : z - 0.21;
-      p.box(0.1, 0.56, to - from, x, 1.225, (from + to) / 2, wall);
+      const to = z === null ? L : z - PANE_W / 2;
+      p.box(0.1, PANE_H, to - from, x, SILL + PANE_H / 2, (from + to) / 2, wall);
       if (z === null) break;
-      from = z + 0.21;
-      const w = new THREE.PlaneGeometry(0.42, 0.56).rotateY(-s * Math.PI / 2).translate(x + s * 0.03, 1.225, z), uv = w.attributes.uv;
-      // (Each window shows its own bit of the picture. It goes by toward the tail on both sides.)
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, s * (z + (uv.getX(i) - 0.5) * 0.42 * s) * 0.09, uv.getY(i) * SHOWN);
+      from = z + PANE_W / 2;
+      const w = new THREE.PlaneGeometry(PANE_W, PANE_H).rotateY(-s * Math.PI / 2).translate(x + s * 0.03, SILL + PANE_H / 2, z);
       windows.push(w);
     }
     p.box(0.75, 0.42, L - 2, s * (HALF_W - 0.42), HIGH - 0.24, L / 2 + 0.4, '#dfe6ea').box(0.05, 0.05, L - 2, s * (HALF_W - 0.8), HIGH - 0.42, L / 2 + 0.4, trim);
@@ -186,14 +197,21 @@ function cabinModel(screen, sky) {
     }
   }
   g.add(p.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false })));
-  const view = new THREE.Mesh(mergeGeometries(windows), new THREE.MeshBasicMaterial({ map: sky, fog: false, toneMapped: false }));
-  g.add(view, new THREE.Mesh(mergeGeometries(screens), new THREE.MeshBasicMaterial({ map: screen, fog: false, toneMapped: false })));
+  g.add(new THREE.Mesh(mergeGeometries(windows), glass), new THREE.Mesh(mergeGeometries(screens), new THREE.MeshBasicMaterial({ map: screen, fog: false, toneMapped: false })));
   // The food cart.
   const cart = new Parts(true).box(0.5, 0.85, 0.75, 0, 0.5, 0, '#b0bec5').box(0.54, 0.05, 0.8, 0, 0.94, 0, '#0d47a1')
     .box(0.2, 0.12, 0.2, -0.1, 1.02, -0.2, '#e53935').box(0.2, 0.08, 0.2, 0.1, 1, 0.05, '#ffca28').box(0.1, 0.24, 0.1, -0.13, 1.08, 0.22, '#4fc3f7').box(0.1, 0.24, 0.1, 0.02, 1.08, 0.26, '#ff8a65')
     .mesh(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
   g.add(cart);
-  return { group: g, cart, view };
+  return { group: g, cart };
+}
+
+// The gates in the security arch: red and white, shut till your bag's been checked. (One mesh; to
+// look at only: airport() is what stops you.)
+function archGates() {
+  const p = new Parts();
+  for (let i = 0; i < 8; i++) p.box(2, 0.25, 0.08, 0, 0.125 + i * 0.25, 0, i % 2 ? '#ffffff' : '#e53935');
+  return p.mesh(new THREE.MeshBasicMaterial({ vertexColors: true }));
 }
 
 function bouncer() {
@@ -227,8 +245,6 @@ function bouncer() {
   };
 }
 
-const smooth = k => (k = Math.max(0, Math.min(1, k)), k * k * (3 - 2 * k));
-
 export class AirlineUI {
   // me(): { name, look }. arrived(at): put the player there.
   constructor({ scene, sounds, effects, hud, net, me, arrived }) {
@@ -255,7 +271,9 @@ export class AirlineUI {
     this.xray.append(this.xcanvas);
     this.marker = bouncer();
     this.tray = bouncer();
-    scene.add(this.marker.sprite, this.tray.sprite);
+    this.gates = archGates();
+    this.gates.visible = false;
+    scene.add(this.marker.sprite, this.tray.sprite, this.gates);
     this.pick = 0;
     MEALS.forEach(([, icon], i) => {
       const b = el('air-meal', this.menu);
@@ -442,27 +460,44 @@ export class AirlineUI {
 
   // Every frame, on foot: what's next, and nobody past security without their bag checked.
   airport(dt, time, player) {
-    const p = this.places?.find(q => sideOf(q.x) === sideOf(player.pos.x) && Math.hypot(player.pos.x - q.x, player.pos.z - q.z) < 60);
-    const on = !!p && !this.flight && (this.step > 0 || player.pos.x >= p.rect[0] - 4 && player.pos.x <= p.rect[2] + 4 && player.pos.z >= p.rect[1] - 4 && player.pos.z <= p.rect[3] + 4);
+    const p = this.places?.find(q => sideOf(q.x) === sideOf(player.pos.x) && Math.hypot(player.pos.x - q.x, player.pos.z - q.z) < 60), near = 14;
+    const on = !!p && !this.flight && (this.step > 0 || player.pos.x >= p.rect[0] - near && player.pos.x <= p.rect[2] + near && player.pos.z >= p.rect[1] - near && player.pos.z <= p.rect[3] + near);
     if (on !== this.stripOn) {
       this.stripOn = on;
       this.showSteps();
     }
     this.strip.classList.toggle('hidden', !on || !!this.justLanded);
-    const m = this.marker.sprite;
+    const m = this.marker.sprite, gates = this.gates;
     m.visible = on;
+    gates.visible = !!p && !this.flight;
+    if (!gates.visible) return;
+    // The arch: its gates go down into the floor once you're checked.
+    const checked = this.step >= 3, mid = (ARCH[0] + ARCH[1] + 1) / 2;
+    gates.scale.y = Math.max(0.001, Math.min(1, gates.scale.y + (checked ? -dt : dt) * 1.5));
+    gates.visible = gates.scale.y > 0.01;
+    gates.position.set(p.origin[0] + p.along[0] * mid + p.away[0] * (BARRIER + 0.5), 0.03, p.origin[1] + p.along[1] * mid + p.away[1] * (BARRIER + 0.5));
+    gates.rotation.y = Math.atan2(-p.along[1], p.along[0]);
     if (!on) return;
-    // (Just landed: Arrivals first, for the stamp.)
-    const job = this.justLanded ? 'arrive' : STEPS[this.step]?.[0] || 'gate', [x, z] = p.spots[job];
-    this.marker.set(this.justLanded ? '📘' : STEPS[this.step]?.[1] || '✈️');
+    // What's next: in at the front door, whoever you need to see (just landed: Arrivals first, for
+    // the stamp), the arch once it's open, then the gate.
+    const [u, v] = terminalUV(p, player.pos.x, player.pos.z), inside = u > HALL[0] && u < HALL[2] + 1 && v > HALL[1] && v < HALL[3] + 1, hall = inside && player.pos.y < 7;
+    const job = this.justLanded ? 'arrive' : STEPS[this.step]?.[0] || 'gate';
+    let [x, z] = p.spots[job], icon = this.justLanded ? '📘' : STEPS[this.step]?.[1] || '✈️';
+    const door = !inside && !this.justLanded, arch = !door && checked && v < BARRIER + 0.8;
+    if (door || arch) {
+      const to = door ? HALL[1] : BARRIER + 0.5;
+      x = p.origin[0] + p.along[0] * mid + p.away[0] * to;
+      z = p.origin[1] + p.along[1] * mid + p.away[1] * to;
+      icon = door ? '🚪' : '✅';
+    }
+    this.marker.set(icon);
     m.position.set(x, 2.9 + Math.sin(time * 3.5) * 0.15, z);
     m.scale.setScalar(Math.max(0.9, player.pos.distanceTo(m.position) * 0.055));
-    const [u, v] = terminalUV(p, player.pos.x, player.pos.z), hall = u > HALL[0] && u < HALL[2] + 1 && v > HALL[1] && v < HALL[3] && player.pos.y < 7;
-    if (hall && v > BARRIER + 0.7 && this.step < 3) {
-      const back = BARRIER - 0.8 - v;
+    if (hall && v > BARRIER + 0.1 && !checked) {
+      // (Right at the gates: they just don't let you by. Further in: back out in front of them.)
+      const back = (v < BARRIER + 1 ? BARRIER + 0.1 : BARRIER - 0.8) - v;
       player.pos.x += p.away[0] * back;
       player.pos.z += p.away[1] * back;
-      player.vel.set(0, 0, 0);
       if (!(this.buzzT > time)) {
         this.buzzT = time + 1.5;
         this.sounds.tone(180, 150, 0.35, 0.2, 'square');
@@ -512,8 +547,9 @@ export class AirlineUI {
     this.screen.height = 216;
     this.screenTex = new THREE.CanvasTexture(this.screen);
     this.screenTex.colorSpace = THREE.SRGBColorSpace;
-    this.view = outside();
-    this.cabin = cabinModel(this.screenTex, this.view);
+    this.view = new Outside();
+    this.view.follow(this.plane());
+    this.cabin = cabinModel(this.screenTex, this.view.material);
     const [x, y, z] = cabinAt(slot);
     this.cabin.group.position.set(x, y, z);
     this.scene.add(this.cabin.group);
@@ -536,7 +572,30 @@ export class AirlineUI {
     this.screenTex.dispose();
     this.view.dispose();
     for (const a of this.crew) a.dispose();
-    this.cabin = this.crew = null;
+    this.cabin = this.crew = this.view = null;
+  }
+
+  // The airliner we're aboard, out in the world: in the air, or (till it goes) at the gate.
+  plane() {
+    return this.sky.flights.get(this.flight.id)?.mesh || this.planes[this.flight.to === 'isle' ? 0 : 1];
+  }
+
+  // Where the world's seen from while we're aboard: the airliner's real place. (Or null.)
+  get outsideCamera() {
+    return this.view?.camera || null;
+  }
+
+  // The windows' picture, a few times a second (every: seconds; wide: its size). The cabin isn't in it, nor the
+  // airliner itself.
+  drawOutside(renderer, dt, eye, every, wide) {
+    if (!this.view?.due(dt, eye)) return;
+    const plane = this.plane(), shown = plane.visible;
+    plane.visible = this.cabin.group.visible = false;
+    for (const a of this.crew) a.root.visible = false;
+    this.view.draw(renderer, this.scene, eye, every, wide);
+    for (const a of this.crew) a.root.visible = true;
+    this.cabin.group.visible = true;
+    plane.visible = shown;
   }
 
   // (The screen goes dark for a moment: getting on, and getting off.)
@@ -610,13 +669,14 @@ export class AirlineUI {
     fn();
   }
 
-  update(dt, time, player, eye, dayK = 1) {
+  update(dt, time, player, eye) {
     if (this.cardT > 0 && (this.cardT -= dt) <= 0) this.card.classList.add('hidden');
     if (this.scanT !== null && this.scanT !== undefined) this.drawScan(dt);
     this.airport(dt, time, player);
     this.sky.update(dt, eye, this.flight?.id);
     const f = this.flight;
     if (!f) return;
+    this.view.follow(this.plane());
     const t = this.time(), [cx, cy, cz] = cabinAt(f.slot), row = Math.floor(f.seat / 4);
     const say = (i, text, s = 3.5) => this.crew[i].say(text, s);
     if (t < 0) this.once('hi', () => say(0, `👋😊 ✈️ ${f.to === 'isle' ? '🏝️' : '🏠'}`));
@@ -630,13 +690,7 @@ export class AirlineUI {
       this.sounds.tone(784, 784, 0.6, 0.12, 'sine');
     });
     if (t > TOUCH) this.once('touch', () => this.sounds.noiseHit(120, 0.7, 1, 'lowpass'));
-    // The windows: along the runway, up, the town going by below (just after we've left it, or
-    // before we land there), the clouds over the sea, and down again.
-    const up = smooth((t - LIFTOFF) / 5) * smooth((TOUCH - t) / 6), high = f.to === 'isle' ? smooth((t - 52) / 7) * smooth((TOUCH - 3 - t) / 8) : smooth((t - LIFTOFF - 2) / 6) * (1 - smooth((t - 29) / 7));
     const speed = t < 0.5 ? 0 : t < ROLL ? 0.2 : t < LIFTOFF ? 0.2 + 0.8 * (t - ROLL) / (LIFTOFF - ROLL) : t > TOUCH ? Math.max(0, (FLIGHT - 0.6 - t) / 4.4) : 1;
-    this.view.offset.x = (this.view.offset.x + dt * speed * (0.35 - 0.24 * up - 0.07 * high)) % 1;
-    this.view.offset.y = 0.055 + up * 0.117 + high * 0.253 + Math.sin(time * 0.17) * 0.05 * high;
-    this.cabin.view.material.color.setScalar(0.16 + 0.84 * dayK);
     // Engines.
     if ((this.humT -= dt) <= 0) {
       this.humT = 0.4;

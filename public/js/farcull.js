@@ -51,8 +51,9 @@ export class FarCull {
     o.userData.farCulled = false;
   }
 
-  // viewer: where you're looking from; distance: how far the haze reaches.
-  update(dt, viewer, distance) {
+  // viewer: where you're looking from; distance: how far the haze reaches; also: somewhere else
+  // that's being looked from too (on the airliner: the cabin, and the world out of its windows).
+  update(dt, viewer, distance, also = viewer) {
     this.timer -= dt;
     if (this.timer <= 0) {
       this.timer = COLLECT_EVERY;
@@ -65,7 +66,7 @@ export class FarCull {
       if (!geo) continue;
       if (!geo.boundingSphere) geo.computeBoundingSphere();
       s.copy(geo.boundingSphere).applyMatrix4(o.matrixWorld);
-      const far = s.center.distanceTo(viewer) - s.radius > limit;
+      const far = Math.min(s.center.distanceTo(viewer), s.center.distanceTo(also)) - s.radius > limit;
       if (far === !!o.userData.farCulled) continue;
       if (far) {
         o.layers.set(FAR_LAYER);
