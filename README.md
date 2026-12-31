@@ -326,6 +326,10 @@ customize your character, drive cars, build anything and play with friends.
   (walls hide it: you have to go looking). Each player finds each one once (`shared/secrets.js`,
   `secretsui.js`). Since v1.1 there are two more on Misty Mountain: its snowy peak, and the cave
   behind the waterfall.
+- **🛡️ Bodyguards stay outside** (since v1.59): they walk round and round the edge of your land and
+  leave your house to you. They'll step off your land to get round it (up to 4 blocks), but never
+  onto anybody else's. And the sky's free: anyone can fly over guarded land, as long as they stay
+  3 blocks above whatever's built there. No more huffing, puffing and blowing people away.
 - **❄️💦 They throw them back!** (since v1.58): hit somebody in town with a snowball or a water
   balloon, or only just miss, and a second later they throw one at you. Keep moving and it misses.
   They only ever throw if you did first, and not at anybody in a vehicle.
@@ -1396,8 +1400,11 @@ customize your character, drive cars, build anything and play with friends.
   gold), **Super Sneakers** (90; run super fast and jump super high), the **Vacation Flag**
   (150; claim a second piece of land, see below), and the most expensive thing in the store,
   **Bodyguards** (300, and only for Secret Agency agents with Top Secret clearance): two guards in
-  black suits and sunglasses who patrol your land (your home land): round the house, every floor,
-  the yard and the windows, and they take turns standing guard at the front door. They walk right up to anyone who shouldn't be there, and don't let
+  black suits and sunglasses who patrol your land (your home land): round and round the edge of it,
+  outside (since v1.59: never indoors, unless it's to fetch somebody who's got in), and they take
+  turns standing guard at the front door. If there's no room to walk on your land they go round just
+  outside it, but not onto anybody else's land: they turn back there and go the other way. (With
+  neighbours touching every side, they stand on the roof.) They walk right up to anyone who shouldn't be there, and don't let
   anybody else on it, just like the guards at the secret base. The town's people (and other
   people's pets) can't step onto it, and the guards say so ("🛑 Sorry Bo, you're not on Mia's
   guest list"). Right-click one of your bodyguards for your **guest list**: tick the names saved
@@ -1421,11 +1428,10 @@ customize your character, drive cars, build anything and play with friends.
       the doors and down the stairs ("And stay out!"). Then they stay right there with you a
       while, so you can ask to come in. Step back off the land before they catch you and that's
       that: "Thanks! Guests only. 🔔". (If they can't get to you at all, they shoo you off.)
-    - **From above** (flying, a jetpack, a balloon, up on a roof): the bodyguards huff and puff
-      and a steady breeze 💨 nudges you back off the land (since v0.94: gentle, and you can still
-      steer; it just won't let you go further in)
-    - **Driving**: 🚧 STOP! Your vehicle's pushed back out. (Since v0.94 aircraft in the air can
-      fly over guarded land: only landing on it counts.)
+    - **In the air**: nothing (since v1.59). Fly over as much as you like, on your own or in an
+      aircraft. You just can't come within 3 blocks of the ground there, or of anything built on
+      it (🛡️✋): you glide along above it. Landed on the roof anyway? The same as on foot
+    - **Driving**: 🚧 STOP! Your vehicle's pushed back out
     - **Tunnelling underneath**: they hear the digging and FLUSH you out with a bucket of water 🪣💦
     - **Opening a door** on their land: a moment later a bodyguard slams it shut 🚪
     - Taken off the guest list (or your visit's over) while you're there: walked out gently
@@ -1434,7 +1440,7 @@ customize your character, drive cars, build anything and play with friends.
   They each go off and do their own thing, spread out round the house: lying on the bed (for a
   long while at night), sitting on a chair or the couch (sometimes reading a book), reading at a
   bookshelf, looking out of a window, and now and then wandering to another room, another floor
-  or the yard. Your family and your bodyguards really get about: from room to room, up the
+  or the yard. Your family really gets about: from room to room, up the
   stairs and ladders to the upper floors, out into the yard and back (opening the doors and shutting
   them behind them), and if your home is a skyscraper, they ride its elevators to every floor. They
   keep away from garage doors. Right-click one of them to name them and choose how each one looks (with the
@@ -2058,7 +2064,7 @@ public/
     nowshowing-lines.js  Now Showing's spoken lines: who says each, and how long its recording is
     golfui.js          Mini golf: your ball and putting it (the power meter), cups, flags, windmill, loop, scorecard
     firehose.js        Fires in town (flames, smoke, the 🔥 arrow) and the fire trucks' hoses
-    guardcatch.js      Bodyguards keeping you off their land: caught and walked off, blown away, flushed out
+    guardcatch.js      Bodyguards keeping you off their land: caught and walked off, flushed out, no flying too low
     guardui.js         Someone asking your bodyguards to let them in: your answer
     lighting.js        Live reflections and the glow effect
     lightpools.js      Every lamp's light on the area round it (a light map the shaders read)

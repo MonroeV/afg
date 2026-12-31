@@ -67,7 +67,7 @@ const RULES = [
   ['npcs.js', /^onTalk$/, who(d => d.quiz), /Here's one for you|Think carefully|Quiz time/],
   ['npcs.js', /^onTalk$/, who(d => d.club), /a star|all your help|my club|help me|what to do/],
   ['npcs.js', /^onTalk$/, ANY, /^(Hi! |What's up|Love you|Hi \u0001! This is|Hello! Are you)/],
-  ['npcs.js', /^(onTalk|guardWatch|bodyguardWatch|catchIntruder|guardChase|caughtIntruder|carryOut|letGo|vaultWatch)$/, GUARDS, /boss|guest|clearance|Agent|Halt|Stop|HEY|Not so fast|HUFF|Time's up|SHOO|Off you go|head them off|other side|This way|Gotcha|Caught|Nice try|digging|tunnelling|on the list/i],
+  ['npcs.js', /^(onTalk|guardWatch|bodyguardWatch|catchIntruder|guardChase|caughtIntruder|carryOut|letGo|vaultWatch)$/, GUARDS, /boss|guest|clearance|Agent|Halt|Stop|HEY|Not so fast|Time's up|SHOO|Off you go|head them off|other side|This way|Gotcha|Caught|Nice try|digging|tunnelling|on the list/i],
   ['npcs.js', /^mission$/, who(d => d.agent)],
   ['quests.js', /^(talk|finish|pickSecret)$/, who(d => d.resident)],
   ['airline.js', /^talk$/, ['w', 'y']],

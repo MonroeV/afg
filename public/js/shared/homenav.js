@@ -65,11 +65,12 @@ export function nearGarage(garages, x, y, z, r) {
 const passes = (f, dx) => !(f & DOOR) || (f & ALONG_X ? dx !== 0 : dx === 0);
 
 // The map: every cell you can get to from `seed` without leaving `rect` ([x0, z0, x1, z1]).
+// (w.outdoors: just the ground outside, for bodyguards on patrol, so nothing about what's indoors.)
 // Returns { nodes: Map(key -> { x, y, z, f, roof, to: [[key, how, shaftX, shaftZ]] }), garages }.
 export function buildMap(w, rect, seed) {
   const [rx0, rz0, rx1, rz1] = rect;
   const garages = [];
-  for (let x = rx0; x <= rx1; x++)
+  if (!w.outdoors) for (let x = rx0; x <= rx1; x++)
     for (let z = rz0; z <= rz1; z++)
       for (let y = 0; y <= TOP; y++) {
         const v = itemOf(w.get(x, y, z));
@@ -112,7 +113,7 @@ export function buildMap(w, rect, seed) {
     for (const m of n.to) delete m.cell;
     n.to = n.to.filter(m => nodes.has(m[0]));
   }
-  return { nodes, garages, spots: findSpots(w, rect, nodes) };
+  return { nodes, garages, spots: w.outdoors ? [] : findSpots(w, rect, nodes) };
 }
 
 // Things to do at home, each with the spot to walk to first (`from`, a node key) and how you
@@ -245,4 +246,26 @@ export function nearestNode(map, x, y, z, max = 3) {
     if (d < bestD) [best, bestD] = [k, d];
   }
   return best;
+}
+
+// Is someone at (x, y, z) (their feet) within `r` blocks of the ground, or of any block, on this
+// land ([x0, z0, x1, z1])? The air higher up than that is free for anybody to fly through: see
+// guardcatch.js, and the bodyguards in npcs.js.
+export const LAND_AIR = 3;
+export function closeToLand(get, [x0, z0, x1, z1], x, y, z, r = LAND_AIR) {
+  if (y <= r) return true;
+  const tall = 1.8;
+  const ax = Math.max(x0, Math.floor(x - r)), bx = Math.min(x1, Math.floor(x + r));
+  const az = Math.max(z0, Math.floor(z - r)), bz = Math.min(z1, Math.floor(z + r));
+  const ay = Math.max(0, Math.floor(y - r - 1)), by = Math.min(WORLD.maxY, Math.floor(y + tall + r));
+  for (let cx = ax; cx <= bx; cx++)
+    for (let cz = az; cz <= bz; cz++) {
+      const dx = Math.max(cx - x, 0, x - cx - 1), dz = Math.max(cz - z, 0, z - cz - 1), flat = dx * dx + dz * dz;
+      if (flat > r * r) continue;
+      for (let cy = ay; cy <= by; cy++) {
+        const dy = Math.max(cy - y - tall, 0, y - cy - 1);
+        if (flat + dy * dy <= r * r && get(cx, cy, cz)) return true;
+      }
+    }
+  return false;
 }

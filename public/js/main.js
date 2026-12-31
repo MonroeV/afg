@@ -3691,7 +3691,7 @@ net.on('game_found', ({ id, by }) => {
 // (Made once the game's set up: see where the Secret Agency's made.)
 const guardVoices = new GuardVoices(sounds);
 const makeGuardCatch = () => new GuardCatch({
-  agency, player, hud, sounds, effects, net, npcAt: id => npcs.get(id), voices: guardVoices,
+  agency, player, hud, sounds, effects, net, npcAt: id => npcs.get(id), voices: guardVoices, get: (x, y, z) => world.get(x, y, z),
   shout: text => gameUI.shout(text, 1.6),
   splash: () => {
     const el = $('splash');

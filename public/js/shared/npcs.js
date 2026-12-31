@@ -15,7 +15,7 @@ import { showAt } from './cinema.js';
 import { gameTime, stallPlaces } from './train.js';
 import { VEHICLES, seatCount, toWorld } from './vehicles.js';
 import { HOLD } from './cargo.js';
-import { buildMap, route, nearestNode, cellKey, cellFlags, doorAt, nearGarage, STAND, DOOR, CLIMB, RIDE } from './homenav.js';
+import { buildMap, route, nearestNode, cellKey, cellFlags, doorAt, nearGarage, closeToLand, LAND_AIR, STAND, DOOR, CLIMB, RIDE } from './homenav.js';
 import { inZone } from './secretbase.js';
 import { RESIDENTS } from './residents.js';
 import { Outings, SHOPPERS, worldRope } from './outings.js';
@@ -693,6 +693,9 @@ const pickFrom = (list, used) => {
 
 const PET_WORDS = { dog: 'puppy', cat: 'kitty', bunny: 'bunny', pig: 'piggy', dragon: 'dragon' };
 
+const LEAVES = 8;
+const PATROL_OUT = 4; // how far off the land bodyguards will step to get round it
+const PATROL_STEP = 5; // blocks between the spots they walk to, round the edge
 const SECOND = 1000;
 const SNOWBALL = '#f4f8ff'; // (main.js SNOW_COLOR: a snowball, not a water balloon)
 const INTERVIEW_GAP = 5 * 60 * SECOND; // (Skye interviews someone again only after this long)
@@ -772,8 +775,19 @@ export class NpcCrew {
   mayGo(x, y, z, def = null) {
     if (this.zone && !def?.clearance && !(def?.with && this.room.cleared(def.with)) && inZone(this.zone, x + 0.5, y, z + 0.5)) return false;
     if (def?.reporter && this.skyeKeptOut(x, z)) return false;
+    if (def?.land && !this.guardsOwn(def, x, z)) {
+      // (Bodyguards can step off the land to get round it, but never onto anybody else's.)
+      const claim = claimAt(this.room.claims || [], x, z);
+      if (claim && claim.key !== def.land) return false;
+    }
     for (const l of this.lands) if (def?.land !== l.key && def?.home !== l.key && !(def?.reporter && l.skye) && !(def?.with && this.room.welcomeOn(l, def.with)) && x >= l.rect[0] && x <= l.rect[2] && z >= l.rect[1] && z <= l.rect[3]) return false;
     return true;
+  }
+
+  // Is this on the land this bodyguard looks after?
+  guardsOwn(def, x, z) {
+    for (const l of this.lands) if (l.key === def.land) return x >= l.rect[0] && x <= l.rect[2] && z >= l.rect[1] && z <= l.rect[3];
+    return false;
   }
 
   // The nearest spot to stand on, near (x, y, z).
@@ -987,8 +1001,10 @@ export class NpcCrew {
   // ---------- Getting about at home (families and bodyguards) ----------
   // They have a map of their land and just round it (homenav.js): every room, every floor (up
   // the stairs, up ladders, and in elevators), the yard. They stroll from place to place, go and
-  // say hi when the owner comes home, pat pets, and the bodyguards walk right up to anyone who
-  // shouldn't be there. They keep away from garage doors.
+  // say hi when the owner comes home, and pat pets. They keep away from garage doors.
+  // The bodyguards have a map of their own (since v1.59): just the ground outside, on the land and
+  // a few steps round it. They walk round and round the edge, and never go indoors, unless it's to
+  // fetch somebody who's got in and shouldn't have.
 
   homeWorld(n) {
     const def = n.def, [x0, z0, x1, z1] = n.nav.rect;
@@ -1008,38 +1024,182 @@ export class NpcCrew {
     return [Math.floor(n.pos[0]), Math.round(n.pos[1]), Math.floor(n.pos[2])];
   }
 
+  // The same, but only what's outside, at ground level: no doors, and nothing with a roof over it
+  // (leaves don't count).
+  patrolWorld(n) {
+    const w = this.homeWorld(n), stand = w.stand, own = w.own;
+    return {
+      ...w,
+      outdoors: true,
+      garages: [],
+      own: () => false, // (so no doors: see cellFlags)
+      allowed: (x, z) => own(x, z) || this.mayGo(x, 0, z, n.def),
+      stand: (x, y, z) => y <= 2 && stand(x, y, z) && !this.indoors(x, y, z),
+    };
+  }
+
+  indoors(x, y, z) {
+    for (let yy = y + 2; yy < y + 12; yy++) if (this.solid(x, yy, z) && blockId(itemOf(this.room.get(x, yy, z))) !== LEAVES) return true;
+    return false;
+  }
+
+  // Is this a bodyguard on patrol (so: outside only), not one who's after somebody?
+  patrolling(n) {
+    return !!n.def.land && !n.catch && !n.escort && !n.cute && !n.helping && !n.goingOut;
+  }
+
   // The map of where they live (shared by everyone who lives there, and made again every half
-  // a minute or so, or sooner when the way's been blocked).
+  // a minute or so, or sooner when the way's been blocked). Bodyguards on patrol share another.
   homeMap(n, soon = false) {
+    const outside = this.patrolling(n), key = outside ? `${n.nav.key}|patrol` : n.nav.key;
+    if (n.mapKey !== key) [n.mapKey, n.mapAt, n.map, n.ownMap] = [key, 0, null, null];
     const now = Date.now(), here = cellKey(...this.cellOf(n));
     this.homeMaps ??= new Map();
-    const shared = this.homeMaps.get(n.nav.key);
+    const shared = this.homeMaps.get(key);
     const good = m => m && now - m.at < (soon || m.stale ? 3000 : 30000) && m.map.nodes.has(here);
     if (good(shared)) return (n.map = shared.map);
     if (good(n.ownMap)) return (n.map = n.ownMap.map);
     if (n.mapAt && now - n.mapAt < 3000) return n.map?.nodes.has(here) ? n.map : null;
     n.mapAt = now;
-    const map = this.buildHome(n, this.cellOf(n));
+    const map = this.buildHome(n, this.cellOf(n), outside);
     const entry = { map, at: now };
-    if (!shared || now - shared.at > 3000 || map.nodes.size >= shared.map.nodes.size) this.homeMaps.set(n.nav.key, entry);
+    if (!shared || now - shared.at > 3000 || map.nodes.size >= shared.map.nodes.size) this.homeMaps.set(key, entry);
     else n.ownMap = entry;
     return (n.map = map);
   }
 
-  buildHome(n, seed) {
-    const [x0, z0, x1, z1] = n.nav.rect, M = 3;
-    return buildMap(this.homeWorld(n), [x0 - M, z0 - M, x1 + M, z1 + M], seed);
+  buildHome(n, seed, outside = false) {
+    const [x0, z0, x1, z1] = n.nav.rect, M = n.def.land ? PATROL_OUT : 3;
+    return buildMap(outside ? this.patrolWorld(n) : this.homeWorld(n), [x0 - M, z0 - M, x1 + M, z1 + M], seed);
+  }
+
+  // The way round the edge of the land, clockwise: a spot every few blocks, each the nearest bit
+  // of ground to the edge (just inside it or a few steps outside, whichever's clear), or null
+  // where there's no room (up against somebody else's land, say). [{ key, x, z, out: [dx, dz] }]
+  patrolRing(n, map) {
+    if (map.ring) return map.ring;
+    const [x0, z0, x1, z1] = n.nav.rect, points = [];
+    const side = (len, at) => {
+      const k = Math.max(1, Math.round(len / PATROL_STEP));
+      for (let i = 0; i < k; i++) points.push(at((i / k) * len));
+    };
+    side(x1 - x0, d => [x0 + d, z0, 0, -1]);
+    side(z1 - z0, d => [x1, z0 + d, 1, 0]);
+    side(x1 - x0, d => [x1 - d, z1, 0, 1]);
+    side(z1 - z0, d => [x0, z1 - d, -1, 0]);
+    const near = [...map.nodes].filter(([, m]) => m.f === STAND && (m.x < x0 + 3 || m.x > x1 - 3 || m.z < z0 + 3 || m.z > z1 - 3));
+    return (map.ring = points.map(([px, pz, dx, dz]) => {
+      let best = null, bestD = PATROL_OUT + 1.5;
+      for (const [key, m] of near) {
+        const d = Math.hypot(m.x - px, m.z - pz) + m.y;
+        if (d < bestD) [best, bestD] = [{ key, x: m.x + 0.5, z: m.z + 0.5, out: [dx, dz] }, d];
+      }
+      return best;
+    }));
+  }
+
+  // Where to walk next on patrol: the next spot round the edge. If the way's blocked (no going
+  // onto the neighbours' land), back round the other way. Now and then they stop for a look out,
+  // or stand guard at the front door a while. Returns { key, spot }, like homePlan.
+  patrolPlan(n) {
+    const map = n.map, ring = map?.nodes.size ? this.patrolRing(n, map) : [], N = ring.length;
+    const off = r => Math.hypot(r.x - n.pos[0], r.z - n.pos[2]);
+    let at = n.ringAt;
+    if (!ring[at] || off(ring[at]) > 2) {
+      at = -1;
+      for (let i = 0; i < N; i++) if (ring[i] && (at < 0 || off(ring[i]) < off(ring[at]))) at = i;
+    }
+    if (at < 0) return null;
+    const here = cellKey(...this.cellOf(n));
+    const mate = this.list.find(o => o !== n && o.def.land === n.def.land);
+    n.ringWay ||= n.id % 2 ? 1 : -1;
+    if (n.post && mate?.doing?.kind !== 'post' && n.lastSpot !== 'post' && Math.hypot(n.post[0] - n.pos[0], n.post[2] - n.pos[2]) < 8 && Math.random() < 0.4) {
+      const key = nearestNode(map, n.post[0], n.post[1], n.post[2], 2);
+      if (key) return { key, spot: { kind: 'post', id: 'post', face: [n.post[0] - Math.sin(n.face) * 4, n.post[2] - Math.cos(n.face) * 4] } };
+    }
+    let best = null;
+    for (const way of [n.ringWay, -n.ringWay]) {
+      // (The next one we're not already at: near a corner, two can be the same spot.)
+      let i = at;
+      do i = (i + way + N) % N; while (ring[i]?.key === here && i !== at);
+      const steps = i !== at && ring[i] && route(map, here, ring[i].key)?.length;
+      if (steps && (!best || steps < best.steps)) best = { i, way, steps };
+      if (best && best.steps < PATROL_STEP * 4) break;
+    }
+    if (!best) return at >= 0 && ring[at].key !== here ? { key: ring[at].key, spot: null } : null;
+    n.ringAt = best.i;
+    n.ringWay = best.way;
+    const r = ring[best.i];
+    const look = Math.random() < 0.2 ? { kind: 'look', id: `look${best.i}`, face: [r.x + r.out[0] * 4, r.z + r.out[1] * 4] } : null;
+    return { key: r.key, spot: look };
+  }
+
+  // The best place outside for a land's bodyguards to start: near (x, y, z) if you can get round
+  // the land from there, or else wherever you can get round most of it.
+  patrolStart(n, near = null) {
+    const [x0, z0, x1, z1] = n.nav.rect, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+    let best = null, most = 0;
+    for (const [x, z] of [...(near ? [[near[0], near[2]]] : []), [mx, z1 + 1], [mx, z0 - 1], [x0 - 1, mz], [x1 + 1, mz], [x0 - 1, z0 - 1], [x1 + 1, z1 + 1], [x0 - 1, z1 + 1], [x1 + 1, z0 - 1]]) {
+      const spot = this.findOutside(x, z, n.def);
+      if (!spot || best?.map.nodes.has(cellKey(Math.floor(spot[0]), 0, Math.floor(spot[2])))) continue;
+      const map = this.buildHome(n, [Math.floor(spot[0]), 0, Math.floor(spot[2])], true);
+      const ring = this.patrolRing(n, map), got = ring.filter(Boolean).length;
+      if (got > most) [best, most] = [{ spot, map }, got];
+      if (got > ring.length * 0.6) break;
+    }
+    return best?.spot || null;
+  }
+
+  // Neighbours right up against every side? Up on the roof, then, at the edge (or null).
+  onTheRoof(n) {
+    const [x0, z0, x1, z1] = n.nav.rect;
+    for (let y = 40; y > 0; y--)
+      for (let i = 0; i <= x1 - x0; i++)
+        for (const z of [z1, z0]) {
+          const x = n.id % 2 ? x0 + i : x1 - i;
+          if (this.standable(x, y, z, n.def) && !this.indoors(x, y, z)) return [x + 0.5, y, z + 0.5];
+        }
+    return null;
+  }
+
+  // The nearest spot on the ground outside, near (x, z).
+  findOutside(x, z, def) {
+    for (let r = 0; r <= PATROL_OUT; r++)
+      for (let dx = -r; dx <= r; dx++)
+        for (let dz = -r; dz <= r; dz++) {
+          if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+          const cx = Math.floor(x) + dx, cz = Math.floor(z) + dz;
+          if (this.standable(cx, 0, cz, def) && !this.indoors(cx, 0, cz)) return [cx + 0.5, 0, cz + 0.5];
+        }
+    return null;
+  }
+
+  // A bodyguard who's indoors (they've been in to fetch somebody, or someone built a room round
+  // them): out through the doors if there's a way, or they just pop up outside.
+  goOutside(n) {
+    const spot = this.patrolStart(n, n.post);
+    n.wait = spot ? 0 : 15;
+    if (!spot) {
+      const [x, y, z] = this.cellOf(n);
+      if (this.indoors(x, y, z)) n.pos = this.onTheRoof(n) || n.pos;
+      return;
+    }
+    n.goingOut = true;
+    const map = this.homeMap(n), goal = map && nearestNode(map, spot[0], spot[1], spot[2], 1.5);
+    const path = goal && route(map, cellKey(...this.cellOf(n)), goal);
+    if (path?.length) return this.setPath(n, path, goal);
+    n.goingOut = false;
+    n.pos = spot;
   }
 
   // What to do next, and where: lie on a bed, sit on a chair or the couch (maybe with a book),
   // read at a bookshelf, look out of a window, or just wander off to another room, another
   // floor or the yard. Always somewhere away from everyone else who lives there, so they spread
-  // out round the house instead of trailing after each other. Bodyguards patrol: the house, the
-  // yard, the front door, and the windows. Returns { key, spot } (spot: null for a stroll).
+  // out round the house instead of trailing after each other. (Bodyguards: patrolPlan.) Returns { key, spot } (spot: null for a stroll).
   homePlan(n) {
     const map = n.map;
     if (!map?.nodes.size) return null;
-    const guard = !!n.def.land, here = this.cellOf(n);
+    const here = this.cellOf(n);
     const mates = this.list.filter(o => o !== n && o.nav?.key === n.nav.key);
     const theirs = [];
     for (const o of mates) {
@@ -1064,7 +1224,7 @@ export class NpcCrew {
     };
     const kinds = { bed: [], seat: [], shelf: [], window: [] };
     for (const s of map.spots || []) {
-      if (busy.has(s.id) || s.id === n.lastSpot || (guard && s.kind !== 'window')) continue;
+      if (busy.has(s.id) || s.id === n.lastSpot) continue;
       if (!usable(map.nodes.get(s.from)) && s.kind !== 'bed' && s.kind !== 'seat') continue;
       kinds[s.kind].push({ key: s.from, spot: s });
     }
@@ -1081,17 +1241,11 @@ export class NpcCrew {
     if (floors.length) {
       const level = pickOne(floors);
       const inside = level.filter(c => c.m.roof), outside = level.filter(c => !c.m.roof);
-      const pool = inside.length && (!outside.length || Math.random() < (guard ? 0.5 : 0.65)) ? inside : outside;
+      const pool = inside.length && (!outside.length || Math.random() < 0.65) ? inside : outside;
       for (let i = 0; i < 24 && pool.length; i++) stroll.push({ key: pickOne(pool).key, spot: null });
     }
-    if (n.post) {
-      const k = nearestNode(map, n.post[0], n.post[1], n.post[2], 4);
-      // (Standing guard there for a while, looking out.)
-      const ahead = [n.post[0] - Math.sin(n.face) * 4, n.post[2] - Math.cos(n.face) * 4];
-      if (k && !busy.has('post') && Math.hypot(n.post[0] - n.pos[0], n.post[2] - n.pos[2]) > 2.5) kinds.post = [{ key: k, spot: { kind: 'post', id: 'post', face: ahead } }];
-    }
     const night = isNightTime(this.room.time ?? 0);
-    const weights = guard ? { stroll: 2, window: 1.2, post: 1.6 } : { stroll: 1.2, seat: 2.4, bed: night ? 6 : 1, shelf: 1, window: 0.8 };
+    const weights = { stroll: 1.2, seat: 2.4, bed: night ? 6 : 1, shelf: 1, window: 0.8 };
     const options = Object.entries(weights).map(([kind, w]) => [kind === 'stroll' ? stroll : kinds[kind] || [], w]).filter(([l]) => l.length);
     let total = options.reduce((t, [, w]) => t + w, 0);
     while (options.length) {
@@ -1149,7 +1303,7 @@ export class NpcCrew {
   startDoing(n, spot) {
     if (!this.stillThere({ kind: spot.kind, id: spot.id })) return this.restAWhile(n);
     const night = isNightTime(this.room.time ?? 0);
-    const [lo, hi] = { bed: night ? [90, 220] : [40, 110], seat: [25, 75], shelf: [12, 28], window: [8, 20], post: [20, 45] }[spot.kind];
+    const [lo, hi] = { bed: night ? [90, 220] : [40, 110], seat: [25, 75], shelf: [12, 28], window: [8, 20], post: [15, 35], look: [2, 5] }[spot.kind];
     n.doing = { kind: spot.kind, id: spot.id, t: lo + Math.random() * (hi - lo), back: n.pos.slice(), face: spot.face || null };
     n.lastSpot = spot.id;
     if (spot.pos) {
@@ -1173,7 +1327,8 @@ export class NpcCrew {
 
   // A little while standing about before the next thing.
   restAWhile(n) {
-    n.wait = n.def.land ? 8 + Math.random() * 12 : 6 + Math.random() * 16;
+    if (n.def.land) return void (n.wait = 0); // (bodyguards keep walking)
+    n.wait = 6 + Math.random() * 16;
     n.action = NPC_ACT.idle;
   }
 
@@ -1193,7 +1348,9 @@ export class NpcCrew {
     for (const c of players) {
       if (!c.pos || c.sleeping) continue;
       const boss = nameKey(c.name) === n.nav.key, seenKey = n.def.land ? `${c.id}:true` : c.id;
-      if (land && !this.room.welcomeOn(land, c) && onLand(c.pos, 2)) {
+      if (land && !this.room.welcomeOn(land, c)) {
+        // (Up in the air above it is nothing to do with us.)
+        if (!onLand(c.pos, 2) || !this.closeTo(land, c.pos)) continue;
         if (onLand(c.pos, 0)) return { id: c.id, x: c.pos[0], y: c.pos[1], z: c.pos[2], near: 2 };
         // Just outside: shadow them along the edge (like a puppy), staying between them and the
         // land. Just one of us: whoever's nearest and free.
@@ -1210,6 +1367,12 @@ export class NpcCrew {
     }
     if (!bossHome) n.bossHome = 0;
     return best;
+  }
+
+  // Are they on this land, or within a few blocks of something on it (not just flying over)?
+  closeTo(land, p, r) {
+    this.getBlock ??= (x, y, z) => this.room.get(x, y, z);
+    return closeToLand(this.getBlock, land.rect, p[0], p[1], p[2], r);
   }
 
   homeMove(n, dt, players) {
@@ -1229,8 +1392,8 @@ export class NpcCrew {
     const between = step && (step.how === CLIMB || Math.abs(n.pos[1] - Math.round(n.pos[1])) > 0.01);
     if (n.actionT > 0 && n.action !== NPC_ACT.walk && !between) return; // busy waving, dancing, petting
     const now = Date.now();
-    const chase = between ? null : this.homeChase(n, players, now);
-    if (between) {
+    const chase = between || n.goingOut ? null : this.homeChase(n, players, now);
+    if (between || n.goingOut) {
       // (Finish the step, or the climb, first.)
     } else if (chase) {
       const d = Math.hypot(chase.x - n.pos[0], chase.z - n.pos[2]);
@@ -1263,8 +1426,10 @@ export class NpcCrew {
       const c = players.find(p => this.near(n, p.pos[0], p.pos[1], p.pos[2], 6));
       if (c) n.yaw = turn(n.yaw, Math.atan2(-(c.pos[0] - n.pos[0]), -(c.pos[2] - n.pos[2])), dt * 4);
       if (n.wait > 0) return;
+      n.goingOut = false;
       const map = this.homeMap(n);
-      const plan = map && this.homePlan(n);
+      if (n.def.land && !(map && this.patrolRing(n, map).some(Boolean))) return this.goOutside(n);
+      const plan = map && (n.def.land ? this.patrolPlan(n) : this.homePlan(n));
       const path = plan && route(map, cellKey(...this.cellOf(n)), plan.key);
       if (!path) {
         n.wait = 2 + Math.random() * 3;
@@ -1300,7 +1465,7 @@ export class NpcCrew {
     if (!n.stepOk) {
       if (!this.stepOk(n, step)) {
         // Blocked: stop, and look again in a moment (with a new map).
-        const shared = this.homeMaps?.get(n.nav.key);
+        const shared = this.homeMaps?.get(n.mapKey || n.nav.key);
         if (shared) shared.stale = true;
         if (n.ownMap) n.ownMap.stale = true;
         [n.path, n.chase, n.goalKey, n.plan] = [null, null, null, null];
@@ -2049,7 +2214,13 @@ export class NpcCrew {
       const mine = this.list.filter(n => n.def.land === land.key);
       if (mine.length) {
         // (The land might have moved or changed size.)
-        for (const n of mine) if (String(n.nav.rect) !== String(land.rect)) [n.nav.rect, n.path, n.map, n.ownMap] = [land.rect, null, null, null];
+        for (const n of mine) if (String(n.nav.rect) !== String(land.rect)) {
+          [n.nav.rect, n.path, n.map, n.ownMap, n.mapAt, n.doing, n.ringAt] = [land.rect, null, null, null, 0, null, undefined];
+          for (const k of [land.key, `${land.key}|patrol`]) this.homeMaps?.delete(k);
+          const [x, y, z, face] = this.guardSpots(land)[mine.indexOf(n) % 2];
+          n.post = this.findOutside(x, z, n.def) || [x, y, z];
+          n.face = face;
+        }
         continue;
       }
       if (!this.guardIds.has(land.key)) this.guardIds.set(land.key, -100 - this.guardIds.size * 2);
@@ -2062,12 +2233,13 @@ export class NpcCrew {
           hello: () => [], tips: [],
         };
         const [x, y, z, face] = spots[i];
-        const home = this.findStand(x, y, z, def) || [x, y, z];
+        const nav = { key: land.key, rect: land.rect };
+        const post = this.findOutside(x, z, def), home = this.patrolStart({ def, nav }, post || [x, y, z]) || post || this.onTheRoof({ def, nav, id: def.id }) || this.findStand(x, y, z, def) || [x, y, z];
         this.list.push({
           def, id: def.id, home, area: [Math.floor(home[0]) - 1, Math.floor(home[2]) - 1, Math.floor(home[0]) + 1, Math.floor(home[2]) + 1], face,
           pos: home.slice(), yaw: face, goal: null, wait: 3 + i * 4, action: NPC_ACT.idle, actionT: 0, saidAt: 0, look: sanitizeLook(def.look),
           seen: new Map(), noticed: new Map(), petted: new Map(), task: null,
-          nav: { key: land.key, rect: land.rect }, post: home.slice(), // (they patrol, and keep coming back to the front door)
+          nav, post: post || home.slice(), // (they patrol, and keep coming back to the front door)
         });
       });
     }
@@ -2195,6 +2367,9 @@ export class NpcCrew {
       const boss = nameKey(c.name) === land.key, ok = this.room.welcomeOn(land, c);
       const key = `${c.id}:${ok}`;
       if (now - (n.seen.get(key) || 0) < (ok ? 120 : 25) * SECOND) continue;
+      // (Just walking by, or flying over? Carry on.)
+      const [x0, z0, x1, z1] = land.rect;
+      if (!ok && (x < x0 - 2 || x > x1 + 3 || z < z0 - 2 || z > z1 + 3 || !this.closeTo(land, c.pos))) continue;
       n.seen.set(key, now);
       this.face(n, x, z);
       this.act(n, NPC_ACT.wave, 1.5);
@@ -2205,8 +2380,7 @@ export class NpcCrew {
   }
 
   // Someone's on guarded land who shouldn't be (see intrude in game.js). On foot: the nearest
-  // bodyguard runs over, catches them and walks them off (guardChase). From the air, they huff
-  // and puff and blow them away; in a vehicle, a stop sign; tunnelling underneath, a bucket of
+  // bodyguard runs over, catches them and walks them off (guardChase). In a vehicle, a stop sign; tunnelling underneath, a bucket of
   // water. (Their own screens do the rest: see guardcatch.js.) gentle: they were welcome a
   // moment ago (taken off the list, or their visit's over).
   catchIntruder(c, land, how, gentle = false) {
@@ -2229,13 +2403,7 @@ export class NpcCrew {
       return;
     }
     const n = guards.sort((a, b) => far(a) - far(b))[0];
-    if (how === 'air') {
-      for (const g of guards) {
-        this.face(g, x, z);
-        this.act(g, NPC_ACT.cheer, 2);
-      }
-      this.say(n, 'HUFF... PUFF... 💨💨💨', true);
-    } else if (how === 'car') {
+    if (how === 'car') {
       this.face(n, x, z);
       this.act(n, NPC_ACT.wave, 2);
       this.say(n, `🚧 STOP! No vehicles on ${land.owner}'s land!`, true);
@@ -2272,7 +2440,7 @@ export class NpcCrew {
     const [x, y, z] = c.pos, d = Math.hypot(x - n.pos[0], z - n.pos[2]);
     // Off the land again before we got to them? That'll do: no fuss.
     const [x0, z0, x1, z1] = land.rect, m = 0.5;
-    if (x < x0 - m || x > x1 + 1 + m || z < z0 - m || z > z1 + 1 + m) return this.releaseIntruder(c, land.key);
+    if (x < x0 - m || x > x1 + 1 + m || z < z0 - m || z > z1 + 1 + m || !this.closeTo(land, c.pos, LAND_AIR + 1)) return this.releaseIntruder(c, land.key);
     // How fast are they going? (We're always a good bit faster.)
     k.acc += dt;
     if (k.acc >= 0.1) {
@@ -2338,10 +2506,10 @@ export class NpcCrew {
     for (const g of this.list) if (g !== n && g.catch?.client === c.id) [g.catch, g.path, g.chase] = [null, null, null]; // (we've got them)
     // The shortest way off the land: out of whichever side's quickest to get to (through the doors).
     const map = this.homeMap(n), from = map && nearestNode(map, x, y, z, 2);
-    let to = this.exitSpot(land.rect, c.pos), steps = null;
+    let to = this.exitSpot(land.rect, c.pos, null, n.def), steps = null;
     if (from) {
       for (const side of [0, 1, 2, 3]) {
-        const spot = this.exitSpot(land.rect, c.pos, side), goal = nearestNode(map, spot[0], spot[1], spot[2], 2);
+        const spot = this.exitSpot(land.rect, c.pos, side, n.def), goal = nearestNode(map, spot[0], spot[1], spot[2], 2);
         const r = goal && route(map, from, goal);
         if (r && (!steps || r.length < steps.length)) [steps, to] = [r, spot];
       }
@@ -2481,9 +2649,9 @@ export class NpcCrew {
       const dx = e.to[0] - n.pos[0], dz = e.to[2] - n.pos[2], d = Math.hypot(dx, dz);
       if (d < 0.1) there = true;
       else {
-        const step = Math.min(d, 3 * dt);
-        n.pos[0] += (dx / d) * step;
-        n.pos[2] += (dz / d) * step;
+        const step = Math.min(d, 3 * dt), nx = n.pos[0] + (dx / d) * step, nz = n.pos[2] + (dz / d) * step;
+        if (!this.mayGo(Math.floor(nx), e.to[1], Math.floor(nz), n.def)) e.left = 0; // (not onto the neighbours' land)
+        else [n.pos[0], n.pos[2]] = [nx, nz];
         n.pos[1] = e.to[1];
         n.yaw = turn(n.yaw, Math.atan2(-dx, -dz), dt * 8);
         n.action = NPC_ACT.walk;
@@ -2522,7 +2690,7 @@ export class NpcCrew {
 
   // Just outside the land, nearest to (where they are): somewhere to stand, a step or two out.
   // side: just that side (0 west, 1 east, 2 north, 3 south); otherwise the nearest.
-  exitSpot([x0, z0, x1, z1], p, side = null) {
+  exitSpot([x0, z0, x1, z1], p, side = null, def = null) {
     const y = Math.max(0, Math.round(p[1])), fx = Math.floor(p[0]), fz = Math.floor(p[2]);
     // [x, z, along-x, along-z]: the cells just past each edge, and which way that edge runs.
     const all = [[x0 - 2, fz, 0, 1], [x1 + 2, fz, 0, 1], [fx, z0 - 2, 1, 0], [fx, z1 + 2, 1, 0]];
@@ -2530,7 +2698,7 @@ export class NpcCrew {
     for (const [cx, cz, ax, az] of ways) {
       for (const back of [0, 1]) for (const o of [0, 1, -1, 2, -2, 3, -3]) {
         const x = cx + ax * o + (cx < x0 ? back : cx > x1 ? -back : 0), z = cz + az * o + (cz < z0 ? back : cz > z1 ? -back : 0);
-        if (this.standable(x, y, z)) return [x + 0.5, y, z + 0.5];
+        if (this.standable(x, y, z, def)) return [x + 0.5, y, z + 0.5];
       }
     }
     const [cx, cz] = ways[0];

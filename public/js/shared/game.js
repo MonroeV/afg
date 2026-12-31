@@ -53,7 +53,7 @@ import { CHALLENGES, partCount } from './challenges.js';
 import { Playground } from './playground.js';
 import { FOODS, FOOD_KINDS, MAX_PANTRY, HUNGER_FULL, HUNGER_MINUTES, CROP_FOOD, FREE_TACOS } from './food.js';
 const SNACK_FILL = 8; // (hunger, out of HUNGER_FULL, for each taco or ice cream caught from a food shower)
-import { doorAt } from './homenav.js';
+import { doorAt, closeToLand, LAND_AIR } from './homenav.js';
 import { Structures } from '../structures.js';
 import { toyCells, TOY_DESIGNS, LITTLE_TOYS, MAX_TOYS, TOY_REACH, BLUEPRINTS } from './toys.js';
 import { Strays } from './strays.js';
@@ -117,7 +117,7 @@ const WATERING_CAN = 'wateringcan';
 // Asking a bodyguard to let you in: how long the owner has to answer, how long before you can ask
 // them again (longer after a "no"), and how long a "just this visit" pass lasts.
 const ASK_ANSWER = 45 * 1000, ASK_AGAIN = 2 * 60 * 1000, ASK_AFTER_NO = 10 * 60 * 1000, VISIT_PASS = 15 * 60 * 1000;
-const INTRUDE_WAYS = ['foot', 'air', 'car', 'tunnel'];
+const INTRUDE_WAYS = ['foot', 'car', 'tunnel'];
 const SKYE_AWAY = 3;
 // Idle players (see updateIdle): how long before they're sent home they hear "Still there?", and
 // what their game sends by itself (that doesn't count as doing anything).
@@ -4825,7 +4825,7 @@ export class GameRoom {
       this.updateGuards();
     },
 
-    // Someone stepped (or flew, drove or dug) onto guarded land they aren't welcome on: the
+    // Someone stepped (or drove or dug) onto guarded land they aren't welcome on: the
     // bodyguards deal with it (see catchIntruder in npcs.js, and guardcatch.js).
     intrude(client, { key, how }) {
       if (!INTRUDE_WAYS.includes(how) || !this.allow(client, 'intrude', 0.5, 2) || !client.pos) return;
@@ -4834,6 +4834,7 @@ export class GameRoom {
       if (!land || this.welcomeOn(land, client)) return;
       const [x0, z0, x1, z1] = land.rect, p = client.pos, m = 4;
       if (p[0] < x0 - m || p[0] > x1 + 1 + m || p[2] < z0 - m || p[2] > z1 + 1 + m) return;
+      if (!closeToLand((x, y, z) => this.get(x, y, z), land.rect, p[0], p[1], p[2], LAND_AIR + 2)) return; // (the air above is free)
       const gentle = Date.now() - (this.unwelcomed.get(`${nameKey(client.name)}|${key}`) || 0) < 3 * 60 * 1000;
       this.npcs.catchIntruder(client, land, how, gentle);
     },
