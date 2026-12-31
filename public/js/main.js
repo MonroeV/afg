@@ -1179,6 +1179,9 @@ net.on('states', ({ list, cars: carStates, npcs: npcStates, ts }) => {
     if (!Number.isFinite(ts)) a.applyFlags(flags);
     a.reading = pose === NPC_POSE.read || pose === NPC_POSE.readStanding;
     a.holding = pose === NPC_POSE.hold;
+    if (action === NPC_ACT.upset || action === NPC_ACT.aim) a.setMood(action === NPC_ACT.aim ? 'aim' : 'upset');
+    else if (a.mood && action !== NPC_ACT.build) a.setMood(null); // (build: throwing it)
+    else if (a.mood) a.moodStuff.ball.visible = false;
     if (action === NPC_ACT.wave && a.wave <= 0) a.emote('wave');
     if (action === NPC_ACT.dance || action === NPC_ACT.cheer) a.dance = Math.max(a.dance, 0.6);
   }
@@ -1186,16 +1189,24 @@ net.on('states', ({ list, cars: carStates, npcs: npcStates, ts }) => {
 net.on('news', ({ place, guest }) => Object.assign(news, { on: true, place, guest, caption: '', cut: true }));
 net.on('zoo_hungry', () => hud.toast('🍱❓ ➡ 🛒'));
 const playerNames = () => [settings.name, ...[...avatars.list.values()].map(a => a.name)]; // (nobody's name is recorded)
-net.on('npc_say', ({ id, text, voice }) => {
+// Somebody in town's been hit with a snowball (or a water balloon), and they're not happy about it!
+net.on('npc_upset', ({ id, color }) => {
+  const a = npcs.get(id);
+  if (!a) return;
+  a.ballColor = color;
+  const loud = loudness(a.pos.x, a.pos.y, a.pos.z, 26);
+  if (loud > 0) for (let i = 0; i < 4; i++) sounds.noiseHit(170, 0.12, 0.9 * loud, 'lowpass', 0.3 + i * 0.29); // (stamp, stamp, stamp!)
+});
+net.on('npc_say', ({ id, text, voice, loud }) => {
   const a = npcs.get(id);
   if (!a) return;
   a.say(text);
-  const far = a.pos.distanceTo(player.pos);
+  const far = a.pos.distanceTo(player.pos) * (loud ? 0.55 : 1); // (loud: shouting, so you hear it from farther off)
   if (voice && far < 24) guardVoices.play(voice); // (a bodyguard's line, out loud: guardlines.js)
   else if (far < 15) voices.say(id, text, far, { voice: a.voice, names: playerNames() });
   if (id === REPORTER) Object.assign(news, { on: true, caption: text, captionT: timer.getElapsed() });
   // (Skye, the reporter: only in your chat when you're close by. Since v0.81.)
-  if (a.pos.distanceTo(player.pos) < (id === REPORTER ? 10 : 16)) hud.addChat({ name: a.name, color: '#ffd54f', text });
+  if (far < (id === REPORTER ? 10 : 16)) hud.addChat({ name: a.name, color: '#ffd54f', text });
 });
 // Somebody paid Stormy: it's raining tacos (or ice cream, or pizza…)!
 net.on('shower', ({ kind, seconds }) => showers.start(kind, seconds)); // (and its song plays, if it has one)

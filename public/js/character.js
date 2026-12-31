@@ -147,6 +147,15 @@ export function drawFace(ctx, look) {
       px(2, 10, blush, 2, 1); px(12, 10, blush, 2, 1);
       break;
     }
+    case 'angry': // (not one to choose: people in town who've been hit with a snowball, see angryFace)
+      px(2, 9, 'rgba(255,40,30,0.5)', 3, 3); px(11, 9, 'rgba(255,40,30,0.5)', 3, 3);
+      px(4, 7, '#ffffff', 3, 2); px(9, 7, '#ffffff', 3, 2);
+      px(5, 7, '#000000', 2, 2); px(9, 7, '#000000', 2, 2);
+      px(3, 5, dark, 2, 1); px(4, 6, dark, 3, 1); px(6, 7, dark);
+      px(11, 5, dark, 2, 1); px(9, 6, dark, 3, 1); px(9, 7, dark);
+      px(5, 11, mouth, 6, 2); px(4, 13, mouth); px(11, 13, mouth);
+      px(6, 11, '#ffffff', 4, 1);
+      break;
     // ---------- Bought round town (since v1.13) ----------
     case 'glasses': {
       eyes();
@@ -1188,11 +1197,19 @@ function fewerDraws(parts) {
   }
 }
 
+// Their own face, but furious: goes just in front of it (see Avatar.setMood).
+export function angryFace(ch) {
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(HEAD, HEAD), material(canvas(64, 64, ctx => drawFace(ctx, { ...ch.look, face: 'angry' }))));
+  face.position.set(0, HEAD / 2, -HEAD / 2 - 0.006);
+  face.rotation.y = Math.PI;
+  return face;
+}
+
 // Poses the character. state: { walk, speed (0..1), pitch, swing (0..1, 1 = done),
-// dance (seconds left), sitting, time }
+// dance (seconds left), sitting, time, mood ('upset' or 'aim': see Avatar.setMood) }
 export function animateCharacter(ch, s) {
   const t = s.time || 0;
-  let swingL = 0, swingR = 0, legL = 0, legR = 0, armLz = 0, armRz = 0, bob = 0, headZ = 0;
+  let swingL = 0, swingR = 0, legL = 0, legR = 0, armLz = 0, armRz = 0, bob = 0, headZ = 0, headY = 0;
   const walk = Math.sin(s.walk || 0) * (s.speed || 0) * 0.8;
   legL = walk;
   legR = -walk;
@@ -1242,12 +1259,30 @@ export function animateCharacter(ch, s) {
     bob = Math.sin(k) * 0.03;
   }
 
+  if (s.mood === 'upset') {
+    // Stamping their feet, shaking both fists, and shaking their head.
+    const k = t * 11;
+    legL = Math.max(0, Math.sin(k)) * 0.9;
+    legR = Math.max(0, -Math.sin(k)) * 0.9;
+    bob = Math.abs(Math.sin(k)) * 0.07;
+    swingL = 2.3 + Math.sin(t * 24) * 0.3;
+    swingR = 2.3 - Math.sin(t * 24) * 0.3;
+    armLz = -0.5;
+    armRz = 0.5;
+    headY = Math.sin(t * 9) * 0.3;
+  } else if (s.mood === 'aim') {
+    // One arm up high with it in their hand, the other one pointing at you.
+    swingR = 2.9 + Math.sin(t * 16) * 0.12;
+    swingL = 1.5;
+    armRz = 0.3;
+  }
+
   ch.legL.rotation.x = legL;
   ch.legR.rotation.x = legR;
   ch.armL.rotation.set(swingL, 0, armLz * 0.5);
   ch.armR.rotation.set(swingR, 0, armRz * 0.5);
   ch.group.position.y = bob - crouchDrop;
-  ch.head.rotation.set(Math.max(-0.8, Math.min(0.8, s.pitch || 0)), 0, headZ);
+  ch.head.rotation.set(Math.max(-0.8, Math.min(0.8, s.pitch || 0)), headY, headZ);
   if (ch.cape) ch.cape.rotation.x = 0.08 + (s.speed || 0) * 0.9 + Math.sin(t * 6) * 0.05 * (s.speed || 0);
   if (ch.propeller) ch.propeller.rotation.y = t * (4 + (s.speed || 0) * 14);
   if (ch.tail) ch.tail.rotation.y = Math.sin(t * 3) * 0.25 + Math.sin(s.walk || 0) * (s.speed || 0) * 0.3;

@@ -1,6 +1,6 @@
 // Other players: a customizable character with a floating name tag.
 import * as THREE from 'three';
-import { buildCharacter, animateCharacter, buildPet, animatePet, setPetHat } from './character.js';
+import { buildCharacter, animateCharacter, angryFace, buildPet, animatePet, setPetHat } from './character.js';
 import { TRICK_TIME } from './shared/tricks.js';
 import { SEAT_SCALE } from './cars.js';
 import { PET_HAPPY, PET_CARRYING, PET_BOW, PET_POUNCE } from './pets.js';
@@ -151,11 +151,50 @@ export class Avatar {
     this.gameMark = { kind: mark, group, icon };
   }
 
+  // Somebody in town who's been hit with a snowball or a water balloon (since v1.60): 'upset' (red
+  // in the face and stamping, 💢), 'aim' (still cross, one in their hand, about to throw it), or null.
+  setMood(mood) {
+    if (mood === (this.mood ?? null)) return;
+    this.mood = mood;
+    if (mood && !this.moodStuff) {
+      const face = angryFace(this.character), ball = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), new THREE.MeshStandardMaterial({ color: this.ballColor || '#f4f8ff', roughness: 0.3 }));
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      ctx.font = '50px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('💢', 32, 36);
+      const map = new THREE.CanvasTexture(canvas);
+      map.colorSpace = THREE.SRGBColorSpace;
+      const icon = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true }));
+      icon.position.set(0.68, 1.95, 0);
+      ball.position.y = -0.68;
+      this.character.head.add(face);
+      this.character.armR.add(ball);
+      this.root.add(icon);
+      this.moodStuff = { face, ball, icon };
+    }
+    if (!mood) return this.dropMood();
+    this.moodStuff.ball.visible = mood === 'aim';
+  }
+
+  dropMood() {
+    for (const o of Object.values(this.moodStuff || {})) {
+      o.removeFromParent();
+      if (!o.isSprite) o.geometry.dispose(); // (sprites all share one)
+      o.material.map?.dispose();
+      o.material.dispose();
+    }
+    this.moodStuff = this.mood = null;
+  }
+
   get color() {
     return this.character.look.shirtColor;
   }
 
   setLook(look) {
+    this.dropMood();
     if (this.character) {
       this.root.remove(this.character.group);
       this.character.dispose();
@@ -562,7 +601,9 @@ export class Avatar {
       walk: this.walk, speed: sitting || this.lying ? 0 : this.speed, pitch: this.lieK > 0.5 ? 0 : this.pitch, time,
       dance: this.dance, wave: this.wave, swing: this.swing, sit, swim: this.swimming && !sitting,
       flying: this.flying, crouch: (this.crouching && !sitting) || (!!this.seat?.stand && !this.seat.walk), // (knees bent, riding a board)
+      mood: this.mood,
     });
+    if (this.mood) this.moodStuff.icon.scale.setScalar(0.55 + Math.sin(time * 10) * 0.08);
     if (this.holdMic) this.updateMic();
     if (this.reading || this.book) this.updateBook();
     if (this.holding) {
@@ -841,6 +882,7 @@ export class Avatar {
 
   dispose() {
     this.unsay();
+    this.dropMood();
     this.scene.remove(this.root);
     this.character.dispose();
     if (this.pet) {

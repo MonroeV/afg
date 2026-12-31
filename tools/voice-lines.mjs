@@ -54,7 +54,7 @@ const ANY = ['w', 'y', 'l', 's'], SKYE = ['w'], GUARDS = ['v', 'w', 'y'], NEWS =
 const RULES = [
   ['npcs.js', /^(BEATS|SIGN_OFFS|GUEST_LINES|FACTS|JOKES|RIDDLES|ANIMALS)$/, SKYE],
   ['npcs.js', /^(onFirework|onExplosion|onShower)$/, SKYE, NEWS],
-  ['npcs.js', /^(COOL|patPet|helpUp|homeDoing|onFirework|onExplosion|onShower|onDance|onThrow|callFamily|dismissFamily|followFamily|syncFamilies)$/, ANY, null, NEWS],
+  ['npcs.js', /^(COOL|patPet|helpUp|homeDoing|onFirework|onExplosion|onShower|onDance|UPSET|callFamily|dismissFamily|followFamily|syncFamilies)$/, ANY, null, NEWS],
   ['npcs.js', /^onTalk$/, who(d => d.store && d.store !== 'luxe'), /Have a look|What would you like/],
   ['npcs.js', /^onTalk$/, who(d => d.store === 'luxe'), /Take a look|sparkles|catches your eye/],
   ['npcs.js', /^onBuy$/, who(d => d.store === 'luxe')],

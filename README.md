@@ -331,8 +331,12 @@ customize your character, drive cars, build anything and play with friends.
   onto anybody else's. And the sky's free: anyone can fly over guarded land, as long as they stay
   3 blocks above whatever's built there. No more huffing, puffing and blowing people away.
 - **❄️💦 They throw them back!** (since v1.58): hit somebody in town with a snowball or a water
-  balloon, or only just miss, and a second later they throw one at you. Keep moving and it misses.
-  They only ever throw if you did first, and not at anybody in a vehicle.
+  balloon and they're not happy. Since v1.60 you can really tell: they stop what they're doing, turn
+  on you, go red in the face, stamp their feet and shake their fists 💢 ("Hey! I'm soaked! That's not
+  funny!"). About three seconds later it's "Right, that's it! Now it's my turn!", up goes an arm with
+  one in it, and they start throwing: three of them, or up to five if you keep hitting them. Then
+  you're even. Only just missed them? They're cross, but just throw one. It's all out loud, too.
+  Keep moving and they miss. They only ever throw if you did first, and not at anybody in a vehicle.
 - **🗣️ Everybody talks out loud** (since v1.53): the shopkeepers, the mayor, the kids, the zookeeper,
   the king and queen, Skye's news (and all her jokes and riddles), the church meetings, the
   bodyguards… Walk up to somebody and you hear them, louder the closer you are, two at a time at

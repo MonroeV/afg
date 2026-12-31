@@ -22,7 +22,7 @@ import { Outings, SHOPPERS, worldRope } from './outings.js';
 import { LINES as GUARD_LINES } from './guardlines.js';
 import { AIR_STAFF, sideOf } from './airline.js';
 
-export const NPC_ACT = { idle: 0, walk: 1, wave: 2, dance: 3, pet: 4, cheer: 5, build: 6 }; // (build: one swing of the arm)
+export const NPC_ACT = { idle: 0, walk: 1, wave: 2, dance: 3, pet: 4, cheer: 5, build: 6, upset: 7, aim: 8 }; // (build: one swing of the arm; upset: stamping and shaking their fists; aim: arm back, about to throw)
 // How they're settled (as well as what they're doing): sitting, lying in bed, reading a book.
 export const NPC_POSE = { none: 0, sit: 1, lie: 2, read: 3, readStanding: 4, hold: 5, fall: 6, chute: 7, climb: 8, build: 9 }; // (hold: both arms out in front, carrying someone teeny-weeny)
 
@@ -697,6 +697,18 @@ const LEAVES = 8;
 const PATROL_OUT = 4; // how far off the land bodyguards will step to get round it
 const PATROL_STEP = 5; // blocks between the spots they walk to, round the edge
 const SECOND = 1000;
+// Hit with a snowball or a water balloon (since v1.60): first they're cross, for a good few seconds,
+// and only then do they start throwing back. (Seconds.)
+const CROSS = 3.2, AIM = 1.5, AGAIN = 1.1, MOST = 5; // (MOST: throws at a time, however often they're hit)
+const UPSET = {
+  snow: ['Hey! That was freezing! 😠❄️', "Brrr! That's cold! Not funny! 😠❄️"],
+  water: ["Hey! I'm all wet now! 😠💦", "Hey! I'm soaked! That's not funny! 😠💦"],
+  near: ['Hey! Watch it! 😠', 'Hey! You nearly hit me! 😠'],
+  more: ['Stop that! 😡', 'Hey! Cut it out! 😡'],
+  ready: ["Right, that's it! Now it's my turn! 😤", 'Oh, you asked for it! Here it comes! 😤', "Okay, now I'm cross! Get ready! 😤"],
+  gone: ['Hey! Come back here! 😠', "And don't do that again! 😤"],
+  even: ["There! Now we're even! 😌", 'Ha! How do you like it? 😝'],
+};
 const SNOWBALL = '#f4f8ff'; // (main.js SNOW_COLOR: a snowball, not a water balloon)
 const INTERVIEW_GAP = 5 * 60 * SECOND; // (Skye interviews someone again only after this long)
 
@@ -814,11 +826,12 @@ export class NpcCrew {
   // ---------- Talking ----------
 
   // voice: a recording of the line, for those close by to hear (a bodyguard's: guardlines.js).
-  say(n, text, force = false, voice = null) {
+  // loud: shouted (heard from farther off).
+  say(n, text, force = false, voice = null, loud = false) {
     const now = Date.now();
     if (!force && now - n.saidAt < 2.5 * SECOND) return false;
     n.saidAt = now;
-    this.room.broadcast(voice ? { t: 'npc_say', id: n.id, text, voice } : { t: 'npc_say', id: n.id, text });
+    this.room.broadcast({ t: 'npc_say', id: n.id, text, ...(voice ? { voice } : {}), ...(loud ? { loud } : {}) });
     return true;
   }
 
@@ -844,6 +857,7 @@ export class NpcCrew {
     for (const n of this.list) {
       n.actionT -= dt;
       if (n.actionT <= 0 && n.action !== NPC_ACT.walk) n.action = NPC_ACT.idle;
+      if (n.upset && this.upsetTick(n, dt)) continue; // (hit with a snowball: they stop everything)
       if (n.game) continue; // (a kid in a game of tag or hide-and-seek: playground.js moves them)
       if (n.jump) {
         this.jumpTick(n, dt);
@@ -1693,7 +1707,7 @@ export class NpcCrew {
   }
 
   // A water balloon (or a snowball) flying past: work out whether it hits anyone. Since v1.58
-  // whoever it hits, or only just misses, throws one back.
+  // whoever it hits, or only just misses, throws some back (when they've finished being cross).
   onThrow(c, p, v, color) {
     let [x, y, z] = p, [vx, vy, vz] = v, close = null, best = 1.8, when = 0;
     for (let t = 0; t < 3; t += 0.05) {
@@ -1713,20 +1727,75 @@ export class NpcCrew {
       if (best < 0.45) break;
     }
     if (!close) return;
-    const n = close, hit = best < 0.45, snow = color === SNOWBALL;
-    setTimeout(() => {
-      if (!this.list.includes(n)) return;
-      this.face(n, c.pos[0], c.pos[2]);
-      this.act(n, NPC_ACT.wave, 0.8);
-      this.say(n, pickOne(hit ? (snow ? ['Brrr! That\'s cold! 🥶', `You got me, ${c.name}! 😆`, 'Snowball fight! ❄️'] : ["Hey! I'm soaked! 😂", 'Eek! Cold water! 💦', `You got me, ${c.name}! 😆`]) : ['Missed me! 😜', 'Ha! Too slow! 😆']), true);
-    }, when * 1000);
-    if (!n.throwing) {
-      n.throwing = true; // (one at a time)
-      setTimeout(() => {
-        n.throwing = false;
-        if (this.list.includes(n)) this.throwBack(n, c, color);
-      }, when * 1000 + 900 + Math.random() * 500);
+    const n = close, hit = best < 0.45;
+    setTimeout(() => this.list.includes(n) && this.getUpset(n, c, color, hit), when * 1000);
+  }
+
+  getUpset(n, c, color, hit) {
+    const u = n.upset, snow = color === SNOWBALL;
+    if (u) {
+      // (Again? More to throw back, at whoever that was. They don't start being cross all over again.)
+      Object.assign(u, { client: c.id, color });
+      if (hit) u.throws = Math.min(MOST - u.thrown, u.throws + 1);
+      if (hit && u.stage === 'cross') this.say(n, pickOne(UPSET.more), false, null, true);
+      return;
     }
+    if (n.doing && !this.busyNow(n)) this.stopDoing(n); // (up off the couch, or out of bed)
+    if (n.task?.kind === 'pet') n.task = null;
+    n.upset = { client: c.id, color, stage: 'cross', t: CROSS, throws: hit ? 3 : 1, thrown: 0 };
+    if (!this.busyNow(n)) this.face(n, c.pos[0], c.pos[2]);
+    this.room.broadcast({ t: 'npc_upset', id: n.id, color }); // (what they'll have in their hand)
+    this.say(n, pickOne(hit ? (snow ? UPSET.snow : UPSET.water) : UPSET.near), true, null, true);
+  }
+
+  // Something else is moving them about, so they can't stop for a tantrum: they only say it and throw.
+  busyNow(n) {
+    return !!(n.game || n.jump || n.catch || n.escort || n.cute || n.helping || n.ride || n.def.builder || n.trip?.rope || n.path?.[n.pathI]?.how === CLIMB || [NPC_POSE.fall, NPC_POSE.chute, NPC_POSE.climb].includes(n.pose));
+  }
+
+  // Cross (stamping, fists shaking, glaring at whoever did it), then arm back, then they start
+  // throwing. True while they're doing nothing else.
+  upsetTick(n, dt) {
+    const u = n.upset, c = this.room.clients.get(u.client), still = !this.busyNow(n);
+    const show = action => {
+      if (!still) return;
+      n.action = action;
+      n.actionT = 0.3;
+    };
+    if (still && c?.pos) n.yaw = turn(n.yaw, Math.atan2(-(c.pos[0] - n.pos[0]), -(c.pos[2] - n.pos[2])), dt * 8);
+    u.t -= dt;
+    if (u.stage === 'cross') {
+      show(NPC_ACT.upset);
+      if (u.t > 0) return still;
+      u.stage = 'aim';
+      u.t = AIM;
+      this.say(n, pickOne(UPSET.ready), true, null, true);
+    } else if (u.stage === 'aim') {
+      show(NPC_ACT.aim);
+      if (u.t > 0) return still;
+      if (!c || !this.throwBack(n, c, u.color)) return this.calmDown(n, UPSET.gone);
+      u.thrown++;
+      u.throws--;
+      u.stage = 'threw';
+      u.t = 0.5;
+    } else if (u.stage === 'threw') {
+      if (u.t > 0) return still; // (the swing of the arm)
+      u.stage = u.throws > 0 ? 'aim' : 'done';
+      u.t = AGAIN;
+    } else {
+      show(NPC_ACT.idle);
+      if (u.t <= 0) return this.calmDown(n, UPSET.even);
+    }
+    return still;
+  }
+
+  calmDown(n, lines) {
+    n.upset = null;
+    this.say(n, pickOne(lines), true, null, true);
+    n.actionT = 0;
+    n.action = NPC_ACT.idle;
+    n.wait = Math.max(n.wait || 0, 1.5);
+    return false;
   }
 
   // Their turn: at whoever threw it, wherever they are now. (Keep moving and it misses, and now and
