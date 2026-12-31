@@ -3715,7 +3715,7 @@ export class GameRoom {
       if (!p || !v) return;
       const color = /^#[0-9a-f]{6}$/i.test(msg.color) ? msg.color : '#42a5f5';
       this.broadcast({ t: 'throw', id: client.id, p, v: v.map(n => Math.max(-40, Math.min(40, n))), color }, client);
-      this.npcs.onThrow(client, p, v);
+      this.npcs.onThrow(client, p, v, color);
     },
 
     // Picking up a gold coin (you have to really be next to it).

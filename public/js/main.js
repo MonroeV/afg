@@ -7188,7 +7188,7 @@ function splashed(by, snow = false) {
   void el.offsetWidth; // restart the animation
   el.classList.add('show');
   sounds.splash(1.2);
-  const who = avatars.list.get(by)?.name;
+  const who = (avatars.list.get(by) || npcs.get(by))?.name; // (the people in town throw them back)
   if (snow) hud.toast(who ? `❄️ SPLAT! ${who} got you!` : '❄️ SPLAT!');
   else hud.toast(who ? `💦 SPLASH! ${who} got you!` : '💦 SPLASH!');
   net.send({ t: 'splashed', by });

@@ -326,6 +326,9 @@ customize your character, drive cars, build anything and play with friends.
   (walls hide it: you have to go looking). Each player finds each one once (`shared/secrets.js`,
   `secretsui.js`). Since v1.1 there are two more on Misty Mountain: its snowy peak, and the cave
   behind the waterfall.
+- **❄️💦 They throw them back!** (since v1.58): hit somebody in town with a snowball or a water
+  balloon, or only just miss, and a second later they throw one at you. Keep moving and it misses.
+  They only ever throw if you did first, and not at anybody in a vehicle.
 - **🗣️ Everybody talks out loud** (since v1.53): the shopkeepers, the mayor, the kids, the zookeeper,
   the king and queen, Skye's news (and all her jokes and riddles), the church meetings, the
   bodyguards… Walk up to somebody and you hear them, louder the closer you are, two at a time at

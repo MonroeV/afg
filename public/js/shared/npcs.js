@@ -694,6 +694,7 @@ const pickFrom = (list, used) => {
 const PET_WORDS = { dog: 'puppy', cat: 'kitty', bunny: 'bunny', pig: 'piggy', dragon: 'dragon' };
 
 const SECOND = 1000;
+const SNOWBALL = '#f4f8ff'; // (main.js SNOW_COLOR: a snowball, not a water balloon)
 const INTERVIEW_GAP = 5 * 60 * SECOND; // (Skye interviews someone again only after this long)
 
 export class NpcCrew {
@@ -1526,26 +1527,59 @@ export class NpcCrew {
     }
   }
 
-  // A water balloon flying past: work out whether it hits anyone.
-  onThrow(c, p, v) {
-    let [x, y, z] = p, [vx, vy, vz] = v;
+  // A water balloon (or a snowball) flying past: work out whether it hits anyone. Since v1.58
+  // whoever it hits, or only just misses, throws one back.
+  onThrow(c, p, v, color) {
+    let [x, y, z] = p, [vx, vy, vz] = v, close = null, best = 1.8, when = 0;
     for (let t = 0; t < 3; t += 0.05) {
       vy -= 20 * 0.05;
       x += vx * 0.05;
       y += vy * 0.05;
       z += vz * 0.05;
-      if (y < 0 || isSolidBlock(itemOf(this.room.get(Math.floor(x), Math.floor(y), Math.floor(z))))) return;
+      if (y < 0 || isSolidBlock(itemOf(this.room.get(Math.floor(x), Math.floor(y), Math.floor(z))))) break;
       for (const n of this.list) {
-        if (Math.abs(x - n.pos[0]) < 0.45 && Math.abs(z - n.pos[2]) < 0.45 && y > n.pos[1] && y < n.pos[1] + 1.9) {
-          setTimeout(() => {
-            this.face(n, c.pos[0], c.pos[2]);
-            this.act(n, NPC_ACT.wave, 2);
-            this.say(n, pickOne(["Hey! I'm soaked! 😂", 'Eek! Cold water! 💦', `You got me, ${c.name}! 😆`]), true);
-          }, t * 1000);
-          return;
-        }
+        const d = Math.max(Math.abs(x - n.pos[0]), Math.abs(z - n.pos[2]));
+        if (d > best || y < n.pos[1] || y > n.pos[1] + 1.9 + (d < 0.45 ? 0 : 0.6)) continue;
+        close = n;
+        best = d;
+        when = t;
+        if (d < 0.45) break;
       }
+      if (best < 0.45) break;
     }
+    if (!close) return;
+    const n = close, hit = best < 0.45, snow = color === SNOWBALL;
+    setTimeout(() => {
+      if (!this.list.includes(n)) return;
+      this.face(n, c.pos[0], c.pos[2]);
+      this.act(n, NPC_ACT.wave, 0.8);
+      this.say(n, pickOne(hit ? (snow ? ['Brrr! That\'s cold! 🥶', `You got me, ${c.name}! 😆`, 'Snowball fight! ❄️'] : ["Hey! I'm soaked! 😂", 'Eek! Cold water! 💦', `You got me, ${c.name}! 😆`]) : ['Missed me! 😜', 'Ha! Too slow! 😆']), true);
+    }, when * 1000);
+    if (!n.throwing) {
+      n.throwing = true; // (one at a time)
+      setTimeout(() => {
+        n.throwing = false;
+        if (this.list.includes(n)) this.throwBack(n, c, color);
+      }, when * 1000 + 900 + Math.random() * 500);
+    }
+  }
+
+  // Their turn: at whoever threw it, wherever they are now. (Keep moving and it misses, and now and
+  // then their aim's a bit off.)
+  throwBack(n, c, color) {
+    if (!c.joined || !c.pos || c.car || [NPC_POSE.lie, NPC_POSE.fall, NPC_POSE.chute].includes(n.pose)) return false;
+    const [dx, dz] = [c.pos[0] - n.pos[0], c.pos[2] - n.pos[2]], d = Math.hypot(dx, dz);
+    if (d < 0.8 || d > 22 || Math.abs(c.pos[1] - n.pos[1]) > 10) return false;
+    const off = Math.random() < 0.3 ? 1.3 : 0.15, wild = () => (Math.random() - 0.5) * 2 * off;
+    const p = [n.pos[0] + (dx / d) * 0.6, n.pos[1] + 1.45, n.pos[2] + (dz / d) * 0.6], T = Math.max(0.25, d / 15);
+    const v = [(c.pos[0] + wild() - p[0]) / T, (c.pos[1] + 1.1 - p[1]) / T + 10 * T, (c.pos[2] + wild() - p[2]) / T];
+    // (Not into a wall or the ceiling.)
+    for (let t = 0.05; t < T - 0.05; t += 0.05) if (isSolidBlock(itemOf(this.room.get(Math.floor(p[0] + v[0] * t), Math.floor(p[1] + v[1] * t - 10 * t * t), Math.floor(p[2] + v[2] * t))))) return false;
+    this.face(n, c.pos[0], c.pos[2]);
+    this.act(n, NPC_ACT.build, 0.6); // (a swing of the arm)
+    const round = a => a.map(k => Math.round(k * 100) / 100);
+    this.room.broadcast({ t: 'throw', id: n.id, p: round(p), v: round(v), color });
+    return true;
   }
 
   // Someone right-clicked one of us.
