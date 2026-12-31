@@ -12,7 +12,7 @@ import { GameRoom, SAVE_VERSION } from '../public/js/shared/game.js';
 
 const problems = [];
 const t0 = Date.now();
-const counts = r => ({ blocks: r.world.size, vehicles: r.vehicles.size, claims: r.claims.length, homes: r.homes.size, tunnels: r.tunnels.size });
+const counts = r => ({ blocks: r.world.size, vehicles: [...r.vehicles.values()].filter(v => !v.gasTruck).length, claims: r.claims.length, homes: r.homes.size, tunnels: r.tunnels.size });
 
 // A new world, a couple of players, a minute of play.
 const room = new GameRoom({ log: () => {} });

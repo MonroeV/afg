@@ -554,7 +554,7 @@ export class Outings {
   checkCars() {
     const crew = this.crew, room = crew.room;
     for (const v of room.vehicles.values()) {
-      if (!v.npc && !v.npcFrom) continue;
+      if ((!v.npc && !v.npcFrom) || v.gasTruck) continue; // (the gas trucks look after themselves)
       const n = crew.list.find(m => m.id === (v.npc || v.npcWho));
       const busy = n?.trip?.car === v.id || n?.before?.trip?.car === v.id; // (or they'll be back for it: out with their person)
       if (busy) continue;

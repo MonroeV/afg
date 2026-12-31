@@ -437,6 +437,7 @@ export const MODELS = {
     ],
     colors: { body: 0xe53935, glow: 0xb9f6ca, accent: 0x263238, trim: 0x1c1c1c, metal: 0.3 },
   },
+  // (Your own at home, homePump, is the same in blue and white: see below.)
   // A car wash brush: a fat, fluffy blue roller on an arm, hanging from the roof.
   washBrush: {
     body: [box(0.08, 0.3, 0.08, 0.5, 0.85, 0.5)],
@@ -588,6 +589,7 @@ function bed(foot) {
     colors: { body: 0x7b4b2a, accent: 0x4fa3e0, trim: 0xf4f1ea, metal: 0 },
   };
 }
+MODELS.homePump = { ...MODELS.gasPump, colors: { body: 0x1e88e5, glow: 0xb9f6ca, accent: 0x263238, trim: 0xf5f5f5, metal: 0.3 } };
 MODELS.bed = bed(false);
 MODELS.bedFoot = bed(true);
 

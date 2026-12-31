@@ -46,6 +46,7 @@ export class Minimap {
     this.timer = 0;
     this.bigTimer = 0;
     this.marks = []; // (jobs: see drawMarks)
+    this.trucks = []; // (the gas trucks, wherever they are: gaspumps.js)
     // The world picture.
     this.canvas = document.createElement('canvas');
     this.canvas.width = this.canvas.height = SIZE;
@@ -254,14 +255,15 @@ export class Minimap {
   // marks = [{ x, z, icon }]. On the small map one that's off the edge sits at the edge, pointing
   // the way.
   drawMarks(g, ox, oz, k, size, W = 0) {
-    if (!this.marks.length) return;
+    if (!this.marks.length && !this.trucks.length) return;
     g.font = `${Math.round(size)}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
     const pulse = 1 + 0.12 * Math.sin(performance.now() / 180);
-    for (const m of this.marks) {
+    for (const list of [this.trucks, this.marks]) for (const m of list) {
       let x = ox + m.x * k, y = oz + m.z * k;
       if (W) {
         // (Round map: keep it just inside the circle.)
         const dx = x - W / 2, dy = y - W / 2, d = Math.hypot(dx, dy), r = W / 2 - size * 0.6;
+        if (d > r && m.near) continue; // (a gas truck off the edge: not shown)
         if (d > r) [x, y] = [W / 2 + (dx / d) * r, W / 2 + (dy / d) * r];
       }
       g.save();

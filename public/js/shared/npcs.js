@@ -419,7 +419,7 @@ export const NPCS = [
     id: -12, place: 'gas1', name: 'Mo', title: 'Mo 🔧', roam: 3, club: 'mechanic',
     look: { face: 'grin', hair: 'short', hat: 'cap', shirt: 'tshirt', pants: 'jeans', skin: '#c68642', hairColor: '#1b1209', hatColor: '#ff8f00', shirtColor: '#1565c0', shirtColor2: '#ff8f00', pantsColor: '#37474f', shoesColor: '#111111' },
     hello: n => [`Hey ${n}! Need gas? ⛽`, `${n}! Bring me a dirty car! 🧽`, `Howdy, ${n}! 🔧`],
-    tips: ['🔧⛽🧽'],
+    tips: ['🔧⛽🧽', 'Want a pump at your house? ⛽🏡 The Luxe Store has them!', 'Our trucks bring gas to your house, if there\'s a road! 🚛🛣️'],
   },
   {
     id: -13, place: 'camp', name: 'Ranger Rae', title: 'Ranger Rae 🌲', roam: 4, club: 'nature',

@@ -240,7 +240,10 @@ export const BLOCKS = {
   // Falling water (since v1.1): a see-through sheet of water that flows down, and you can walk
   // right through it (there might be something behind it...).
   152: { name: 'Waterfall', tex: 'water', transparent: true, glossy: true, pass: true, falls: true },
+  // Your own gas pump (since v1.43): on your land, by a road. The gas truck fills it (gastrucks.js).
+  153: { name: 'Home Gas Pump', shape: 'model', model: 'homePump', facing: true, gasPump: true, homePump: true, price: 120, box: [0.18, 0, 0.25, 0.82, 1, 0.75] },
 };
+export const HOME_PUMP = 153;
 // Crops: how grown (0 seeds .. 3 ripe) and whether they've just been watered.
 export const CROP_RIPE = 3, CROP_WET = 4;
 export const isCrop = v => !!BLOCKS[v & 255]?.crop;
@@ -352,6 +355,7 @@ export const SHOP_ABOUT = {
   124: 'Choo choo! All aboard!', 125: 'Giddy up! Right-click to ride it.',
   126: 'Dinner time for your pet!', 127: 'A comfy bed for a sleepy pet.', 128: 'A bowl with a goldfish in it.',
   129: 'For cats to climb, scratch and nap on.', 130: 'A cozy house for a dog.',
+  153: '⛽ Free gas on your own land! Put it by a road 🛣️ and the gas truck 🚛 fills it up.',
   131: 'Plant them on grass, water them, and pick crunchy carrots!', 132: 'Plant them on grass, water them, and pick sweet strawberries!',
   133: 'Plant them on grass, water them, and grow a giant sunflower!', 134: 'Plant them on grass, water them, and grow a big orange pumpkin!',
 };

@@ -116,6 +116,12 @@ export const VEHICLES = {
     name: 'School Bus', mass: 9000, length: 8.4, width: 2.5, ride: 0.45, bodyH: 2.0, cabinH: 0, wheelR: 0.5, maxSpeed: 15, accel: 5, gears: 3, respawn: 60,
     seats: [[-0.65, 1.0, -3.3], ...[-2, -1, 0, 1, 2, 3].flatMap(z => [[-0.6, 1.0, z * 0.95], [0.6, 1.0, z * 0.95]])], special: 'stop', engine: 'diesel', pitch: 0.9,
   },
+  // A gas truck (since v1.43): a cab with a big shiny tank behind. The town's own drivers drive
+  // them (gastrucks.js), taking gas to the pumps people have at home. Nobody else can.
+  tanker: {
+    name: 'Gas Truck', mass: 9000, length: 7.0, width: 2.3, ride: 0.5, bodyH: 1.7, cabinH: 0.2, wheelR: 0.5, maxSpeed: 12, accel: 5, gears: 3, respawn: 30,
+    seats: [[-0.5, 1.0, -2.5]], noDamage: true, engine: 'diesel', pitch: 0.95,
+  },
   // A tractor (at the farm): slow and steady, big wheels at the back and little ones in front, an
   // open seat under a sunshade roof. It climbs up one block, like a monster truck.
   tractor: {

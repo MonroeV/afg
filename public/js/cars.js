@@ -183,7 +183,7 @@ export function buildCarModel(kind, color) {
     // Car paint with a glossy clear coat on top, so it reflects the world around it.
     // (Vans and trucks have big flat sides: less shiny, so they show their color, not the sky.)
     // (A fire truck: a deep fire-engine red that doesn't wash out in the sun.)
-    paint: kind === 'firetruck' || kind === 'bus' ? new THREE.MeshPhysicalMaterial({ color, metalness: 0, roughness: 0.6, clearcoat: 0.25, clearcoatRoughness: 0.4, envMapIntensity: 0.35 }) : ['camper', 'pickup', 'dump', 'rv'].includes(kind)
+    paint: kind === 'firetruck' || kind === 'bus' || kind === 'tanker' ? new THREE.MeshPhysicalMaterial({ color, metalness: 0, roughness: 0.6, clearcoat: 0.25, clearcoatRoughness: 0.4, envMapIntensity: 0.35 }) : ['camper', 'pickup', 'dump', 'rv'].includes(kind)
       ? new THREE.MeshPhysicalMaterial({ color, metalness: 0.1, roughness: 0.55, clearcoat: 0.4, clearcoatRoughness: 0.3 })
       : new THREE.MeshPhysicalMaterial({ color, metalness: 0.5, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.06 }),
     dark: new THREE.MeshStandardMaterial({ color: 0x1d1f24, roughness: 0.7 }),
@@ -195,7 +195,7 @@ export function buildCarModel(kind, color) {
     reverse: new THREE.MeshStandardMaterial({ color: 0xdddddd, emissive: 0xffffff, emissiveIntensity: 0.05 }),
     red: new THREE.MeshStandardMaterial({ color: 0x661111, emissive: 0xff1a1a, emissiveIntensity: 0.2 }),
     blue: new THREE.MeshStandardMaterial({ color: 0x112266, emissive: 0x1a5cff, emissiveIntensity: 0.2 }),
-    label: kind === 'police' ? new THREE.MeshStandardMaterial({ map: textTexture('POLICE', '#111111', '#ffffff'), roughness: 0.4 }) : kind === 'firetruck' ? new THREE.MeshStandardMaterial({ map: textTexture('FIRE DEPT', '#c62828', '#ffffff'), roughness: 0.4 }) : kind === 'ambulance' ? new THREE.MeshStandardMaterial({ map: textTexture('✚ AMBULANCE', '#ffffff', '#d32f2f'), roughness: 0.4 }) : null,
+    label: kind === 'police' ? new THREE.MeshStandardMaterial({ map: textTexture('POLICE', '#111111', '#ffffff'), roughness: 0.4 }) : kind === 'firetruck' ? new THREE.MeshStandardMaterial({ map: textTexture('FIRE DEPT', '#c62828', '#ffffff'), roughness: 0.4 }) : kind === 'ambulance' ? new THREE.MeshStandardMaterial({ map: textTexture('✚ AMBULANCE', '#ffffff', '#d32f2f'), roughness: 0.4 }) : kind === 'tanker' ? new THREE.MeshStandardMaterial({ map: textTexture('⛽ GAS', '#ffffff', '#d32f2f'), roughness: 0.4 }) : null,
     flash: new THREE.MeshStandardMaterial({ color: 0x777777, emissive: 0xffffff, emissiveIntensity: 0.2 }),
     cream: new THREE.MeshStandardMaterial({ color: 0xf4efe4, roughness: 0.5 }),
     wood: new THREE.MeshStandardMaterial({ color: 0xb07a45, roughness: 0.7 }),
@@ -224,6 +224,7 @@ export function buildCarModel(kind, color) {
   else if (kind === 'pickup') pickupBody(add, B, s);
   else if (kind === 'dump') extra.bed = dumpBody(add, B, s, g, mats);
   else if (kind === 'firetruck') fireTruckBody(add, B, s);
+  else if (kind === 'tanker') tankerBody(add, B, s);
   else if (kind === 'tractor') tractorBody(add, B, s);
   else if (kind === 'ambulance') ambulanceBody(add, B, s);
   else if (kind === 'bus') extra.stopSign = busBody(add, B, s, g);
@@ -244,11 +245,11 @@ export function buildCarModel(kind, color) {
     add(B(0.36, 0.16, 0.04), 'tail', x * (W / 2 - 0.3), bodyY + 0.08, L / 2 + 0.01);
     add(B(0.14, 0.08, 0.04), 'reverse', x * (W / 2 - 0.55), bodyY + 0.08, L / 2 + 0.01);
     if (kind === 'tractor') continue; // (no mirrors)
-    const mirrorZ = kind === 'camper' || kind === 'firetruck' || kind === 'ambulance' || kind === 'bus' ? -L / 2 + 0.45 : kind === 'dump' ? -L / 2 + 0.35 : kind === 'rv' ? -L / 2 + 0.3 : kind === 'pickup' ? -1.2 : -0.55;
+    const mirrorZ = kind === 'camper' || kind === 'firetruck' || kind === 'ambulance' || kind === 'bus' || kind === 'tanker' ? -L / 2 + 0.45 : kind === 'dump' ? -L / 2 + 0.35 : kind === 'rv' ? -L / 2 + 0.3 : kind === 'pickup' ? -1.2 : -0.55;
     add(B(0.08, kind === 'rv' ? 0.3 : 0.06, 0.16), kind === 'rv' ? 'dark' : 'paint', x * (W / 2 + (kind === 'rv' ? 0.12 : 0.04)), kind === 'rv' ? ride + 1.5 : ride + bodyH + 0.02, mirrorZ);
   }
   // A third brake light along the top of the back window.
-  if (!extra.roof && !extra.bed && !extra.awning && kind !== 'pickup' && kind !== 'sports' && kind !== 'firetruck' && kind !== 'tractor' && kind !== 'ambulance' && kind !== 'bus') add(B(cabinW * 0.4, 0.05, 0.03), 'brake', 0, ride + bodyH + cabinH - 0.09, 0.15 + cabinL / 2 + 0.03);
+  if (!extra.roof && !extra.bed && !extra.awning && kind !== 'pickup' && kind !== 'sports' && kind !== 'firetruck' && kind !== 'tractor' && kind !== 'ambulance' && kind !== 'bus' && kind !== 'tanker') add(B(cabinW * 0.4, 0.05, 0.03), 'brake', 0, ride + bodyH + cabinH - 0.09, 0.15 + cabinL / 2 + 0.03);
   const wz = L / 2 - wheelR - (kind === 'monster' ? 0.05 : 0.3);
   if (kind === 'monster') {
     for (const z of [-1, 1]) add(B(W - 0.2, 0.12, 0.12), 'chrome', 0, wheelR, z * wz);
@@ -554,6 +555,32 @@ function dumpBody(add, B, { length: L, width: W, ride, bodyH, cabinH }, g, mats)
   mergeParts(bed, parts, mats);
   g.add(bed);
   return { group: bed, load, tip: 0 };
+}
+
+// A gas truck: a cab (with its driver at the wheel), and a big shiny round tank behind, with GAS
+// down both sides and a walkway and hatches along the top.
+function tankerBody(add, B, { length: L, width: W, ride, bodyH }) {
+  const cabL = 1.7, cabZ = -L / 2 + cabL / 2, low = 0.85, top = ride + bodyH + 0.1;
+  add(B(W * 0.7, 0.3, L - 0.2), 'dark', 0, ride + 0.15, 0); // the chassis
+  add(B(W, low, cabL), 'paint', 0, ride + low / 2 + 0.1, cabZ);
+  add(B(W * 0.95, top - ride - low - 0.1, cabL - 0.12), 'glass', 0, (top + ride + low + 0.1) / 2, cabZ);
+  add(B(W, 0.12, cabL + 0.02), 'paint', 0, top, cabZ);
+  add(B(W, top - ride - low - 0.1, 0.1), 'paint', 0, (top + ride + low + 0.1) / 2, cabZ + cabL / 2 - 0.05);
+  add(B(W * 0.5, 0.34, 0.03), 'chrome', 0, ride + 0.55, -L / 2 - 0.02); // the grille
+  // The driver.
+  add(B(0.5, 0.5, 0.3), 'cushion', -0.5, ride + low + 0.2, cabZ + 0.2);
+  add(B(0.36, 0.36, 0.36), 'wood', -0.5, ride + low + 0.6, cabZ + 0.2);
+  add(B(0.4, 0.1, 0.5), 'dark', -0.5, ride + low + 0.8, cabZ + 0.14);
+  // The tank.
+  const r = 0.95, tankL = L - cabL - 0.3, z = L / 2 - tankL / 2 - 0.05, y = ride + 0.35 + r;
+  add(new THREE.CylinderGeometry(r, r, tankL, 20).rotateX(Math.PI / 2), 'white', 0, y, z);
+  for (const e of [-1, 0, 1]) add(new THREE.CylinderGeometry(r + 0.03, r + 0.03, 0.12, 20).rotateX(Math.PI / 2), 'paint', 0, y, z + e * (tankL / 2 - 0.08));
+  add(B(0.5, 0.06, tankL - 0.4), 'dark', 0, y + r + 0.01, z);
+  for (const e of [-1, 1]) add(new THREE.CylinderGeometry(0.2, 0.2, 0.12, 12), 'chrome', 0, y + r + 0.08, z + e * tankL / 4);
+  for (const x of [-1, 1]) {
+    add(B(0.25, 0.4, tankL * 0.4), 'dark', x * (W / 2 - 0.2), ride + 0.2, z - 0.4); // the hose lockers
+    add(new THREE.PlaneGeometry(2.0, 0.5), 'label', x * (r + 0.02), y, z - tankL / 4 + 0.05, x * Math.PI / 2);
+  }
 }
 
 // A fire truck: a tall red cab at the front (big windows), the body behind it with lockers

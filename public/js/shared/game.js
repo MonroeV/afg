@@ -1,7 +1,7 @@
 // The game "room": the world, players, vehicles, land claims, growing trees and the clock.
 // The Node server runs one of these for everybody. When there is no server,
 // the browser runs its own copy so single player works exactly the same way.
-import { blockKey, inBounds, isValidBlock, isSolidBlock, blocksVehicles, blockId, shapeOf, itemOf, floorOf, validFaces, carryPaint, isWaterBlock, isExclusive, DOOR_OPEN, DOOR_TOP, DAY_LENGTH, WORLD, isNightTime, SHOP_ITEMS, BLOCKS, SHOP_TOOLS, FOUND_GEAR, HOLE_HEAL, SIGN, cleanSignText, cleanWords, isCrop, cropStage, cropWet, CROP_RIPE, CROP_WET, makeBlock, blockMeta, toggleDoorValue, isFlower, flowerFits, FLOWER_POT, stack, storeOf } from './blocks.js';
+import { blockKey, inBounds, isValidBlock, isSolidBlock, blocksVehicles, blockId, shapeOf, itemOf, floorOf, validFaces, carryPaint, isWaterBlock, isExclusive, DOOR_OPEN, DOOR_TOP, DAY_LENGTH, WORLD, isNightTime, SHOP_ITEMS, HOME_PUMP, BLOCKS, SHOP_TOOLS, FOUND_GEAR, HOLE_HEAL, SIGN, cleanSignText, cleanWords, isCrop, cropStage, cropWet, CROP_RIPE, CROP_WET, makeBlock, blockMeta, toggleDoorValue, isFlower, flowerFits, FLOWER_POT, stack, storeOf } from './blocks.js';
 import { sanitizeLook, cleanName, randomLook, ownedOnly } from './avatar.js';
 import { generateWorld, helipadBlocks, upgradeLamps, buildLandmarks, buildLake, orientRoadLines, buildStore, furnishHouses, furnishTowers, elevatorTowers, buildOuterTowers } from './worldgen.js';
 import { buildHeliport } from './heliport.js';
@@ -11,6 +11,7 @@ import { buildFrontier, buildPizzeria, buildSignposts, refurnish, addFishingSpot
 import { buildFarCountry, moreVehicles, borers } from './farcountry.js';
 import { VEHICLES, MAX_HP, FIRE_HP, findVehicleSpot, seatCount } from './vehicles.js';
 import { buildGasStations, usesFuel, getsDirty, TANK_RANGE, GAS_PUMP, GAS_CAN, GAS_CAN_PRICE, FULL_TANK_PRICE, PUMP_REACH, DIRT_RANGE, WASH_TIME, fillPrice, paved, isWash } from './fuel.js';
+import { GasTrucks, isRoad } from './gastrucks.js';
 import { MAX_TUNNELS, TUNNEL_BOTTOM, BORE_REACH, isTunnelY, tunnelKey, openBelow, borable, setSubway, SUBWAY } from './underground.js';
 import { buildShops, buildOuterShops } from './shops.js';
 import { buildChurch, meetingOn, meetingAt, giftSpots, clockAt, MEETING_COINS, MEETING_STAY, GIFT_COINS } from './church.js';
@@ -43,7 +44,7 @@ import { buildFireStation, FIRE_CALL, FIRE_GAP, FIRE_OUT, FIRE_LIFE, DOUSE, FIRE
 import { findHomes } from './residents.js';
 import { buildWeatherStation, SHOWERS } from './weather.js';
 import { buildBuildPark } from './buildpark.js';
-import { buildOuterLands } from './outerlands.js';
+import { buildOuterLands, paveSeams } from './outerlands.js';
 import { seasonAt, WINTER, SEASON_ICONS, isTacoTuesday } from './seasons.js';
 import { HOLIDAYS, holidayNow, MIDNIGHT } from './holidays.js';
 import { Quests, cleanQuest } from './quests.js';
@@ -62,7 +63,7 @@ import { CLUBS, clubById, PIZZA_TIP, MAGNET, STREAK_MAX } from './clubs.js';
 import { normalizeRect, claimSizeOk, rectsOverlap, canBuild, claimAt, nameKey, CLAIM_EXPIRE_DAYS, CLAIM_MAX, LAND_STEPS, landMax, possessive } from './claims.js';
 
 const PLANE_HOME_AFTER = 300; // seconds a town airplane sits idle away from the airport before it's taken back
-export const SAVE_VERSION = 65;
+export const SAVE_VERSION = 66;
 const MAX_FAMILY = 5; // people in a family (from the Luxe Store)
 const MAX_HOLES = 3000; // holes in the ground at once
 const JOB_TIP = 2; // extra coins for a quick pizza delivery
@@ -195,6 +196,7 @@ export class GameRoom {
     this.coinTimers = []; // when to put new coins out
     this.nextCoin = 1;
     this.npcs = new NpcCrew(this);
+    this.gas = new GasTrucks(this); // (the gas trucks, and the pumps people have at home: see gastrucks.js)
     this.cargo = new Cargo(this); // (what's in the Chinook's hold: see cargo.js)
     this.fares = new Fares(this); // (passenger jobs: see fares.js)
     this.strays = new Strays(this); // (stray builds fade away: see strays.js)
@@ -424,6 +426,7 @@ export class GameRoom {
       this.upgradeTo63();
       this.upgradeTo64();
       this.upgradeTo65();
+      this.upgradeTo66();
       this.setOriginal(gen);
       this.populate();
       return true;
@@ -517,6 +520,7 @@ export class GameRoom {
     for (const t of Array.isArray(data.tunnels) ? data.tunnels : []) {
       if (Array.isArray(t) && inBounds(t[0], 0, t[2]) && isTunnelY(t[1])) this.tunnels.add(tunnelKey(t[0], t[1], t[2]));
     }
+    this.gas.load(data.homePumps);
     this.strays.load(data.strays);
     this.expireClaims();
     if (data.version < 4) this.upgradeLamps();
@@ -582,6 +586,7 @@ export class GameRoom {
     if (data.version < 63) this.upgradeTo63();
     if (data.version < 64) this.upgradeTo64();
     if (data.version < 65) this.upgradeTo65();
+    if (data.version < 66) this.upgradeTo66();
     this.setOriginal(gen, data.damaged);
     this.populate();
     return true;
@@ -1577,6 +1582,18 @@ export class GameRoom {
     this.onDirty();
   }
 
+  // Worlds saved before version 66: three roads out of town had a two-block gap across them (see
+  // paveSeams): paved, where it's still empty ground nobody owns, so the gas trucks can get by.
+  upgradeTo66() {
+    const n = paveSeams({
+      get: (x, y, z) => this.get(x, y, z),
+      set: (x, y, z, v) => this.world.set(blockKey(x, y, z), v),
+      canUse: (x, z) => !claimAt(this.claims, x, z) && !this.holes.has(`${x},${z}`),
+    });
+    this.log(`Paved the gaps in the roads out of town (${n} blocks)`);
+    this.onDirty();
+  }
+
   upgradeTo62(gen) {
     this.log(`Stray builds to keep an eye on: ${this.strays.seed(gen)} blocks`);
     this.onDirty();
@@ -2310,7 +2327,7 @@ export class GameRoom {
       blocks: this.savedBlocks(),
       homes: [...this.homes.values()],
       // (A car out with one of a family: saved back where it was parked.)
-      vehicles: [...this.vehicles.values()].map(({ home, kind, color, x, y, z, h, hp, fuel, dirt, npcFrom, cans, aboard }) => ({ home, kind, color, ...(npcFrom ? { x: npcFrom[0], y: npcFrom[1], z: npcFrom[2], h: npcFrom[3] } : { x, y, z, h }), hp: Math.round(hp), fuel: round3(fuel), dirt: round3(dirt), ...(VEHICLES[kind].cans && { cans }), ...(aboard && { aboard: this.vehicles.get(aboard)?.home }) })),
+      vehicles: [...this.vehicles.values()].filter(v => !v.gasTruck).map(({ home, kind, color, x, y, z, h, hp, fuel, dirt, npcFrom, cans, aboard }) => ({ home, kind, color, ...(npcFrom ? { x: npcFrom[0], y: npcFrom[1], z: npcFrom[2], h: npcFrom[3] } : { x, y, z, h }), hp: Math.round(hp), fuel: round3(fuel), dirt: round3(dirt), ...(VEHICLES[kind].cans && { cans }), ...(aboard && { aboard: this.vehicles.get(aboard)?.home }) })),
       claims: this.claims,
       names: this.names,
       spots: this.spots,
@@ -2326,6 +2343,7 @@ export class GameRoom {
       holes: [...this.holes].map(([k, t]) => [...k.split(',').map(Number), t]),
       tunnels: [...this.tunnels].map(k => k.split(',').map(Number)),
       signs: this.signList(),
+      homePumps: this.gas.info(),
       // The town's own things that have been changed, to mend (see setOriginal).
       strays: this.strays.save(),
       damaged: [...(this.damaged || [])].map(([k, since]) => [...k.split(',').map(Number), this.original.get(k), since]),
@@ -3049,6 +3067,7 @@ export class GameRoom {
       players: [...this.clients.values()].filter(o => o.joined && o !== client).map(publicPlayer),
       npcs: this.npcs.info(),
       fares: this.fares.info(),
+      homePumps: this.gas.info(),
       secrets: this.secretsInfo(client),
       books: this.wallet(client).books || [],
       news: this.npcs.newsInfo(),
@@ -3104,6 +3123,7 @@ export class GameRoom {
     }
     this.sendWallet(client);
     this.quests.send(client);
+    this.gas.joined(client);
     if (this.playground.game) this.playground.send(client); // (a game on the square: they can see who's it)
     this.broadcast({ t: 'join', ...publicPlayer(client) }, client);
     this.broadcast({ t: 'chat', system: true, text: `${client.name} joined` });
@@ -3375,6 +3395,14 @@ export class GameRoom {
         }
         return;
       }
+      // Your own gas pump: on your own land, one on each.
+      const pumping = blockId(itemOf(b)) === HOME_PUMP && blockId(itemOf(old)) !== HOME_PUMP;
+      const why = pumping && this.gas.whyNot(client, x, y, z);
+      if (why) {
+        client.send({ t: 'set', x, y, z, b: old });
+        client.send({ t: 'chat', system: true, text: why });
+        return;
+      }
       // The garden: seeds go in grass or dirt (in an empty spot); after that a crop only changes
       // by growing (or being dug up with the hammer).
       const planting = isCrop(b) && !isCrop(old);
@@ -3406,6 +3434,8 @@ export class GameRoom {
         const land = this.guardedLandAt(x, z);
         if (land && !this.welcomeOn(land, client) && !this.slams.some(sl => sl.x === x && sl.z === z)) this.slams.push({ x, y, z, key: land.key, at: Date.now() + 1200 });
       }
+      if (pumping) this.gas.placed(x, y, z);
+      else if (y === 0 && (isRoad(b) || (old && !b))) this.gas.roadBuilt();
       if (y === -1 && b && !old) this.progress(client, 'tunnel', 'fill'); // something put in a hole
       if (blockId(b) === LOG && blockId(old) !== LOG && this.maybePlant(x, y, z)) this.progress(client, 'nature', 'trees');
       this.wilt(x, y, z); // (a flower given a floor)
@@ -3527,7 +3557,7 @@ export class GameRoom {
         const [x, y, z, b] = cells.slice(i, i + 4);
         if (!(inBounds(x, y, z) || this.underground(client, x, y, z)) || !isValidBlock(b)) continue;
         const old = this.get(x, y, z);
-        if (tooFast || !canBuild(this.claims, client.name, x, z) || !this.mayPlace(client, b, old) || (isFlower(b) && !isFlower(old) && !this.flowerOk(x, y, z, b))) {
+        if (tooFast || !canBuild(this.claims, client.name, x, z) || !this.mayPlace(client, b, old) || (isFlower(b) && !isFlower(old) && !this.flowerOk(x, y, z, b)) || (blockId(itemOf(b)) === HOME_PUMP && blockId(itemOf(old)) !== HOME_PUMP)) {
           // Not allowed: put it back the way it was for this player.
           back.push(x, y, z, old);
           if (!tooFast) blocked ??= claimAt(this.claims, x, z);
@@ -3544,6 +3574,7 @@ export class GameRoom {
         applied.push(x, y, z, b);
       }
       if (applied.length) {
+        this.gas.roadBuilt();
         // (Anything in the tunnels is only for Tunnel Diggers to know about.)
         const open = [], secret = [];
         for (let i = 0; i < applied.length; i += 4) (applied[i + 1] < -1 ? secret : open).push(...applied.slice(i, i + 4));
@@ -3660,7 +3691,7 @@ export class GameRoom {
       w.owned.push(item);
       this.sendWallet(client);
       this.onDirty();
-      reply(`🛍️ You bought the ${name}! ${item === 'bodyguards' && !this.homeOf(client) ? 'Plant your Land Flag somewhere and they\'ll guard it!' : SHOP_TOOLS[item]?.got || "It's in your items now (press E, 🎉 Fun tab)."}`);
+      reply(`🛍️ You bought the ${name}! ${item === 'bodyguards' && !this.homeOf(client) ? 'Plant your Land Flag somewhere and they\'ll guard it!' : SHOP_TOOLS[item]?.got || (item === HOME_PUMP && '⛽ ➡️ 🏡🛣️ Put it on your land, by a road (press E, 🌳 Town tab).') || "It's in your items now (press E, 🎉 Fun tab)."}`);
       this.npcs.onBuy(client, item);
       this.progress(client, 'gold', 'shop');
       if (item === 'bodyguards') this.updateGuards();
@@ -3896,7 +3927,7 @@ export class GameRoom {
       const gold = msg.color === 'gold' && this.owns(client, 'goldpaint');
       const color = gold ? 'gold' : typeof msg.color === 'string' && /^#[0-9a-f]{6}$/i.test(msg.color) ? msg.color.toLowerCase() : null;
       if (!v || !color || !this.allow(client, 'carPaint', 4, 6)) return;
-      if (!this.nearVehicle(client, v)) return client.send({ t: 'car_color', id: v.id, color: v.color });
+      if (v.gasTruck || !this.nearVehicle(client, v)) return client.send({ t: 'car_color', id: v.id, color: v.color });
       if (v.key && v.key !== nameKey(client.name)) {
         client.send({ t: 'car_color', id: v.id, color: v.color });
         return client.send({ t: 'chat', system: true, text: `🔑 That's ${possessive(v.owner)} ${VEHICLES[v.kind].name}: only ${v.owner} can paint it.` });
@@ -3989,13 +4020,24 @@ export class GameRoom {
     // afford, if you can't afford a whole tank), or buy a gas can to carry to one that's run dry.
     pump(client, { x, y, z, id, can, rack }) {
       if (!this.allow(client, 'pump', 1, 3) || ![x, y, z].every(Number.isInteger)) return;
-      if (blockId(itemOf(this.get(x, y, z))) !== GAS_PUMP) return;
+      const own = this.gas.pumpAt(x, y, z); // (a pump at somebody's home: free, while there's gas in it)
+      if (!own && blockId(itemOf(this.get(x, y, z))) !== GAS_PUMP) return;
       const reply = text => client.send({ t: 'chat', system: true, text });
       if (Math.hypot(client.pos[0] - x - 0.5, client.pos[2] - z - 0.5) > 6) return reply('⛽ Walk up to the pump first.');
       const w = this.wallet(client);
       const half = this.perk(client, 'mechanic'); // (the Mechanic Crew: gas costs half)
       const canPrice = half ? Math.ceil(GAS_CAN_PRICE / 2) : GAS_CAN_PRICE;
+      if (own && (rack || !this.gas.mayUse(client, own))) return reply('⛽🔒');
       if (rack) return this.cargo.fillRack(client, id, [x, y, z], half);
+      if (own && own.fuel < (can ? GAS_CAN : 0.01)) return reply('⛽ Empty! 🚛⏳ Wait for the gas truck.');
+      if (can && own) {
+        if (w.can) return reply('⛽ You\'re already carrying a gas can!');
+        own.fuel -= GAS_CAN;
+        w.can = 1;
+        this.sendWallet(client);
+        this.gas.tell();
+        return client.send({ t: 'gas_can', got: true });
+      }
       if (can) {
         if (w.can) return reply('⛽ You\'re already carrying a gas can! Take it to your vehicle and right-click the vehicle to pour it in.');
         if (w.coins < canPrice) return reply(`🪙 A gas can costs ${canPrice} coins, and you have ${w.coins}. Find more coins around town!`);
@@ -4013,6 +4055,17 @@ export class GameRoom {
       if (v.driver && v.driver !== client.id) return reply(`⛽ Someone's driving that ${name}.`);
       if (v.key && v.key !== nameKey(client.name)) return reply(`🔑 That's ${possessive(v.owner)} ${name}: only ${v.owner} can fill it up.`);
       if (v.fuel >= 0.995) return reply(`⛽ The ${name}'s tank is already full!`);
+      if (own) {
+        const amount = Math.min(1 - v.fuel, own.fuel);
+        own.fuel -= amount;
+        v.fuel += amount;
+        this.progress(client, 'mechanic', 'fuel');
+        v.idleAt = Date.now();
+        this.broadcast({ t: 'car_fuel', id: v.id, fuel: round3(v.fuel), filled: client.id });
+        this.gas.tell();
+        if (own.fuel < 0.01) reply('⛽ That was the last of it! 🚛⏳ The gas truck will bring more.');
+        return;
+      }
       const price = fillPrice(v.fuel, half);
       if (w.coins <= 0) return reply(`🪙 Filling up costs ${price} coins, and you don't have any. Find some coins around town!`);
       const paid = Math.min(price, w.coins);
@@ -5534,6 +5587,7 @@ export class GameRoom {
     if (this.clients.size) {
       this.playground.update(dt);
       this.cargo.carry();
+      this.gas.update(dt);
       this.npcs.update(dt);
     }
 

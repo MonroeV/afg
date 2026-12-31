@@ -142,3 +142,21 @@ export function buildOuterLands({ get, set, canUse, canPave = canUse }) {
   return { signs, areas, count, loop: { northX, eastZ } };
 }
 
+
+// Where the world was made bigger (twice), the roads out of town stopped two blocks short of the
+// new ones: a strip of grass right across the road. Paved since v1.43 (the gas trucks only go by
+// road), in the same pattern as the rest. Only empty ground that canUse(x, z) allows.
+const SEAMS = [['x', FAR_ROADS.west, -226], ['x', FAR_ROADS.east, 224], ['z', FAR_ROADS.south, 224]]; // [axis, the line it runs along, the first of the two rows]
+export function paveSeams({ get, set, canUse }) {
+  let n = 0;
+  for (const [axis, c, from] of SEAMS)
+    for (let a = from; a < from + 2; a++)
+      for (let o = -3; o <= 3; o++) {
+        const [x, z] = axis === 'x' ? [a, c + o] : [c + o, a];
+        if (!canUse(x, z) || get(x, 0, z) || get(x, 1, z)) continue;
+        const dash = o === 0 && ((a % 6) + 6) % 6 < 3;
+        set(x, 0, z, Math.abs(o) === 3 ? B.sidewalk : dash ? (axis === 'x' ? 55 : 23) : B.road);
+        n++;
+      }
+  return n;
+}

@@ -377,6 +377,20 @@ customize your character, drive cars, build anything and play with friends.
     the bottom.
     - A click, a tap or Space goes on to the next line; ⏭ (or Esc) skips the scene. You stand
       still while it's on, and only you see it.
+- **🚛 Gas trucks, and your own gas pump** (since v1.43):
+  - **Gas trucks** drive the roads all day, one from each gas station: to people's pumps at home
+    first, then past a couple of places in town, and back. They stop (and honk) for anyone in the
+    road. See them on the map: 🚛.
+  - **Home Gas Pump** (120 🪙 at the Luxe Store): put it on your own land, home or vacation, one on
+    each. Gas from it is **free**, for you and the guests on your bodyguards' list. It holds three
+    full tanks; look at it to see how much is left. It starts empty, and once it runs dry it's
+    empty till the truck's next round.
+  - **It needs a road** 🛣️: the truck only drives on road (two blocks wide or more, three is
+    better), and stops within 7 blocks of the pump. If it can't get there you're told, with an arrow
+    and a beam of light where the road stops. Build or mend the road and it comes straight over.
+    You're told again when you next join if it still can't.
+  - Three roads out of town had a two-block gap of grass across them (west, east and south): they're
+    paved now, in saved worlds too (only empty ground nobody owns). Save version 66.
 - **🏡 More land, your own Chinook, and fairer picture cards** (since v1.42):
   - **More Land** (150 🪙 at the Luxe Store): your home land can be 6 blocks longer each way, up to
     5 times: 18 × 18, then 24, 30, 36, 42 and 48 × 48. To make your land bigger, click a corner on
@@ -1924,6 +1938,7 @@ public/
     minimap.js         The map in the corner, and the big map (M)
     secretsui.js       The ✨ over secret spots you haven't found
     libraryui.js       The library's books: the shelf, checking out, and reading them
+    gaspumps.js        Your own gas pump: how full it is, news from the gas truck, the trucks on the map
     chinookui.js       The Chinook's panel (G): family, vehicles out of the hold, gas cans
     radar.js           The Nighthawk's radar: other aircraft around you
     passengers.js      Passenger jobs on screen: 🤒/🙋 markers, the 📍 where to go, the map marks
@@ -1959,6 +1974,7 @@ public/
       elevator.js      Elevators: their shafts, where they stop, their doors and floor names
       secretbase.js    The Secret Agency's base, its TOP SECRET files, who may be inside, and the secret hangar under it
       fuel.js          Gas, mud, the gas stations and their car washes
+      gastrucks.js     The gas trucks (finding the way by road, their rounds) and people's own gas pumps
       clubs.js         The clubs: their leaders, tasks and prizes
       underground.js   Under the ground: holes, and the Tunnel Diggers' secret tunnels
       toys.js          Building designs: Little Kid Mode's builds (left click: buildings, right click: toys) and the blueprints

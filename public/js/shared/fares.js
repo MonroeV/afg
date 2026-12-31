@@ -110,7 +110,7 @@ export class Fares {
     const now = Date.now();
     if (n.actionT > 0) return;
     const c = players.find(p => Math.hypot(p.pos[0] - n.pos[0], p.pos[2] - n.pos[2]) < 30);
-    const v = [...this.room.vehicles.values()].find(v => v.driver && Math.hypot(v.x - n.pos[0], v.z - n.pos[2]) < 30);
+    const v = [...this.room.vehicles.values()].find(v => v.driver && !v.npc && Math.hypot(v.x - n.pos[0], v.z - n.pos[2]) < 30);
     const who = v ? [v.x, v.z] : c ? [c.pos[0], c.pos[2]] : null;
     if (!who || now - (n.wavedAt || 0) < 4 * SECOND) return;
     n.wavedAt = now;
@@ -144,7 +144,7 @@ export class Fares {
   waiting(f) {
     const [x, , z] = f.npc.pos;
     for (const v of this.room.vehicles.values()) {
-      if (!v.driver || v.fare || Math.abs(v.speed || 0) > 1.5) continue;
+      if (!v.driver || v.npc || v.fare || Math.abs(v.speed || 0) > 1.5) continue;
       if (Math.hypot(v.x - x, v.z - z) > PICKUP || Math.abs(v.y - f.npc.pos[1]) > 4) continue;
       if (!canCarry(f.kind, v.kind)) {
         // (The wrong kind of vehicle: say what they need, now and then.)

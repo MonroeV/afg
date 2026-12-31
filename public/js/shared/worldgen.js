@@ -35,7 +35,7 @@ import { buildDealership, townCarsToKeep } from './dealership.js';
 import { findHomes } from './residents.js';
 import { buildWeatherStation } from './weather.js';
 import { buildBuildPark } from './buildpark.js';
-import { buildOuterLands, ringRoads, RING } from './outerlands.js';
+import { buildOuterLands, paveSeams, ringRoads, RING } from './outerlands.js';
 
 const B = {
   grass: 1, dirt: 2, stone: 3, cobble: 4, brick: 5, planks: 6, log: 7, leaves: 8, glass: 9,
@@ -727,6 +727,8 @@ export function generateWorld(seed = 2024) {
   for (const c of cars.filter(c => c.kind !== 'car' || c.dealer || keep.has(c))) {
     if (placed.every(o => Math.hypot(o.x - c.x, o.z - c.z) > 5)) placed.push(c);
   }
+
+  paveSeams({ get: getB, set: put, canUse: () => true });
 
   const blocks = [];
   for (const [k, v] of map) {

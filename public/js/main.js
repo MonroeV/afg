@@ -95,6 +95,7 @@ import { Elevators } from './elevator.js';
 import { liftDoors } from './shared/elevator.js';
 import { SecretAgency } from './spy.js';
 import { Weather } from './weather.js';
+import { GasPumps } from './gaspumps.js';
 import { usesFuel, fillPrice, GAS_CAN_PRICE, PUMP_REACH } from './shared/fuel.js';
 import { TURBO, MAGNET } from './shared/clubs.js';
 import { isTunnelY, earthAt, setSubway } from './shared/underground.js';
@@ -1015,6 +1016,7 @@ function startGame(welcome, resume = false) {
   landmarks = welcome.landmarks || [];
   minimap.setPlaces(landmarks);
   passengers?.setFares(welcome.fares);
+  gasPumps.set(welcome.homePumps);
   setAlong(0); // (they went home if we were cut off)
   secretSpots?.set(welcome.secrets);
   hud.books = welcome.books || [];
@@ -1855,6 +1857,18 @@ net.on('gas_can', () => {
   hud.toast('⛽ You got a gas can! Carry it to your vehicle and right-click the vehicle to pour it in.');
 });
 
+// The pumps people have at home, and the trucks that fill them (gaspumps.js).
+const gasPumps = new GasPumps({
+  sounds,
+  toast: text => hud.toast(text),
+  chat: text => hud.addChat({ system: true, text }),
+  guide: spot => findSpot(spot),
+  forget: () => findingSpot && stopFinding(),
+  words: (x, z) => wordsTo(x, z),
+});
+net.on('home_pumps', ({ list }) => gasPumps.set(list));
+net.on('gas_note', msg => gasPumps.note(msg));
+
 // Where the nearest gas station is from here, in words (" 120 blocks north-east").
 function nearestGas(from = player.pos) {
   let best = null, bestD = Infinity;
@@ -1902,6 +1916,14 @@ function usePump(x, y, z) {
     if (c.aboard || !usesFuel(c.kind) || (c.driver && c.driver !== myId) || (c.owner && nameKey(c.owner) !== me)) continue;
     const d = Math.hypot(c.pos.x - x - 0.5, c.pos.z - z - 0.5);
     if (d < bestD && d < PUMP_REACH + (c.spec.cans ? 5 : 0)) [best, bestD] = [c, d];
+  }
+  // Your own pump at home: free, while there's gas in it.
+  const own = gasPumps.at(x, y, z);
+  if (own) {
+    if (own.fuel < 0.01) return hud.toast(own.stuck ? '⛽ 0 · 🚛❌ 🛣️🔨' : '⛽ 0 · 🚛⏳');
+    if (best && best.fuel < 0.995) return net.send({ t: 'pump', x, y, z, id: best.id });
+    if (carryingCan || own.fuel < 0.25) return hud.toast(`${gasPumps.gauge(own)} · 🚗 ➡️ ⛽`);
+    return ask('⛽ 🏡', `${gasPumps.gauge(own)} A gas can to carry (a quarter of a tank)?`, '⛽ 🆓', '✕', () => net.send({ t: 'pump', x, y, z, can: true }));
   }
   // (The Chinook, all filled up: cans for its rack, to take places.)
   if (best?.spec.cans && best.fuel >= 0.995 && best.cans < best.spec.cans && !carryingCan) {
@@ -3278,6 +3300,8 @@ findRow.dataset.row = 'find';
 findRow.innerHTML = '<span class="todo-icon">🔑</span><span class="todo-body"><span class="todo-what"></span>'
   + '<span class="todo-sub"><span class="todo-arrow">⬆</span><span class="todo-far"></span></span></span>'
   + '<button class="todo-quit" title="Stop showing the way">✕</button>';
+const findIcon = findRow.querySelector('.todo-icon');
+let findingSpot = null; // (or a spot, not a vehicle: { x, z, icon, what })
 const [findArrow, findFar] = ['.todo-arrow', '.todo-far'].map(sel => findRow.querySelector(sel));
 findRow.querySelector('.todo-quit').addEventListener('click', () => stopFinding());
 $('todo').append(findRow);
@@ -3289,17 +3313,36 @@ function findVehicle(id, bought = false) {
   const car = cars.list.get(id);
   if (!car) return;
   finding = id;
+  findingSpot = null;
+  findIcon.textContent = '🔑';
   findRow.querySelector('.todo-what').textContent = `Find your ${bought ? 'new ' : ''}${car.spec.name}`;
   findRow.classList.remove('hidden');
   showTodo();
 }
+// The same, to a spot (where the road to your gas pump stops).
+function findSpot(spot) {
+  finding = null;
+  findingSpot = spot;
+  findIcon.textContent = spot.icon;
+  findRow.querySelector('.todo-what').textContent = spot.what;
+  findRow.classList.remove('hidden');
+  showTodo();
+}
 function stopFinding() {
+  findingSpot = null;
   finding = null;
   findBeam.visible = false;
   findRow.classList.add('hidden');
   showTodo();
 }
 function updateFinding() {
+  if (findingSpot) {
+    // (It stays till the road's built, or ✕: the beam just gets out of the way.)
+    const d = pointTo(findArrow, findFar, findingSpot.x, findingSpot.z, player, camera, 5);
+    findBeam.visible = d > 6;
+    findBeam.position.set(findingSpot.x, 0, findingSpot.z);
+    return;
+  }
   if (finding === null) return;
   const car = cars.list.get(finding);
   if (!car || myCar === car) return stopFinding();
@@ -8148,6 +8191,7 @@ function frame(timestamp) {
       else if (def?.spy && !agency.clear) hint = '🔒 TOP SECRET: agents only';
       else if (def?.spy) hint = { cams: '📹 Right-click: spy cameras (watch anyone!)', radar: '📡 Right-click: the radar (where is everybody?)', drone: '🚁 Right-click to fly the drone', button: '🔴 DO NOT PRESS (right-click)', goggles: hud.hasGear(GOGGLES) ? '🥽 Right-click to put your goggles on or off' : '🥽 Right-click to take night-vision goggles' }[def.spy];
       else if (def?.skiRack && !tool) hint = hud.wearing(SKIS) ? '🎿 Right-click to put your skis back' : hud.hasGear(SKIS) ? '🎿 Right-click to put your skis on' : '🎿 Right-click to take a pair of skis';
+      else if (def?.homePump) hint = gasPumps.hint(...hit.block);
       else if (def?.gasPump) hint = `⛽ Right-click to fill up a vehicle parked here (or buy a gas can)`;
       else if (def?.carWash) hint = '🧽 The car wash: drive through it slowly to wash your vehicle';
       else if (def?.seat && !tool) hint = '🛋️ Right-click to sit down';
@@ -8451,6 +8495,7 @@ function frame(timestamp) {
     passengers.update(dt, myCar, time);
     airRadar.update(dt, myCar?.spec.stealth && myCar.pos.y > 0 ? myCar : null, cars.list.values());
     secretSpots?.update(dt, camera.position);
+    gasPumps.update(dt, cars, minimap);
     minimap.update(dt, myCar ? myCar.pos : player.pos, Math.atan2(mapLook.x, -mapLook.z), avatars.list);
     tvs.sync(structures);
     const phase = sky.phase;
