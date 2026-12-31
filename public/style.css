@@ -1113,6 +1113,7 @@ body.touch .todo-sub { font-size: 11px; }
 .bld-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
 .bld-row > span { width: 26px; font-size: 18px; }
 .bld-row button { width: auto; margin: 0; }
+.bld-row .bld-chip:disabled { opacity: 0.35; cursor: default; }
 .bld-row .bld-chip { padding: 5px 10px; font-size: 14px; }
 .bld-row .bld-swatch { width: 24px; height: 24px; padding: 0; border-radius: 6px; box-shadow: none; }
 .bld-look { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 20px; }

@@ -390,7 +390,8 @@ customize your character, drive cars, build anything and play with friends.
     cinemas, game rooms… and you can always walk to all of it.
   - Choose the size (S, M, L; a few start at M), the floors, what the walls and the trim are made
     of, the color of the lights, and furniture or not. A picture shows just what you'll get: slide
-    **✂️** down to take the top off and look inside.
+    **✂️** down to take the top off and look inside. ➖ and ➕ go grey at the fewest and
+    the most floors (since v1.46.1: before, going past them froze the other choices).
   - A building from an older version that's half done carries on just as it was.
   - **💥 Take It Down** (since v1.46), first in the list: they only take things down. Click one
     corner, then the opposite one (up to 48 × 48, on your own land): everything in the orange box

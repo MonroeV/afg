@@ -205,8 +205,9 @@ export class BuilderUI {
     }
     if (this.plan === CLEAR) return el.append(plans, this.clearSide());
     const o = this.opts(), p = PLANS[this.plan], plan = drawPlan(this.plan, o);
+    // (Into the choices as they are now: `o` is out of date after a click that changed nothing.)
     const pick = (k, v) => () => {
-      o[k] = v;
+      this.opts()[k] = v;
       this.sounds.click();
       this.render();
     };
@@ -220,7 +221,10 @@ export class BuilderUI {
     if (p.floors) {
       const [lo, hi, , step = 1] = p.floors, count = document.createElement('b');
       count.textContent = o.floors;
-      side.append(this.chips('🏢', [button('➖', false, pick('floors', Math.max(lo, o.floors - step))), count, button('➕', false, pick('floors', Math.min(hi, o.floors + step)))]));
+      const less = button('➖', false, pick('floors', Math.max(lo, o.floors - step))), more = button('➕', false, pick('floors', Math.min(hi, o.floors + step)));
+      less.disabled = o.floors <= lo;
+      more.disabled = o.floors >= hi;
+      side.append(this.chips('🏢', [less, count, more]));
     }
     const colors = Object.assign([...this.colors()], SHINY), swatch = (k, id) => {
       const b = button('', o[k] === id, pick(k, id), id ? BLOCKS[id].name : 'As it is');
