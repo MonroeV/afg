@@ -1810,8 +1810,11 @@ right level for your computer by itself:
   shows 🐢 ➡️ ⚡ and the new level, and remembers it for next time. Since v0.89 that's about 13 to
   18 seconds into the game, then every 10 to 15 seconds while it's still struggling (before, it
   waited at least 45 seconds). One long pause (a big build appearing) doesn't count: only a game
-  that's slow all the time. It never turns them up by itself; pick **Auto** again in the menu to
-  have it check afresh.
+  that's slow all the time. Since v1.57 it turns them back up too, one
+  step at a time, after a minute of running smoothly with plenty of time to spare in each frame, as
+  far as this computer looks able for. If the game slows down in the two minutes after that, it goes
+  back, and leaves that level alone for a day. Pick **Auto** again in the menu to start over. (Before
+  v1.57, leaving the game alone for a few minutes took any computer down to Lowest by mistake.)
 
 The levels: **High** has live reflections, glow and soft shadows; **Medium** has cheaper versions;
 **Low** turns them off and you see a little less far; **Lowest (slow computers)** goes further:

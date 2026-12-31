@@ -8,6 +8,7 @@ export const LEVEL_NAMES = { lowest: 'Lowest', low: 'Low', medium: 'Medium', hig
 const rank = level => Math.max(0, LEVELS.indexOf(level));
 export const lowerOf = (a, b) => LEVELS[Math.min(rank(a), rank(b))];
 export const stepDown = level => LEVELS[Math.max(0, rank(level) - 1)];
+export const stepUp = level => LEVELS[Math.min(LEVELS.length - 1, rank(level) + 1)];
 
 // No real graphics chip at all: the computer's processor draws everything (very slow).
 const SOFTWARE = /swiftshader|llvmpipe|softpipe|software|basic render|mesa offscreen/i;
@@ -43,4 +44,42 @@ export function gpuName() {
 export function detectPower(touch = false) {
   const gpu = gpuName();
   return { gpu, level: levelFor({ gpu, cores: navigator.hardwareConcurrency, memory: navigator.deviceMemory, touch }) };
+}
+
+// ---------- Auto: down when it's struggling, back up when there's room to spare (since v1.57) ----------
+// main.js counts the frames, and hands over each 5 seconds of playing.
+const CALM = 12; // (windows in a row, a minute, running smoothly with time to spare: try a level up)
+const TRIAL = 24; // (windows: slowing down this soon after going up means that level's too much)
+const DAY = 24 * 3600 * 1000;
+export class AutoLevel {
+  constructor() {
+    this.reset();
+  }
+
+  reset() {
+    this.slow = this.calm = this.trial = 0;
+  }
+
+  // rate: frames a second; typical: how long most frames took (ms); busy: how much of each frame's
+  // time the game was working (0 to 1); at30: the frame rate's set to 30; level: now; max: what this
+  // computer looks able for; tooMuch: { level, until }, one that didn't work out, or null.
+  // Returns { level, tooMuch } to change to, or null: stay.
+  next({ rate, typical, busy, at30, level, max, tooMuch, now }) {
+    const trying = this.trial > 0;
+    if (trying) this.trial--;
+    const struggling = typical > 1000 / (at30 ? 12 : 15);
+    // (Just gone up: it has to stay nearly as smooth as it was.)
+    this.slow = rate < (trying ? (at30 ? 24 : 42) : at30 ? 20 : 24) ? this.slow + 1 : 0;
+    if (struggling || this.slow >= 2) {
+      this.reset();
+      if (level === LEVELS[0]) return null;
+      return { level: stepDown(level), tooMuch: trying ? { level, until: now + DAY } : tooMuch };
+    }
+    this.calm = rate >= (at30 ? 27 : 48) && busy < 0.5 ? this.calm + 1 : 0;
+    const up = stepUp(level);
+    if (this.calm < CALM || rank(level) >= rank(max) || (tooMuch && now < tooMuch.until && rank(up) >= rank(tooMuch.level))) return null;
+    this.reset();
+    this.trial = TRIAL;
+    return { level: up, tooMuch };
+  }
 }
