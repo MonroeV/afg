@@ -338,7 +338,7 @@ const mapLook = new THREE.Vector3();
 const landView = new LandView(scene);
 const sounds = new Sounds();
 sounds.volume = settings.volume;
-const voices = new Voices(sounds, settings, power.level !== 'lowest'); // (people talking out loud)
+const voices = new Voices(sounds, settings); // (people talking out loud)
 
 // ---------- Game state ----------
 

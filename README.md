@@ -331,9 +331,9 @@ customize your character, drive cars, build anything and play with friends.
   bodyguards… Walk up to somebody and you hear them, louder the closer you are, two at a time at
   most. There are 13 voices, made with VoiceStudio. Nobody's name is ever said, and requests that are
   different every time ("I'd love a Fence!") are only in the speech bubble.
-  - **Only on computers that can manage it.** Not on the Lowest graphics setting, on weak computers,
-    on slow or data-saving connections, or with the sound off, and they take a break for 20 seconds
-    whenever the game drops below about 21 frames a second. Then it's speech bubbles, as before.
+  - **Only on computers that can manage it.** They take a break for 20 seconds whenever
+    the game drops below about 21 frames a second, and they're off on slow or data-saving connections
+    or with the sound off. The graphics setting doesn't matter (since v1.55: Lowest had none before). Then it's speech bubbles, as before.
     Turn them off in ⚙️ Settings: 🗣️ Voices, which also says if they're on ✅ or what's stopping
     them. (Before v1.54, a game running at 30 frames a second counted as too slow by mistake.)
   - **Hardly any work for the Raspberry Pi.** Each line is a file of about 10 KB, sent once to each

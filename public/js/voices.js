@@ -3,8 +3,9 @@
 // ever sends each one once to each computer, straight from the disk: it does no work for them, and
 // doesn't know who says what (shared/voicecast.js matches the words to the recording, here).
 //
-// They're only for a computer that can manage it: `on` is false on the Lowest graphics setting, on
-// a slow or data-saving connection, with the sound off, or while the game's running slowly. Then
+// They're only for a computer that can manage it: `on` is false while the game's running slowly, on
+// a slow or data-saving connection, or with the sound off. (Whatever the graphics setting, since
+// v1.55: a fast computer can be on Lowest, and playing a sound is no work for the graphics.) Then
 // it's speech bubbles, just as before. The browser unpacks each recording off to the side, so
 // playing them doesn't hold up a frame.
 import { asset } from './assets.js';
@@ -17,11 +18,10 @@ const KEEP = 36; // recordings kept unpacked, ready to play again
 const SLOW = 1000 / 21, REST = 20000; // (frames slower than this, on average: no voices for a while)
 
 export class Voices {
-  // settings: { voices: 'auto' or 'off', quality }; canDo: is this computer up to it at all?
-  constructor(sounds, settings, canDo) {
+  // settings: { voices: 'auto' or 'off' }
+  constructor(sounds, settings) {
     this.sounds = sounds;
     this.settings = settings;
-    this.canDo = canDo;
     this.list = null; // Set of `${voice}/${clip}` (null: not fetched yet)
     this.buffers = new Map(); // file -> AudioBuffer, in the order they were last used
     this.coming = new Map(); // file -> what to do when it's here
@@ -42,7 +42,6 @@ export class Voices {
   // What's stopping them ('': nothing). Shown in the settings.
   get why() {
     const net = navigator.connection;
-    if (!this.canDo || this.settings.quality === 'lowest') return '🐢 (not on this computer)';
     if (!(this.sounds.volume > 0)) return '🔇';
     if (net?.saveData || /2g/.test(net?.effectiveType || '')) return '📶 (slow internet)';
     return performance.now() > this.restTill ? '' : '🐢⏳';
