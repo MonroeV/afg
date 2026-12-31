@@ -103,6 +103,8 @@ import { TURBO, MAGNET } from './shared/clubs.js';
 import { isTunnelY, earthAt, setSubway } from './shared/underground.js';
 import { hangarCells } from './shared/secretbase.js';
 import { BadgeBook } from './badges.js';
+import { Voices } from './voices.js';
+import { voiceOf, CHURCH_CAST } from './shared/voicecast.js';
 import { detectPower, lowerOf, stepDown, LEVELS, LEVEL_NAMES } from './power.js';
 import { HOLIDAYS } from './shared/holidays.js';
 import { Lunchbox } from './lunchbox.js';
@@ -120,7 +122,7 @@ const BED = 64;
 
 // ---------- Saved settings ----------
 
-const settings = { name: '', look: null, sensitivity: 1, volume: 0.4, nightLight: 0.5, quality: 'high', fps: 60, paint: 1, customColor: '#ff9ec7', hotbar: DEFAULT_HOTBAR.slice() };
+const settings = { name: '', look: null, sensitivity: 1, volume: 0.4, nightLight: 0.5, quality: 'high', voices: 'auto', fps: 60, paint: 1, customColor: '#ff9ec7', hotbar: DEFAULT_HOTBAR.slice() };
 let savedSettings = {};
 try {
   savedSettings = JSON.parse(localStorage.getItem('buildzone') || '{}') || {};
@@ -336,6 +338,7 @@ const mapLook = new THREE.Vector3();
 const landView = new LandView(scene);
 const sounds = new Sounds();
 sounds.volume = settings.volume;
+const voices = new Voices(sounds, settings, power.level !== 'lowest'); // (people talking out loud)
 
 // ---------- Game state ----------
 
@@ -634,6 +637,7 @@ async function load() {
   $('fov').value = settings.fov;
   showQuality();
   $('fps').value = String(settings.fps);
+  $('voices').value = settings.voices;
   $('loading').classList.add('hidden');
   $('join-form').classList.remove('hidden');
   if (!IS_TOUCH) $('name').focus();
@@ -1003,6 +1007,7 @@ function startGame(welcome, resume = false) {
   for (const p of welcome.players) avatars.add(p);
   for (const n of welcome.npcs || []) {
     const a = new Avatar(scene, { id: n.id, name: n.name, look: n.look });
+    a.voice = voiceOf(n.id, n.look);
     a.holdMic = n.id === REPORTER;
     npcs.set(n.id, a);
   }
@@ -1175,11 +1180,14 @@ net.on('states', ({ list, cars: carStates, npcs: npcStates, ts }) => {
 });
 net.on('news', ({ place, guest }) => Object.assign(news, { on: true, place, guest, caption: '', cut: true }));
 net.on('zoo_hungry', () => hud.toast('🍱❓ ➡ 🛒'));
+const playerNames = () => [settings.name, ...[...avatars.list.values()].map(a => a.name)]; // (nobody's name is recorded)
 net.on('npc_say', ({ id, text, voice }) => {
   const a = npcs.get(id);
   if (!a) return;
   a.say(text);
-  if (voice && a.pos.distanceTo(player.pos) < 24) guardVoices.play(voice); // (a bodyguard's line, out loud: guardlines.js)
+  const far = a.pos.distanceTo(player.pos);
+  if (voice && far < 24) guardVoices.play(voice); // (a bodyguard's line, out loud: guardlines.js)
+  else if (far < 15) voices.say(id, text, far, { voice: a.voice, names: playerNames() });
   if (id === REPORTER) Object.assign(news, { on: true, caption: text, captionT: timer.getElapsed() });
   // (Skye, the reporter: only in your chat when you're close by. Since v0.81.)
   if (a.pos.distanceTo(player.pos) < (id === REPORTER ? 10 : 16)) hud.addChat({ name: a.name, color: '#ffd54f', text });
@@ -1257,7 +1265,11 @@ net.on('npcs', ({ list }) => {
     a.dispose();
     npcs.delete(id);
   }
-  for (const n of list) if (!npcs.has(n.id)) npcs.set(n.id, new Avatar(scene, { id: n.id, name: n.name, look: n.look }));
+  for (const n of list) if (!npcs.has(n.id)) {
+    const a = new Avatar(scene, { id: n.id, name: n.name, look: n.look });
+    a.voice = voiceOf(n.id, n.look);
+    npcs.set(n.id, a);
+  }
 });
 net.on('guests_open', ({ guests, skye, visit }) => !toddler.on && openGuestList(guests, skye, visit));
 // A TOP SECRET file (and maybe Top Secret clearance).
@@ -1429,7 +1441,7 @@ net.on('golf_round', msg => golfUI.round(msg));
 net.on('rocket', msg => rocketUI.setState(msg));
 // The airline to Paradise Island (airlineui.js, shared/airline.js).
 airlineUI = new AirlineUI({
-  scene, sounds, effects, net, hud: lateHud, me: () => ({ name: settings.name, look: settings.look }),
+  scene, sounds, voices, effects, net, hud: lateHud, me: () => ({ name: settings.name, look: settings.look }),
   arrived: ([x, y, z, yaw]) => {
     player.pos.set(x, y, z);
     player.vel.set(0, 0, 0);
@@ -2290,6 +2302,10 @@ $('quality').addEventListener('change', e => {
   }
   saveSettings();
   applyQuality();
+});
+$('voices').addEventListener('change', e => {
+  settings.voices = e.target.value;
+  saveSettings();
 });
 $('fps').addEventListener('change', e => {
   settings.fps = Number(e.target.value);
@@ -7830,7 +7846,7 @@ function updateFiesta(dt) {
 
 // Sunday at the church: the meeting (everyone sees the same one), and a hello as you come in.
 function updateChurch(dt, time) {
-  churchMeeting ??= new ChurchMeeting({ scene, sounds, effects, onGift: i => net.send({ t: 'church_gift', i }) });
+  churchMeeting ??= new ChurchMeeting({ scene, sounds, effects, say: (who, text, pos) => voices.say(`church-${who}`, text, pos.distanceTo(player.pos), { voice: CHURCH_CAST[who] }), onGift: i => net.send({ t: 'church_gift', i }) });
   churchMeeting.update(dt, time, { place: churchPlace, day: worldDay, now: sky.time, camera: camera.position, player: player.pos });
   const c = churchPlace?.chapel, p = player.pos, m = c && meetingAt(worldDay, sky.time);
   const key = m ? `${worldDay}:${m.meeting.key}` : '';
@@ -8059,11 +8075,12 @@ function frame(timestamp) {
   // screens at a steady 60, and never tries to catch up on frames that were skipped.
   const rate = frameRateNow();
   if (!rate) return;
-  const interval = 1000 / rate;
+  const interval = 1000 / rate, since = timestamp - lastFrame;
   if (timestamp - lastFrame < interval - 2) return;
   lastFrame = Math.max(lastFrame + interval, timestamp - interval);
   frameCount++;
   watchSpeed(timestamp);
+  if (rate >= 30) voices.frame(since);
   timer.update(timestamp);
   const dt = Math.min(timer.getDelta(), 0.05);
   const time = timer.getElapsed();
@@ -8842,7 +8859,7 @@ window.buildzone = {
   requestEnter: car => requestEnter(car),
   teleport: () => teleport(),
   gameNow: () => gameTime(worldDay, sky.time),
-  scene, camera, sky, net, avatars, renderer, fireworks, effects, glow, reflections, view, sounds,
+  voices, scene, camera, sky, net, avatars, renderer, fireworks, effects, glow, reflections, view, sounds,
   get world() { return world; },
   get player() { return player; },
   get cars() { return cars; },

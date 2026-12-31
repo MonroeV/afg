@@ -9,6 +9,7 @@
 import fs from 'fs';
 import zlib from 'zlib';
 import { GameRoom, SAVE_VERSION } from '../public/js/shared/game.js';
+import { findClip, voiceOf } from '../public/js/shared/voicecast.js';
 import { terminalLayers } from '../public/js/shared/isle.js';
 
 const problems = [];
@@ -83,6 +84,13 @@ if (fs.existsSync(file)) {
   else terminals(r, 'data/world.json');
   console.log(`data/world.json: version ${data.version} -> ${SAVE_VERSION}, ${JSON.stringify(counts(r))}`);
 }
+
+// People talking out loud: every recording on the list is there, and a hello finds its own.
+const { clips } = JSON.parse(fs.readFileSync(new URL('../public/sounds/people/list.json', import.meta.url)));
+const spoken = new Set(Object.entries(clips).flatMap(([v, all]) => all.map(c => `${v}/${c}`)));
+for (const f of spoken) if (!fs.existsSync(new URL(`../public/sounds/people/${f}.m4a`, import.meta.url))) problems.push(`no recording ${f}`);
+if (!findClip(f => spoken.has(f), voiceOf(-1), 'Hi Zed! Welcome to the Luxe Store! ✨', ['Zed'])) problems.push('Penny has lost her voice');
+console.log(`voices: ${spoken.size} recordings`);
 
 if (problems.length) {
   console.log(`PROBLEMS (${problems.length}):\n  ${[...new Set(problems)].slice(0, 20).join('\n  ')}`);

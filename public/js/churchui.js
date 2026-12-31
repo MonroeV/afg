@@ -83,8 +83,8 @@ function giftModel(color) {
 const GIFT_COLORS = [0xe53935, 0x1e88e5, 0x43a047, 0x8e24aa, 0xfb8c00, 0x00acc1, 0xd81b60, 0x3949ab];
 
 export class ChurchMeeting {
-  constructor({ scene, sounds, effects, onGift = () => {} }) {
-    Object.assign(this, { scene, sounds, effects, onGift });
+  constructor({ scene, sounds, effects, onGift = () => {}, say = () => {} }) {
+    Object.assign(this, { scene, sounds, effects, onGift, say });
     this.people = null; // { leaders: { bishop, … }, members: [...] }
     this.key = null; // (which meeting: the day and its key)
     this.said = -2; // (which line of the program we've shown)
@@ -158,7 +158,10 @@ export class ChurchMeeting {
     // Say each line as it comes.
     if (m.i !== this.said) {
       this.said = m.i;
-      if (speaking && m.line) leaders[speaking].say(m.line, m.part === 'prayer' ? 9 : 7.5);
+      if (speaking && m.line) {
+        leaders[speaking].say(m.line, m.part === 'prayer' ? 9 : 7.5);
+        this.say(speaking, m.line, leaders[speaking].pos); // (out loud: voices.js)
+      }
     }
     this.updateGifts(dt, time, place, day, m, player);
     // Singing (music notes over the members), and the organ.

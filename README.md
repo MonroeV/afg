@@ -326,6 +326,20 @@ customize your character, drive cars, build anything and play with friends.
   (walls hide it: you have to go looking). Each player finds each one once (`shared/secrets.js`,
   `secretsui.js`). Since v1.1 there are two more on Misty Mountain: its snowy peak, and the cave
   behind the waterfall.
+- **🗣️ Everybody talks out loud** (since v1.53): the shopkeepers, the mayor, the kids, the zookeeper,
+  the king and queen, Skye's news (and all her jokes and riddles), the church meetings, the
+  bodyguards… Walk up to somebody and you hear them, louder the closer you are, two at a time at
+  most. There are 13 voices, made with VoiceStudio. Nobody's name is ever said, and requests that are
+  different every time ("I'd love a Fence!") are only in the speech bubble.
+  - **Only on computers that can manage it.** Not on the Lowest graphics setting, on weak computers,
+    on slow or data-saving connections, or with the sound off, and they take a break for 20 seconds
+    whenever the game drops below about 21 frames a second. Then it's speech bubbles, as before.
+    Turn them off in ⚙️ Settings: 🗣️ Voices.
+  - **Hardly any work for the Raspberry Pi.** Each line is a file of about 10 KB, sent once to each
+    computer the first time somebody there hears it (the browser keeps it). The server doesn't
+    know about voices at all: the browser matches the words to the recording (`shared/voicecast.js`).
+  - **New lines**: write them as usual, then run `tools/record-people.py`, which records whatever has
+    no recording yet. Anything without one is just quiet.
 - **🏝️ Paradise Island, and flights to it** (since v1.49): an island far out at sea. The only way
   there (or back) is by airliner.
   - **BuildZone International** 🛫 (🛫 Flights on the map, by the airport) works like a real
@@ -350,6 +364,10 @@ customize your character, drive cars, build anything and play with friends.
     little movie on the screens (Pip the Little Cloud). The flight attendants bring the cart round:
     pick a meal (1 to 6, or scroll and click, or tap) and your food bar fills right up. If you
     don't pick, they choose for you.
+  - **The movie talks** (since v1.53): Pip the tiny cloud, Boomer the storm cloud in sunglasses, Rosie
+    the very thirsty flower, Captain Beaky and a whale, all with real voices, music, and a song at the
+    end that everyone dances to. (On a computer that isn't up to it, you get a music box tune, and
+    what they're saying along the bottom.) The flight attendants and the airport staff talk too.
   - At the other end, Arrivals 📘 stamps your passport (10 🪙 for your first stamp from each airport).
   - **The city builds itself.** Twelve city builders put up roads, houses, castles, skyscrapers,
     rockets, parks and mazes on any land that's nobody's, three or four blocks at a time. When it's
@@ -2024,7 +2042,8 @@ public/
     rocketui.js        The Space Center's rocket: countdown, liftoff, the ride to space, parachutes; museum planets
     airlineui.js       The airport and the flights to Paradise Island: passport, x-ray, the airliners, the cabin, the crew
     airliners.js       The airliners in the sky: the way they fly (round the town, out to sea), for everyone to see
-    airmovie.js        The movie on the plane, and its tune
+    airmovie.js        The movie on the plane: its script, pictures, voices and music
+    voices.js          People talking out loud: fetching and playing the recordings, if this computer can
     stadiumui.js       The stadium's giant ball (and kicking it), the scoreboard and the cheering crowd
     cinemaui.js        The cinema's giant screen (the TV channels, big) and its marquee
     sitcom.js          The Blocksons: the sitcom on the cinema's screen (cast, sets, script) and the sitcoms' sound
@@ -2117,6 +2136,7 @@ public/
       farm.js          Sunny Acres Farm: fields, barn, silo, windmill, farmhouse, pastures, farm stand, tractors
       karts.js         Thunder Raceway: the track (a smooth curve), curbs, tire walls, pits, grandstand, karts
       space.js         The Space Center: launch pad, tower, Mission Control, museum, landing zone; the flight's timing
+      voicecast.js     Whose voice everybody has, and which recording goes with what they say
       isle.js          Paradise Island, both its airports and its market: the buildings, the city's lots and roads
       airline.js       The flights: check-in to gate, who's aboard, meals, stamps; which side of the sea you're on
       citycrew.js      The city builders on Paradise Island: what they build next, and building it
@@ -2147,6 +2167,11 @@ tools/
                        (`--case crown`, line names, or `--check` to only listen again)
   make-mystery-music.py  Makes the cases' music with ACE-Step (on this computer, port 8001): two
                        takes of each, keeps the steadier. Music first, then stop ACE, then voices.
+  make-movie-music.py  The same, for the movie on the plane (sounds/pip/)
+  voice-lines.mjs      Lists every line that people in town say, and in whose voice (`--count`: how
+                       many, and which can't be recorded because they're different every time)
+  record-people.py     Records those with VoiceStudio and the movie's too, listening to each take.
+                       Only what's new, unless you name some. `--tidy` clears out old ones
   lint.sh              Checks the code for mistakes (ESLint, installed once into tools/.lint)
   check.mjs            Quick check of the game's rules without a browser: a new world, saving and
                        loading, junk sent to every kind of message (`node tools/check.mjs`)

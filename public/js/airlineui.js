@@ -247,8 +247,8 @@ function bouncer() {
 
 export class AirlineUI {
   // me(): { name, look }. arrived(at): put the player there.
-  constructor({ scene, sounds, effects, hud, net, me, arrived }) {
-    Object.assign(this, { scene, sounds, effects, hud, net, me, arrived });
+  constructor({ scene, sounds, voices, effects, hud, net, me, arrived }) {
+    Object.assign(this, { scene, sounds, voices, effects, hud, net, me, arrived });
     this.places = null;
     this.planes = [];
     this.sky = new Airliners({ scene, sounds }); // (every flight that's in the air)
@@ -554,12 +554,15 @@ export class AirlineUI {
     this.cabin.group.position.set(x, y, z);
     this.scene.add(this.cabin.group);
     this.crew = CREW.map((c, i) => new Avatar(this.scene, { ...c, pos: [x + (i ? 0.9 : -0.9), y, z + 0.9], rot: [Math.PI, 0] }, { tag: false }));
-    this.movie = new MovieSound(this.sounds);
+    this.movie = new MovieSound(this.sounds, this.voices);
+    this.movie.load();
     this.drawT = this.humT = 0;
     this.tilt = 0;
   }
 
   endFlight() {
+    this.movie.stop();
+    this.voices.forget('pip/');
     this.flight = null;
     this.choosing = false;
     this.menu.classList.add('hidden');
@@ -637,7 +640,13 @@ export class AirlineUI {
     this.fed = { icon, at: performance.now() / 1000 };
     this.sounds.munch();
     this.hud.toast(`${icon} 😋 🍗💯`);
-    this.crew?.[0].say(`${icon} 😊`, 3);
+    if (this.crew) this.crewSay(0, `${icon} 😊`, 3);
+  }
+
+  // One of the flight attendants says something (out loud too: SPOKEN in shared/voicecast.js).
+  crewSay(i, text, secs = 3.5) {
+    this.crew[i].say(text, secs);
+    this.voices.say(`crew${i}`, text, 0, { look: CREW[i].look });
   }
 
   // If we're on a flight: in our seat (returns true while we are).
@@ -678,15 +687,14 @@ export class AirlineUI {
     if (!f) return;
     this.view.follow(this.plane());
     const t = this.time(), [cx, cy, cz] = cabinAt(f.slot), row = Math.floor(f.seat / 4);
-    const say = (i, text, s = 3.5) => this.crew[i].say(text, s);
-    if (t < 0) this.once('hi', () => say(0, `👋😊 ✈️ ${f.to === 'isle' ? '🏝️' : '🏠'}`));
+    if (t < 0) this.once('hi', () => this.crewSay(0, `👋😊 ✈️ ${f.to === 'isle' ? '🏝️' : '🏠'}`));
     if (t > 0.3) this.once('belt', () => {
-      say(1, '💺🔒');
+      this.crewSay(1, '💺🔒');
       this.sounds.tone(784, 784, 0.6, 0.12, 'sine');
     });
     if (t > ROLL - 1) this.once('go', () => this.hud.toast('🛫 3️⃣ 2️⃣ 1️⃣'));
     if (t > LANDING) this.once('down', () => {
-      say(0, `💺🔒 🛬 ${f.to === 'isle' ? '🏝️' : '🏠'}`);
+      this.crewSay(0, `💺🔒 🛬 ${f.to === 'isle' ? '🏝️' : '🏠'}`);
       this.sounds.tone(784, 784, 0.6, 0.12, 'sine');
     });
     if (t > TOUCH) this.once('touch', () => this.sounds.noiseHit(120, 0.7, 1, 'lowpass'));
@@ -712,7 +720,7 @@ export class AirlineUI {
     });
     const first = MEAL[0] + (row / ROWS) * (MEAL[1] - MEAL[0]) * 0.75;
     if (t > first && t < MEAL[1] && !this.fed) this.once('meal', () => {
-      say(0, '🍝🍔🍣❓', 6);
+      this.crewSay(0, '🍝🍔🍣❓', 6);
       this.choosing = true;
       this.menu.classList.remove('hidden');
       this.showPick();
@@ -735,9 +743,9 @@ export class AirlineUI {
     const m = t - MOVIE[0];
     this.movie.update(m < LENGTH ? m : -1);
     if ((this.drawT -= dt) > 0) return;
-    this.drawT = 1 / 12;
+    this.drawT = this.voices.on ? 1 / 24 : 1 / 12;
     const g = this.screen.getContext('2d'), W = this.screen.width, H = this.screen.height;
-    if (m >= 0 && m < LENGTH) drawMovie(g, W, H, m);
+    if (m >= 0 && m < LENGTH) drawMovie(g, W, H, m, !this.movie.full);
     else {
       g.fillStyle = '#0d2b55';
       g.fillRect(0, 0, W, H);

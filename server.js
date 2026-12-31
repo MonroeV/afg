@@ -88,7 +88,8 @@ function versionedPage(html) {
     'three/addons/': `./vendor/three@${THREE_VERSION}/examples/jsm/`,
   };
   for (const [f, h] of Object.entries(v)) if (f.startsWith('js/') && f.endsWith('.js')) imports[`./${f}`] = `./${f}?v=${h}`;
-  const assets = Object.fromEntries(Object.entries(v).filter(([f]) => !f.startsWith('js/') && !f.endsWith('.html')));
+  // (Not the hundreds of recordings of people talking: those have their own list, see js/voices.js.)
+  const assets = Object.fromEntries(Object.entries(v).filter(([f]) => !f.startsWith('js/') && !f.endsWith('.html') && !(f.startsWith('sounds/people/') && f.endsWith('.m4a'))));
   return html
     .replace('%BUILD%', BUILD)
     .replace(/<script type="importmap">[\s\S]*?<\/script>/, () => `<script type="importmap">${JSON.stringify({ imports })}</script>\n  <script type="application/json" id="bz-files">${JSON.stringify(assets)}</script>`)

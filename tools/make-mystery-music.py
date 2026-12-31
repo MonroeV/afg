@@ -31,9 +31,9 @@ def post(path, body):
         return json.loads(r.read())
 
 
-def takes(name, prompt, seconds, bpm):
+def takes(name, prompt, seconds, bpm, lyrics='[Instrumental]'):
     t0 = time.time()
-    task = post('/release_task', dict(prompt=prompt, lyrics='[Instrumental]', audio_duration=seconds, bpm=bpm, batch_size=2, thinking=False,
+    task = post('/release_task', dict(prompt=prompt, lyrics=lyrics, audio_duration=seconds, bpm=bpm, batch_size=2, thinking=False,
                                       inference_steps=8, audio_format='mp3', vocal_language='en', use_cot_caption=False, use_cot_language=False))['data']['task_id']
     while True:
         time.sleep(4)
