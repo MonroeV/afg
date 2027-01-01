@@ -44,6 +44,23 @@ const MIME = {
   '.m4a': 'audio/mp4',
 };
 
+// The game's text files (scripts, styles) are sent gzipped: under a third of the size, so the
+// first visit is quicker. Each is squeezed once, the first time it's asked for, and kept in memory
+// (about 1.5 MB in all) until the file changes. Sounds and pictures are already compressed.
+const SQUEEZE = new Set(['.html', '.js', '.css', '.json', '.svg']);
+const squeezed = new Map(); // file -> { size, mtimeMs, data: a promise of the gzipped bytes }
+const takesGzip = req => /\bgzip\b(?!\s*;\s*q=0(\.0*)?\s*(,|$))/i.test(req.headers['accept-encoding'] || '');
+const gzip = data => new Promise((ok, fail) => zlib.gzip(data, (err, out) => (err ? fail(err) : ok(out))));
+function gzipped(file, st) {
+  let g = squeezed.get(file);
+  if (!g || g.size !== st.size || g.mtimeMs !== st.mtimeMs) {
+    g = { size: st.size, mtimeMs: st.mtimeMs, data: fs.promises.readFile(file).then(gzip) };
+    squeezed.set(file, g);
+    g.data.catch(() => squeezed.delete(file)); // (try again next time)
+  }
+  return g.data;
+}
+
 // Which version of each game file this server has: a fingerprint of what's in it. The page
 // asks for every file with its fingerprint on the end (js/main.js?v=3f2a…), so whenever a file
 // changes, browsers fetch the new one straight away (nobody has to clear their cache), and the
@@ -146,8 +163,11 @@ function serve(req, res) {
     // changes: browsers can keep it for good. Anything else (the page itself, and files asked
     // for without a version) is checked with us every time (unchanged: a quick "304").
     const versioned = root.versioned || (url.searchParams.has('v') && !file.endsWith('.html'));
-    const etag = `"${st.size}-${Math.round(st.mtimeMs)}-${BUILD}"`;
+    // (Someone asking for part of a file gets that part of the file as it is.)
+    const squeeze = SQUEEZE.has(path.extname(file)), gz = squeeze && !req.headers.range && takesGzip(req);
+    const etag = `"${st.size}-${Math.round(st.mtimeMs)}-${BUILD}${gz ? '-gz' : ''}"`;
     const headers = { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': versioned ? 'public, max-age=31536000, immutable' : 'no-cache', ETag: etag };
+    if (squeeze) headers.Vary = 'Accept-Encoding';
     // (A page, the game's or the showroom's, is always sent afresh: it's small, and it lists the
     // newest versions.)
     const page = file.endsWith('.html');
@@ -156,14 +176,25 @@ function serve(req, res) {
       res.writeHead(304, headers).end();
       return;
     }
+    const sendGzipped = data => {
+      headers['Content-Encoding'] = 'gzip';
+      headers['Content-Length'] = data.length;
+      res.writeHead(200, headers).end(data); // (Node leaves the body out for a HEAD)
+    };
     if (page) {
       fs.readFile(file, (readErr, data) => {
         if (readErr) {
           res.writeHead(404).end('Not found');
           return;
         }
-        res.writeHead(200, headers).end(versionedPage(data.toString()));
+        const html = versionedPage(data.toString());
+        if (gz) gzip(html).then(sendGzipped, () => res.destroy());
+        else res.writeHead(200, headers).end(html);
       });
+      return;
+    }
+    if (gz) {
+      gzipped(file, st).then(sendGzipped, () => res.destroy());
       return;
     }
     // Everything else is streamed from the disk a piece at a time (never held whole in memory),

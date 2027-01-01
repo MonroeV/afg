@@ -737,6 +737,10 @@ customize your character, drive cars, build anything and play with friends.
     it all down and putting the whole world up again: about 2.5 s quicker on the test computer
     (it was the slowest part of joining). Blocks buried inside others are never put up to be
     taken down again, and looking for beds, TVs and the like after loading is quicker too.
+- **🗜️ A quicker first visit** (since v1.70): the server sends the game's scripts and styles
+  gzipped, so the game's own scripts are 1.2 MB instead of 3.5, and three.js shrinks too. Each
+  file is squeezed once, the first time someone asks for it, and kept in memory (about 1.5 MB)
+  until it changes, so the Pi hardly notices. Sounds are sent as before (already compressed).
 - **👆 No pause menu when you join** (since v1.23): joining takes a few seconds, and a browser
   only hands over the mouse right after a click or key, so the game used to open on the pause
   menu. Now it's just there, with a pulsing 👆: click anywhere (or press any key but Esc) and
