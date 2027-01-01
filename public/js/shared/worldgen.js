@@ -92,7 +92,8 @@ export function helipadBlocks() {
   return out;
 }
 
-export function generateWorld(seed = 2024) {
+// (withTemple: false leaves out the Salt Lake Temple, the last thing built, to see the land under it.)
+export function generateWorld(seed = 2024, withTemple = true) {
   const rand = rng(seed);
   const pick = list => list[Math.floor(rand() * list.length)];
   const chance = p => rand() < p;
@@ -750,11 +751,11 @@ export function generateWorld(seed = 2024) {
     places.busdepot = depot.place;
     placed.push(...depot.cars);
   }
-  // The Salt Lake Temple on its hill (temple.js; since v1.63), and the road to it and its parking lot
+  // The Salt Lake Temple on its hill (temple.js; since v1.63), and the roads to it and its parking lot
   // (templedrive.js; since v1.65), or just a path if there's no room for those.
   if (depot) allClaims.push(depot.claim);
   const openLand = (x, z) => !claimAt(allClaims, x, z) && placed.every(c => Math.hypot(c.x - x, c.z - z) > 5), fillIn = (x, y, z, v) => v && !has(x, y, z) && put(x, y, z, v);
-  const temple = buildTemple({ get: getB, set: fillIn, canUse: (x, z) => !approach(x, z) && openLand(x, z) });
+  const temple = withTemple && buildTemple({ get: getB, set: fillIn, canUse: (x, z) => !approach(x, z) && openLand(x, z) });
   let drive = null;
   if (temple) {
     places.temple = temple.place;

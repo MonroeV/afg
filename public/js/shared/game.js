@@ -39,7 +39,7 @@ import { buildSchool, QUIZ, QUIZ_COINS, QUIZ_DAILY, DESKS_IN_DOORWAYS, schoolFra
 import { buildMall, addThreads } from './mall.js';
 import { buildCinema, STAGE_IN_DOORWAYS, cinemaFrame } from './cinema.js';
 import { buildCastle, TREASURE_COINS } from './castle.js';
-import { buildTemple, rebuildTemple } from './temple.js';
+import { buildTemple, layTemple } from './temple.js';
 import { buildTempleDrive } from './templedrive.js';
 import { pullLever } from './drawbridge.js';
 import { buildDealership, newCarFor, LOT_KINDS, SHOW_KINDS, townCarsToKeep, SELL_SIGN } from './dealership.js';
@@ -71,7 +71,7 @@ import { landKind, normalizeRect, claimSizeOk, rectsOverlap, canBuild, claimAt, 
 
 const HOVER_NEAR = 250, HOVER_WAIT = 300; // a hovering Chinook waits for you, unless you're this far off for this long (seconds)
 const PLANE_HOME_AFTER = 300; // seconds a town airplane sits idle away from the airport before it's taken back
-export const SAVE_VERSION = 73;
+export const SAVE_VERSION = 74;
 const MAX_FAMILY = 5; // people in a family (from the Luxe Store)
 const MAX_HOLES = 3000; // holes in the ground at once
 const JOB_TIP = 2; // extra coins for a quick pizza delivery
@@ -450,8 +450,7 @@ export class GameRoom {
       this.upgradeTo69();
       this.upgradeTo70();
       this.upgradeTo71();
-      this.upgradeTo72();
-      this.upgradeTo73();
+      this.upgradeTo74(gen, data);
       this.setOriginal(gen);
       this.populate();
       return true;
@@ -621,8 +620,7 @@ export class GameRoom {
     if (data.version < 69) this.upgradeTo69();
     if (data.version < 70) this.upgradeTo70();
     if (data.version < 71) this.upgradeTo71();
-    if (data.version < 72) this.upgradeTo72();
-    if (data.version < 73) this.upgradeTo73();
+    if (data.version < 74) this.upgradeTo74(gen, data);
     this.setOriginal(gen, data.damaged);
     this.populate();
     return true;
@@ -1735,78 +1733,140 @@ export class GameRoom {
     this.onDirty();
   }
 
-  // Worlds saved before version 71: the Salt Lake Temple on its hill (only into empty spots, on
-  // land nobody owns). The way to it comes in version 73.
+  // Worlds saved before version 71: the Salt Lake Temple on its hill, its parking lot and the roads to it.
   upgradeTo71() {
-    const get = (x, y, z) => this.get(x, y, z);
-    const set = (x, y, z, v) => {
-      if (inBounds(x, y, z) && v && !this.world.has(blockKey(x, y, z))) this.world.set(blockKey(x, y, z), v);
+    if (!this.places?.temple) this.raiseTemple();
+  }
+
+  // Versions 71 to 73 had it by the lake, too close to the road: it moves out to the open plain northwest
+  // of town. What's taken down is only the temple's: its own land (nobody could build there), and its
+  // road or footpath. The land goes back to how it was. Wild trees, vehicles, and anything anybody's
+  // built stay right where they are.
+  upgradeTo74(gen, data) {
+    if (this.places?.temple && data.version >= 71) this.raiseTemple({ cars: this.takeDownTemple(gen, data) });
+  }
+
+  // Takes down the temple, its lot and its road (see upgradeTo74). gen: the world as it's made; data: the
+  // save it's from; second: it has the second road (since v1.67). Returns the lot's cars, for the next one.
+  takeDownTemple(gen, data, second = false) {
+    const old = this.places.temple;
+    const lands = this.claims.filter(c => c.key === 'temple' || c.key === 'temple_lot'), [gx, gz] = old.gate;
+    const on = (x, z, more = 0) => lands.some(c => x >= c.x0 - more && x <= c.x1 + more && z >= c.z0 - more && z <= c.z1 + more);
+    const near = (x, z) => on(x, z, 3) || (Math.abs(x - gx) < 230 && Math.abs(z - gz) < 230);
+    const was = new Map(); // (how the land there was made)
+    for (const [x, y, z, v] of gen.blocks) if (near(x, z)) was.set(blockKey(x, y, z), v);
+    const gone = new Set(), take = k => {
+      this.world.delete(k);
+      this.signs.delete(k);
+      this.paints.delete(k);
+      this.paints.delete(`${k}|f`);
+      gone.add(k);
     };
-    const land = this.siteLand(), dug = new Set(this.holes.keys()), cars = [...this.homes.values(), ...this.vehicles.values()];
-    for (const k of this.tunnels) dug.add(k.split(',').filter((_, i) => i !== 1).join());
-    const t = this.places?.temple ? null : buildTemple({ get, set, canUse: (x, z) => land(x, z) && !dug.has(`${x},${z}`) && cars.every(c => Math.hypot(c.x - x, c.z - z) > 5) });
+    const free = k => !this.strays.map.has(k) && !this.paints.has(k) && !this.paints.has(`${k}|f`); // (not somebody's)
+    const claimed = (x, z) => this.claims.some(c => !lands.includes(c) && x >= c.x0 && x <= c.x1 && z >= c.z0 && z <= c.z1);
+    // The road: what joins onto its land and isn't the town's own, or anybody's.
+    const seen = new Set(), next = [];
+    for (const c of lands) {
+      for (let x = c.x0; x <= c.x1; x++) next.push([x, c.z0 - 1], [x, c.z1 + 1]);
+      for (let z = c.z0; z <= c.z1; z++) next.push([c.x0 - 1, z], [c.x1 + 1, z]);
+    }
+    while (next.length) {
+      const [x, z] = next.pop(), k = `${x},${z}`, b = blockKey(x, 0, z), v = this.world.get(b);
+      if (seen.has(k) || on(x, z) || !near(x, z) || !v || v === was.get(b) || ![22, 23, 24, 55].includes(blockId(v)) || !free(b) || claimed(x, z)) continue;
+      seen.add(k);
+      next.push([x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]);
+    }
+    // What it was, worked out again on paper, as if nothing of it was there yet. (By the road, and for
+    // plants, only what's in this is ours: any other tree or flower is somebody's.)
+    const lot = lands.find(c => c.key === 'temple_lot'), plan = new Map(), rest = (x, z) => !claimed(x, z);
+    const by = (x, z) => on(x, z, 2) || (lot && ((x > lot.x1 && x < gx + 230 && Math.abs(z - gz) < 45) || (second && Math.abs(x - gx - 37) < 45 && Math.abs(z - gz) < 230)));
+    const paper = {
+      get: (x, y, z) => {
+        const k = blockKey(x, y, z), v = this.get(x, y, z);
+        return plan.get(k) || (v && by(x, z) && v !== was.get(k) && free(k) ? 0 : v);
+      },
+      set: (x, y, z, v) => !!v && !paper.get(x, y, z) && !!plan.set(blockKey(x, y, z), v),
+      remove: (x, y, z) => plan.delete(blockKey(x, y, z)),
+    };
+    layTemple(old.rect, paper.set);
+    if (lot) buildTempleDrive({ place: old, ...paper, canPave: rest, canUse: rest, second });
+    const LOT = [12, 17, 22, 24, 36, 46, 47, 55, 56, 57, SIGN], [hx0, hz0, hx1, hz1] = old.rect;
+    // (Is there a tree here that somebody grew? Then it has a trunk of its own, on the ground.)
+    const grown = (x, z) => {
+      for (let a = x - 3; a <= x + 3; a++) for (let b = z - 3; b <= z + 3; b++) {
+        const k = blockKey(a, 0, b), v = this.world.get(k);
+        if (v && blockId(v) === 7 && v !== was.get(k) && blockId(plan.get(k) || 0) !== 7) return true;
+      }
+      return false;
+    };
+    const ours = [];
+    for (const [k, v] of this.world) {
+      const [x, y, z] = k.split(',').map(Number);
+      if (y < 0 || !by(x, z) || v === was.get(k)) continue;
+      const id = blockId(itemOf(v)), same = blockId(plan.get(k) || 0) === id, hill = x >= hx0 && x <= hx1 && z >= hz0 && z <= hz1;
+      // (The hill went up where there was nothing but wild things. On the lot there might be somebody's blocks.)
+      if (hill ? ![7, 8, 27].includes(id) || same || (y > 0 && !grown(x, z)) : free(k) && (same || (on(x, z) && LOT.includes(id)))) ours.push(k);
+    }
+    for (const k of ours) take(k);
+    for (const k of seen) take(k.replace(',', ',0,'));
+    // (Nothing of it to mend, either.)
+    if (Array.isArray(data.damaged)) data.damaged = data.damaged.filter(d => !Array.isArray(d) || was.get(blockKey(d[0], d[1], d[2])) === d[3] || !(on(d[0], d[2]) || [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => seen.has(`${d[0] + dx},${d[2] + dz}`))));
+    // Whoever's up on the hill comes down to the ground. The lot's own cars come along.
+    for (const v of this.vehicles.values()) if (on(Math.floor(v.x), Math.floor(v.z)) && v.y > 0) v.y = 0;
+    for (const p of Object.values(this.spots)) if (on(Math.floor(p[0]), Math.floor(p[2])) && p[1] > 0) p[1] = 0;
+    const cars = [...this.homes.values()].filter(h => !h.key && !h.dealer && on(Math.floor(h.x), Math.floor(h.z)));
+    this.claims = this.claims.filter(c => !lands.includes(c));
+    this.places = { ...this.places };
+    delete this.places.temple;
+    this.log(`Took down the Salt Lake Temple (${gone.size} blocks)`);
+    this.onDirty();
+    return cars;
+  }
+
+  // Builds the temple, its lot and its roads, in empty spots on land nobody owns (see temple.js and
+  // templedrive.js). cars: the lot's, if it had some already; near, second: somewhere else, or with just
+  // the one road (as it was by the lake: tools/check.mjs).
+  raiseTemple({ cars = [], near, second } = {}) {
+    const get = (x, y, z) => this.get(x, y, z);
+    const set = (x, y, z, v) => inBounds(x, y, z) && v && !this.world.has(blockKey(x, y, z)) && !!this.world.set(blockKey(x, y, z), v);
+    const land = this.siteLand(), busy = new Set(this.holes.keys()), parked = [...this.homes.values(), ...this.vehicles.values()].filter(c => !cars.includes(c));
+    for (const k of this.tunnels) busy.add(k.split(',').filter((_, i) => i !== 1).join());
+    // (And not under anything up in the air.)
+    for (const [k, v] of this.world) {
+      const [x, y, z] = k.split(',');
+      if (+y > 5 && ![7, 8, 87, 89].includes(blockId(v))) busy.add(`${x},${z}`);
+    }
+    const t = buildTemple({ get, set, near, canUse: (x, z) => land(x, z) && !busy.has(`${x},${z}`) && parked.every(c => Math.hypot(c.x - x, c.z - z) > 5) });
+    let drive = null;
     if (t) {
       this.claims.push(t.claim);
-      for (const [x, y, z, text] of t.signs) this.signs.set(blockKey(x, y, z), cleanSignText(text));
       this.places = { ...this.places, temple: t.place };
+      const open = (x, z) => !claimAt(this.claims, x, z); // (paving can go over a hole: it heals. See healHoles)
+      drive = buildTempleDrive({
+        place: t.place, get, set, second,
+        remove: (x, y, z) => this.world.delete(blockKey(x, y, z)),
+        canPave: open,
+        canUse: (x, z) => open(x, z) && !this.holes.has(`${x},${z}`) && parked.every(c => Math.hypot(c.x - x, c.z - z) > 5),
+      });
+      if (drive) this.claims.push(drive.claim);
+      else pavePath(t.place.gate, get, set, this.freeLand(), t.place.rect);
+      for (const [x, y, z, text] of [...t.signs, ...(drive?.signs || [])]) this.signs.set(blockKey(x, y, z), cleanSignText(text));
+      for (const c of drive?.cars || []) {
+        const home = cars.shift();
+        if (!home) {
+          this.spawn(this.addHome(c));
+          continue;
+        }
+        // (If somebody's driven it off, it stays where they left it: only the spot it goes back to is new.)
+        const car = [...this.vehicles.values()].find(v => v.home === home.id);
+        if (car && Math.hypot(car.x - home.x, car.z - home.z) < 2) Object.assign(car, { x: c.x, y: c.y, z: c.z, h: c.h });
+        Object.assign(home, { x: c.x, y: c.y, z: c.z, h: c.h });
+      }
+      // Anybody who left the game where it stands now comes back at the foot of the steps.
+      const [x0, z0, x1, z1] = t.place.rect, [gx, gz] = t.place.gate;
+      for (const p of Object.values(this.spots)) if (p[0] >= x0 && p[0] <= x1 + 1 && p[2] >= z0 && p[2] <= z1 + 1) p.splice(0, 3, gx + 0.5, 0, gz + 0.5);
     }
-    this.log(`Added the Salt Lake Temple (${t ? `${t.place.x}, ${t.place.z}` : 'no room'})`);
-    this.onDirty();
-  }
-
-  // Version 71's temple wasn't quite right (see temple.js): it's built again in the same spot. It's the temple's own land, and only its own stone is touched.
-  upgradeTo72() {
-    const old = this.places?.temple, get = (x, y, z) => this.get(x, y, z);
-    const set = (x, y, z, v) => {
-      if (inBounds(x, y, z) && v && !this.world.has(blockKey(x, y, z))) this.world.set(blockKey(x, y, z), v);
-    };
-    const place = old && rebuildTemple({
-      place: old, get, set,
-      remove: (x, y, z) => {
-        const k = blockKey(x, y, z);
-        this.world.delete(k);
-        this.paints.delete(k);
-      },
-    });
-    if (place) {
-      this.places = { ...this.places, temple: place };
-      // Anybody who squeezed in and left the game in there would come back shut inside: they come back
-      // at the foot of the steps.
-      const [x, z] = place.gate, [bx, by, bz] = place.base;
-      for (const p of Object.values(this.spots)) if (p[1] >= by && p[0] >= bx - 1 && p[0] <= bx + 96 && p[2] >= bz - 1 && p[2] <= bz + 60) p.splice(0, 3, x + 0.5, 0, z + 0.5);
-    }
-    this.log(`Put the Salt Lake Temple right (${place ? 'yes' : old ? 'it was already' : 'there isn’t one'})`);
-    this.onDirty();
-  }
-
-  // Worlds saved before version 73: a road to the temple from the nearest one, and a parking lot like
-  // the Washington D.C. Temple's (templedrive.js). Only on empty spots on land nobody owns; on the lot
-  // it takes the place of version 72's footpath (not anything somebody put there).
-  upgradeTo73() {
-    const place = this.places?.temple, get = (x, y, z) => this.get(x, y, z);
-    const set = (x, y, z, v) => inBounds(x, y, z) && v && !this.world.has(blockKey(x, y, z)) && !!this.world.set(blockKey(x, y, z), v);
-    const cars = [...this.homes.values(), ...this.vehicles.values()];
-    const open = (x, z) => !claimAt(this.claims, x, z); // (paving can go over a hole: it heals. See healHoles)
-    const drive = place && buildTempleDrive({
-      place, get, set,
-      remove: (x, y, z) => this.world.delete(blockKey(x, y, z)),
-      canPave: open,
-      canUse: (x, z) => open(x, z) && !this.holes.has(`${x},${z}`) && cars.every(c => Math.hypot(c.x - x, c.z - z) > 5),
-      footpath: (x, z) => {
-        const k = blockKey(x, 0, z);
-        return !this.strays.map.has(k) && !this.paints.has(k) && !this.paints.has(`${k}|f`);
-      },
-    });
-    if (drive) {
-      this.claims.push(drive.claim);
-      for (const [x, y, z, text] of drive.signs) this.signs.set(blockKey(x, y, z), cleanSignText(text));
-      for (const c of drive.cars) this.spawn(this.addHome(c));
-    } else if (place) {
-      // No room: just a path, if it hasn't got one (version 71 laid the first block of one, and stopped there).
-      const [x, z] = place.gate, [x0, z0, x1, z1] = place.rect, begun = blockId(get(x, 0, z)) === 24 ? 1 : 0;
-      if (![[1, 0], [0, 1], [0, -1]].some(([dx, dz]) => blockId(get(x + dx, 0, z + dz)) === 24)) pavePath([x + begun, z], get, set, this.freeLand(), [x0, z0, x1 + begun, z1]);
-    }
-    this.log(`Added the road to the Salt Lake Temple and its parking lot (${drive ? `${drive.spaces} spaces` : place ? 'no room' : 'there isn’t a temple'})`);
+    this.log(`Built the Salt Lake Temple (${t ? `${t.place.x}, ${t.place.z}; ${drive ? `${drive.spaces} parking spaces, ${drive.roads.length} roads` : 'no room for its parking lot'}` : 'no room'})`);
     this.onDirty();
   }
 

@@ -326,9 +326,9 @@ customize your character, drive cars, build anything and play with friends.
   (walls hide it: you have to go looking). Each player finds each one once (`shared/secrets.js`,
   `secretsui.js`). Since v1.1 there are two more on Misty Mountain: its snowy peak, and the cave
   behind the waterfall.
-- **🏛️ The Salt Lake Temple** (since v1.63): on a small green hill southwest of town (🏛️ on the map), a
-  replica of the real one, a block for every two feet: 94 blocks long, 59 wide and 112 high, facing
-  east. Climb the steps between the two reflecting pools and have a look round it.
+- **🏛️ The Salt Lake Temple** (since v1.63): on a small hill all by itself, out on the snowy plain northwest
+  of town (🏛️ on the map), a replica of the real one, a block for every two feet: 94 blocks long, 59 wide
+  and 112 high, facing east. Climb the steps between the two reflecting pools and have a look round it.
   - Its sizes are from James E. Talmage's book about it (1912), the 1971 survey photograph of its east
     front (HABS UT-2) and photographs of the other sides. All six towers (the east ones six feet
     higher), each with its stepped battlements, twelve pinnacles and spire; nine buttresses down each
@@ -341,20 +341,20 @@ customize your character, drive cars, build anything and play with friends.
   - It glows softly after dark, with warm windows. It's closed: you look at it from outside.
   - The hill, walls and towers are blocks (`shared/temple.js`); the finer carving is one model laid over
     them (`templeview.js`), so it's only a few more things to draw.
-  - Saved worlds get it when they load (save version 71), on empty land nobody owns.
   - Since v1.64 it's closer to the real one: nine buttresses a side (it had seven), slimmer turrets,
     doors set back as far as they should be, no top windows on the west corner towers, and just as many
     carved stones as the book says (34 earths, 50 moons, 50 suns). And you can't squeeze inside it any
-    more, the hill can be walked up from any side, and there's a path all the way to the road. Worlds
-    that have the first one get it built again in the same spot (save version 72: only its own stone
-    is touched).
-  - Since v1.65 you can drive there: a road from the town's main road, and a parking lot in front of the
-    steps (`shared/templedrive.js`) laid out like the Washington D.C. Temple's: an oval with a drive all
+    more, and the hill can be walked up from any side.
+  - Since v1.65 you can drive there, to a parking lot in front of the steps
+    (`shared/templedrive.js`) laid out like the Washington D.C. Temple's: an oval with a drive all
     round it, a garden down the middle with a walk on each side, a round fountain at the temple's end,
-    and trees all round. 76 spaces, with a couple of cars in them. The city bus can stop there too.
-  - Saved worlds get the road and the lot when they load (save version 73), in empty spots on land nobody
-    owns. Wild trees and anything people have built stay where they are. If there's no room, there's
-    just a footpath.
+    and trees all round. 78 spaces, with a couple of cars in them. The city bus can stop there too.
+  - Since v1.67 it has a place of its own, with over fifty blocks of open land on every side. (It used to be
+    by the lake, close to the road and the campground.) Two roads lead to it: one from the town's north
+    road, and one from the highway west of town.
+  - Saved worlds get it when they load (save version 74), on empty land nobody owns. Where they have the
+    old one, it's taken down and the land goes back to how it was: only the temple's own blocks go, and
+    wild trees, vehicles and anything people have built or planted stay where they are.
 - **🚌 Drive the city bus!** (since v1.62): the **Bus Depot** (🚌 on the map) is by the road just north
   of the town square, with two city buses. Talk to **Winnie** there and she gives you a route: up to
   seven stops all round town, then back to the depot. A blue line on the road (and on the map) shows

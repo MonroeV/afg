@@ -13,6 +13,7 @@ import { findClip, voiceOf } from '../public/js/shared/voicecast.js';
 import { blockId, blockKey, isSolidBlock } from '../public/js/shared/blocks.js';
 import { buildTemple, towers } from '../public/js/shared/temple.js';
 import { terminalLayers } from '../public/js/shared/isle.js';
+import { generateWorld } from '../public/js/shared/worldgen.js';
 
 const problems = [];
 const t0 = Date.now();
@@ -71,8 +72,7 @@ if (!opened.load(sealed)) problems.push('a version 67 world would not load');
 else terminals(opened, 'version 67 world');
 
 // The Salt Lake Temple: there, just as it's built now, and with no way inside (from in the middle of
-// each part of it, the air goes nowhere). Also in a world with the one from version 71 (a block
-// further east, with gaps by its towers), and nothing of anybody else's is touched putting it right.
+// each part of it, the air goes nowhere).
 const temple = (r, what) => {
   const p = r.places?.temple;
   if (!p) return problems.push(`${what}: no temple`);
@@ -105,71 +105,61 @@ const temple = (r, what) => {
 };
 temple(again, 'new world');
 
-// The road to it, and its parking lot: you can drive from the town's main road to the foot of its steps
-// (on roads, with nothing over them as low as a bus), and there are spaces with cars in some.
+// The roads to it, and its parking lot: you can drive from the foot of its steps both to the road east of
+// it and to the highway south of it (on roads, with nothing over them as low as a bus), and it's by itself.
 const drive = (r, what) => {
-  const [gx, gz] = r.places.temple.gate, lot = r.claims.find(c => c.key === 'temple_lot');
-  if (!lot) return problems.push(`${what}: no road to the temple`);
+  const [gx, gz] = r.places.temple.gate, lot = r.claims.find(c => c.key === 'temple_lot'), hill = r.claims.find(c => c.key === 'temple');
+  if (!lot) return problems.push(`${what}: no roads to the temple`);
   const road = (x, z) => [22, 23, 55, 56, 57].includes(blockId(r.get(x, 0, z))) && !r.get(x, 1, z) && !r.get(x, 2, z);
+  // (It may cross the other road's sidewalk; and it has to be wide enough for a bus.)
+  const ok = (x, z) => road(x, z) || ((x > lot.x1 || z > lot.z1) && blockId(r.get(x, 0, z)) === 24);
   const seen = new Set([`${gx + 6},${gz}`]), next = [[gx + 6, gz]];
-  let there = false;
-  while (next.length && !there) {
+  let east = false, south = false;
+  while (next.length && !(east && south)) {
     const [x, z] = next.pop();
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const a = x + dx, b = z + dz, k = `${a},${b}`;
-      // (It may cross the town's sidewalk; and it has to be wide enough for a bus.)
-      const ok = (u, v) => road(u, v) || (u > lot.x1 && blockId(r.get(u, 0, v)) === 24);
-      if (seen.has(k) || Math.abs(a - gx) > 250 || Math.abs(b - gz) > 250 || ![[0, 0], [1, 0], [0, 1], [1, 1]].every(([u, v]) => ok(a + u, b + v))) continue;
+      if (seen.has(k) || Math.abs(a - gx) > 200 || Math.abs(b - gz) > 200 || ![[0, 0], [1, 0], [0, 1], [1, 1]].every(([u, v]) => ok(a + u, b + v))) continue;
       seen.add(k);
-      next.push([a, b]);
-      if (a > lot.x1 + 10 && blockId(r.get(a, 0, b)) === 23) there = true;
+      if (a > lot.x1 + 30 && Math.abs(b - gz) < 40 && blockId(r.get(a, 0, b)) === 23) east = true; // (a line along that road)
+      else if (b > lot.z1 + 30 && a < lot.x1 && blockId(r.get(a, 0, b)) === 55) south = true;
+      else next.push([a, b]);
     }
   }
-  if (!there) problems.push(`${what}: no way to drive from the town to the temple`);
-  const parked = [...r.vehicles.values()].filter(v => v.x > lot.x0 && v.x < lot.x1 && v.z > lot.z0 && v.z < lot.z1).length;
-  if (!parked) problems.push(`${what}: no cars parked at the temple`);
+  if (!east || !south) problems.push(`${what}: no way to drive to the temple from the ${east ? 'south' : 'east'}`);
+  if (![...r.vehicles.values()].some(v => v.x > lot.x0 && v.x < lot.x1 && v.z > lot.z0 && v.z < lot.z1)) problems.push(`${what}: no cars parked at the temple`);
+  for (const c of r.claims) if (c !== lot && c !== hill && c.x1 > hill.x0 - 40 && c.x0 < lot.x1 + 40 && c.z1 > lot.z0 - 40 && c.z0 < lot.z1 + 40) problems.push(`${what}: the temple is right by ${c.key}`);
 };
 drive(again, 'new world');
-const was71 = new GameRoom({ log: () => {} });
-was71.load(saved);
-{
-  const p = was71.places.temple, [bx, by, bz] = p.base;
-  for (let y = 0; y < 40; y++) for (const u of [15, 78]) was71.world.delete(blockKey(bx + u, by + y, bz + 5)); // (gaps)
-  for (let y = 0; y < 60; y++) was71.world.set(blockKey(bx - 1, by + y, bz + 3), 160); // (old stone where there isn't any now)
-  was71.world.set(blockKey(bx - 1, by + 1, bz + 50), 5); // (something that isn't the temple's: it stays)
-  was71.spots = { inside: [bx + 46, by + 2, bz + 29, 0, Date.now()], outside: [bx - 60, 0, bz, 0, Date.now()] };
-  p.base = [bx + 1, by, bz];
-  // And no road or parking lot yet, just a footpath (as in version 72), with things people have put there.
-  const lot = was71.claims.find(c => c.key === 'temple_lot'), [gx, gz] = p.gate, inLot = (x, z) => x >= lot.x0 && x <= lot.x1 && z >= lot.z0 && z <= lot.z1;
-  const wild = (x, y, z) => [7, 8, 10].includes(blockId(was71.get(x, y, z))) && blockId(was71.get(x, y + 1, z)) !== 94; // (trees and sand, not the sign's post)
-  const ours = [...was71.world.keys()].filter(k => {
-    const [x, y, z] = k.split(',').map(Number);
-    return y >= 0 && y < 12 && (inLot(x, z) || (x > lot.x1 && x < 8 && z > gz - 20 && z < gz + 8)) && !wild(x, y, z);
-  });
-  for (const k of ours) was71.world.delete(k);
-  was71.claims = was71.claims.filter(c => c !== lot);
-  for (const [id, v] of was71.vehicles) if (inLot(v.x, v.z)) was71.vehicles.delete(id), was71.homes.delete(v.home);
-  for (let v = 0; v < 3; v++) was71.world.set(blockKey(gx, 0, gz + v), 24);
-  for (let u = 0; u < 60; u++) was71.world.set(blockKey(gx + u, 0, gz + 3), 24);
-  for (const [u, v, b] of [[55, 3, 24], [30, -20, 5]]) {
-    was71.world.set(blockKey(gx + u, 0, gz + v), b);
-    was71.strays.map.set(blockKey(gx + u, 0, gz + v), Date.now());
-  }
-  was71.holes.set(`${gx + 25},${gz + 20}`, Date.now());
+// A world with it where it was before version 74, by the lake, and things people had put there first: it
+// moves, they stay, and the land there goes back to how it was.
+const lake = new GameRoom({ log: () => {} });
+lake.load(saved);
+const lotCars = lake.takeDownTemple(generateWorld(2024, false), {}, true);
+const theirs = [[-43, 0, 239, 24], [-68, 0, 216, 5], [-68, 1, 216, 5], [-60, 0, 212, 27], [-10, 0, 229, 24], ...[0, 1, 2, 3, 4].map(y => [-85, y, 200, 7]), [-84, 4, 200, 8]];
+for (const [x, y, z, b] of theirs) {
+  lake.world.set(blockKey(x, y, z), b);
+  if (b !== 27 && y < 2) lake.strays.map.set(blockKey(x, y, z), Date.now()); // (flowers, and what grows, aren't kept track of)
 }
-const old71 = JSON.parse(JSON.stringify(was71.serialize())), righted = new GameRoom({ log: () => {} });
-old71.version = 71;
-if (!righted.load(old71)) problems.push('a version 71 world would not load');
+lake.raiseTemple({ cars: lotCars, near: [-164, 236], second: false }); // (just where it was)
+lake.spots = { hill: [-150, 8, 240, 0, Date.now()], plain: [again.places.temple.base[0] + 40, 0, again.places.temple.base[2] + 20, 0, Date.now()] };
+const old73 = JSON.parse(JSON.stringify(lake.serialize())), moved = new GameRoom({ log: () => {} });
+old73.version = 73;
+if (lake.places.temple.rect.join() !== '-229,191,-99,281' || !lake.claims.some(c => c.key === 'temple_lot')) problems.push('could not put a temple by the lake, to move it');
+else if (!moved.load(old73)) problems.push('a version 73 world would not load');
 else {
-  const [bx, by, bz] = righted.places.temple.base;
-  temple(righted, 'version 71 world');
-  if (righted.spots.inside[0] < righted.places.temple.rect[2] || righted.spots.outside[0] !== bx - 60) problems.push('somebody who left the game inside the temple is still shut in there');
-  if (righted.get(bx - 1, by + 1, bz + 50) !== 5) problems.push('putting the temple right took something that wasn’t its own');
-  if (righted.get(bx - 1, by + 30, bz + 3)) problems.push('putting the temple right left some of the old one');
-  const [gx, gz] = righted.places.temple.gate;
-  drive(righted, 'version 71 world');
-  if (righted.get(gx + 55, 0, gz + 3) !== 24 || righted.get(gx + 30, 0, gz - 20) !== 5) problems.push('the temple’s parking lot took something somebody had put there');
-  if (blockId(righted.get(gx + 54, 0, gz + 3)) === 24) problems.push('the temple’s old footpath is still lying across its parking lot');
+  temple(moved, 'version 73 world');
+  drive(moved, 'version 73 world');
+  const mine = new Set(theirs.map(([x, y, z]) => blockKey(x, y, z))), at = k => k.split(',').map(Number);
+  const there = k => at(k)[2] > 140 && at(k)[0] > -260 && at(k)[0] < 140 && !mine.has(k);
+  let left = 0, lost = 0;
+  for (const [k, v] of moved.world) if (there(k) && again.world.get(k) !== v) left++;
+  for (const [k, v] of again.world) if (there(k) && moved.world.get(k) !== v) lost++;
+  if (left || lost) problems.push(`where the temple was: ${left} blocks of it left, ${lost} of the land's own missing`);
+  if (!theirs.every(([x, y, z, b]) => moved.get(x, y, z) === b)) problems.push('moving the temple took something that was somebody’s');
+  if (moved.homes.size !== again.homes.size) problems.push(`moving the temple made ${moved.homes.size - again.homes.size} vehicles`);
+  const [px, , pz] = moved.spots.plain, { rect } = moved.places.temple;
+  if (moved.spots.hill[1] !== 0 || (px >= rect[0] && px <= rect[2] && pz >= rect[1] && pz <= rect[3])) problems.push('somebody who left the game there comes back in the air, or inside the temple');
 }
 
 // Junk for every message: nothing should throw (handle() reports it to onError).

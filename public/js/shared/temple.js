@@ -10,16 +10,17 @@
 // The walls, towers and roof are blocks (here). Everything finer than a block (the arched and oval
 // windows, sun, moon, earth and star stones, turrets, pinnacles, spires, the angel) is one model the
 // browser lays over them (templeview.js), from the same sizes (T, towers()). So if they change, the
-// temples in saved worlds have to be built again (rebuildTemple; see game.js upgradeTo72).
+// temples in saved worlds have to be taken down and built again (see game.js upgradeTo74).
 // It's closed: a temple is a quiet, special place, so you look at it from outside.
 //
-// A new world and a saved one get the same hill and temple (game.js upgradeTo71). Only on land
-// nobody owns, and it only ever fills empty spots: a wild tree at the foot of the hill stays.
+// A new world and a saved one get the same hill and temple (game.js raiseTemple). Only on land nobody
+// owns, and it only ever fills empty spots: wild trees stay (see `hides`).
 import { WORLD, SIGN, SNOW_LINE, makeBlock, blockId, itemOf } from './blocks.js';
+import { RECT as LOT } from './templedrive.js';
 
 export const GRANITE = 160, STEPS = 161;
-const B = { grass: 1, dirt: 2, log: 7, leaves: 8, sidewalk: 24, flowers: 27, water: 36, gardenLight: 47, snow: 87, stairs: STEPS, granite: GRANITE };
-const NATURAL = new Set([7, 8, 27, 87, 89]); // (trees, flowers and snow: the foot of the hill can go round them)
+const B = { grass: 1, dirt: 2, log: 7, leaves: 8, pine: 89, sidewalk: 24, flowers: 27, water: 36, gardenLight: 47, snow: 87, stairs: STEPS, granite: GRANITE };
+const NATURAL = new Set([7, 8, 10, 27, 87, 89]); // (trees, sand, flowers and snow: the hill can go round them)
 
 // The temple: u goes east along it (0 to 93), v south across it (0 to 58), y up from the top of the hill.
 export const T = {
@@ -83,14 +84,27 @@ for (const way of [1, -1]) // (there and back again)
   }
 const hillAt = (x, z) => hill[z * SITE.W + x];
 
-// The nearest spot to `near` with room: nothing at all where the temple and the flat top go, and
-// round the foot of the hill (up to two blocks high) nothing but a few wild trees and flowers.
+// How tall a wild tree at a spot on the hill can be: under the flat top's skin, or any height right inside
+// the temple's walls (they're both hollow: it stays, and nobody sees it), or on the slopes (it grows out
+// of them), but not by the way up.
+const INSIDE = { x0: SITE.west + T.end[0] + 2, x1: SITE.west + T.end[1] - 2, z0: SITE.north + T.wall[0] + 2, z1: SITE.north + T.wall[1] - 2 };
+const isPool = (x, z) => x >= 110 && x <= 113 && ((z >= 19 && z <= 37) || (z >= 53 && z <= 71)); // (two long reflecting pools: two blocks deep, with their bottoms)
+const hides = new Uint8Array(SITE.W * SITE.D);
+for (let z = 0; z < SITE.D; z++)
+  for (let x = 0; x < SITE.W; x++) {
+    const at = (a, b) => (a < 0 || b < 0 || a >= SITE.W || b >= SITE.D ? 0 : hillAt(a, b)), h = at(x, z);
+    const flat = x >= FLAT.x0 && x <= FLAT.x1 && z >= FLAT.z0 && z <= FLAT.z1, way = x > FLAT.x1 && z >= WAY[0] - 2 && z <= WAY[1] + 2;
+    hides[z * SITE.W + x] = way ? 0 : !flat || (x >= INSIDE.x0 && x <= INSIDE.x1 && z >= INSIDE.z0 && z <= INSIDE.z1) ? 99 : Math.max(0, Math.min(h - (isPool(x, z) ? 2 : 1), at(x - 1, z), at(x + 1, z), at(x, z - 1), at(x, z + 1)));
+  }
+
+// The nearest spot to `near` with room: nothing there but wild trees and flowers, and none of those where
+// they'd be in the way. Somewhere with room for its parking lot too, if it can.
 function findSite({ get, canUse, near, reach }) {
   const { W, D } = SITE, x0 = Math.max(WORLD.min + 2, near[0] - reach), z0 = Math.max(WORLD.min + 2, near[1] - reach);
   const NX = Math.min(WORLD.max - 2, near[0] + reach) - x0 + 1, NZ = Math.min(WORLD.max - 2, near[1] + reach) - z0 + 1, S = NX + 1;
-  const full = new Int32Array(S * (NZ + 1)), hard = new Int32Array(S * (NZ + 1)), busy = new Uint8Array(NX * NZ);
+  const hard = new Int32Array(S * (NZ + 1)), tall = new Uint8Array(NX * NZ), wild = [];
   for (let j = 0; j < NZ; j++) {
-    let a = 0, b = 0;
+    let b = 0;
     for (let i = 0; i < NX; i++) {
       const x = x0 + i, z = z0 + j;
       let any = !canUse(x, z) ? 2 : 0;
@@ -99,40 +113,54 @@ function findSite({ get, canUse, near, reach }) {
         const v = get(x, y, z);
         if (v) any = NATURAL.has(blockId(itemOf(v))) ? 1 : 2;
       }
-      busy[j * NX + i] = any;
-      a += any ? 1 : 0;
+      if (any === 1) wild.push([i, j]);
       b += any === 2 ? 1 : 0;
-      full[(j + 1) * S + i + 1] = full[j * S + i + 1] + a;
       hard[(j + 1) * S + i + 1] = hard[j * S + i + 1] + b;
     }
   }
+  // (How tall the wild things are: a tree's top can be wider than what's under it.)
+  for (const [i, j] of wild)
+    for (let q = Math.max(0, j - 2); q <= Math.min(NZ - 1, j + 2); q++)
+      for (let p = Math.max(0, i - 2); p <= Math.min(NX - 1, i + 2); p++) {
+        if (tall[q * NX + p]) continue;
+        let top = 1;
+        for (let y = 0; y < 20; y++) if (get(x0 + p, y, z0 + q)) top = y + 2;
+        tall[q * NX + p] = top; // (1: nothing there)
+      }
   const within = (s, i0, j0, i1, j1) => s[(j1 + 1) * S + i1 + 1] - s[j0 * S + i1 + 1] - s[(j1 + 1) * S + i0] + s[j0 * S + i0];
   const spots = [];
   for (let j = 1; j + D < NZ; j += 2)
     for (let i = 1; i + W < NX; i += 2) {
-      if (within(hard, i - 1, j - 1, i + W, j + D) || within(full, i + FLAT.x0, j + FLAT.z0, i + FLAT.x1, j + FLAT.z1)) continue;
-      spots.push([Math.hypot(x0 + i + W / 2 - near[0], z0 + j + D / 2 - near[1]), i, j]);
+      if (within(hard, i - 1, j - 1, i + W, j + D)) continue;
+      const a = i + W + LOT[0], b = j + (WAY[0] + WAY[1]) / 2 + LOT[1], c = i + W + LOT[2], d = b + LOT[3] - LOT[1];
+      const lot = b >= 0 && c < NX && d < NZ && within(hard, a, b, c, d) <= 3; // (templedrive.js goes round a little)
+      spots.push([Math.hypot(x0 + i + W / 2 - near[0], z0 + j + D / 2 - near[1]) + (lot ? 0 : 1000), i, j]);
     }
   spots.sort((a, b) => a[0] - b[0]);
   next: for (const [, i, j] of spots) {
-    if (within(full, i, j, i + W - 1, j + D - 1))
-      for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) if (busy[(j + z) * NX + i + x] && (hillAt(x, z) > 2 || (z >= WAY[0] - 2 && z <= WAY[1] + 2 && x > FLAT.x1))) continue next;
+    for (let z = 0; z < D; z++)
+      for (let x = 0; x < W; x++) {
+        const top = tall[(j + z) * NX + i + x];
+        if (top && top - 1 > hides[z * W + x]) continue next;
+      }
     return [x0 + i, z0 + j];
   }
   return null;
 }
 
-export function buildTemple({ get, set, canUse, near = [-150, 220] }) {
-  // (Near town, in the green country; and if there's no room there, anywhere.)
+// Where it stands: by itself in the middle of the snowy plain northwest of town, over fifty blocks from
+// any road or building. (Until v1.67 it was by the lake, close to the road and the campground.)
+const HOME = [-319, -188];
+
+export function buildTemple({ get, set, canUse, near = HOME }) {
+  // (If there's no room near there, anywhere.)
   const at = findSite({ get, canUse, near, reach: 230 }) || findSite({ get, canUse, near: [0, 0], reach: WORLD.max });
   if (!at) return null;
   const [x0, z0] = at;
   layTemple(at, set);
 
-  // The sign at the foot of the steps.
+  // (The sign at the foot of the steps: see layTemple.)
   const sx = SITE.W - 2, sz = WAY[0] - 2, rect = [x0, z0, x0 + SITE.W - 1, z0 + SITE.D - 1];
-  set(x0 + sx, 0, z0 + sz, B.log);
-  set(x0 + sx, 1, z0 + sz, makeBlock(SIGN, 1));
   const midZ = z0 + (WAY[0] + WAY[1]) / 2;
   return {
     key: 'temple',
@@ -144,25 +172,8 @@ export function buildTemple({ get, set, canUse, near = [-150, 220] }) {
   };
 }
 
-// A temple built before v1.64, built again the way it is now, in the same spot: its new place, or null
-// if it is already. Everything on the flat top was ours to begin with (it had to be empty), and only
-// the temple's own stone and paving there is taken away. The hill is only ever added to.
-const OURS = new Set([B.granite, B.stairs, B.sidewalk, B.flowers]);
-export function rebuildTemple({ place, get, set, remove }) {
-  const [x0, z0] = place.rect, base = [x0 + SITE.west, H, z0 + SITE.north];
-  if (place.base.join() === base.join()) return null;
-  for (let x = FLAT.x0; x <= FLAT.x1; x++)
-    for (let z = FLAT.z0; z <= FLAT.z1; z++)
-      for (let y = H; y < 128; y++) {
-        const id = blockId(itemOf(get(x0 + x, y, z0 + z)));
-        if (OURS.has(id) && (y === H || id >= B.granite)) remove(x0 + x, y, z0 + z);
-      }
-  layTemple([x0, z0], set, true);
-  return { ...place, base };
-}
-
-// The hill and everything on it, with its corner at [x0, z0]. again: its trees and lamps are there already.
-function layTemple([x0, z0], set, again = false) {
+// The hill and everything on it, with its corner at [x0, z0].
+export function layTemple([x0, z0], set) {
   const snowy = z0 + SITE.D / 2 < SNOW_LINE, put = (x, y, z, b) => set(x0 + x, y, z0 + z, b);
   const inTemple = (x, z) => x >= SITE.west && x < SITE.west + T.L && z >= SITE.north && z < SITE.north + T.W;
   const onWay = (x, z) => z >= WAY[0] && z <= WAY[1] && x > FLAT.x1;
@@ -176,7 +187,7 @@ function layTemple([x0, z0], set, again = false) {
 
   // ---------- The hill: just its skin (it's hollow, which nobody can see) ----------
   const high = (x, z) => (x < 0 || z < 0 || x >= SITE.W || z >= SITE.D ? 0 : onWay(x, z) ? wayAt(x) : hillAt(x, z));
-  const pool = (x, z) => x >= 110 && x <= 113 && ((z >= 19 && z <= 37) || (z >= 53 && z <= 71)); // (two long reflecting pools)
+  const pool = isPool;
   const rim = (x, z) => !pool(x, z) && (pool(x - 1, z) || pool(x + 1, z) || pool(x, z - 1) || pool(x, z + 1));
   const toDoor = z => T.gaps.some(([a, b]) => z >= SITE.north + a && z <= SITE.north + b);
   const paved = (x, z) => x >= FLAT.x0 + 1 && x <= FLAT.x1 && z >= FLAT.z0 + 1 && z <= FLAT.z1 - 1;
@@ -192,15 +203,17 @@ function layTemple([x0, z0], set, again = false) {
       else if (paved(x, z) && !inTemple(x, z)) put(x, H, z, bed ? B.flowers : B.sidewalk);
     }
   templeWalls((u, y, v, b = B.granite) => put(SITE.west + u, H + y, SITE.north + v, b));
-  if (again) return;
 
-  // Lamps by the way up, and round green trees on the slopes.
+  put(SITE.W - 2, 0, WAY[0] - 2, B.log); // (the sign's post)
+  put(SITE.W - 2, 1, WAY[0] - 2, makeBlock(SIGN, 1));
+
+  // Lamps by the way up, and trees on the slopes: round green ones, or pines in the snow.
   for (const [x, z] of [[118, 40], [118, 50], [123, 40], [123, 50], [128, 40], [128, 50]]) put(x, high(x, z), z, B.gardenLight);
   for (const [x, z] of [[6, 20], [6, 45], [6, 70], [32, 7], [60, 7], [88, 7], [32, 83], [60, 83], [88, 83], [122, 20], [122, 70], [124, 32], [124, 58]]) {
     const h = high(x, z);
     for (let y = 0; y < 4; y++) put(x, h + y, z, B.log);
-    for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) for (let dy = 3; dy <= 6; dy++)
-      if (Math.hypot(dx, (dy - 4.3) * 1.1, dz) < 2.35 && (dx || dz || dy > 3)) put(x + dx, h + dy, z + dz, B.leaves);
+    for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) for (let dy = snowy ? 2 : 3; dy <= 6; dy++)
+      if (snowy ? (dx || dz || dy > 3) && dx * dx + dz * dz <= Math.min(2, (6.5 - dy) * 0.6) ** 2 + 0.3 : Math.hypot(dx, (dy - 4.3) * 1.1, dz) < 2.35 && (dx || dz || dy > 3)) put(x + dx, h + dy, z + dz, snowy ? B.pine : B.leaves);
   }
 }
 
