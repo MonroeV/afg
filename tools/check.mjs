@@ -162,6 +162,74 @@ else {
   if (moved.spots.hill[1] !== 0 || (px >= rect[0] && px <= rect[2] && pz >= rect[1] && pz <= rect[3])) problems.push('somebody who left the game there comes back in the air, or inside the temple');
 }
 
+// The gas trucks: each has a proper spot at its station, and parks straight in it; the helper comes
+// out with the hose; and the truck keeps well back from an RV, backs up when it backs up at it, and
+// finds a way round. A version 74 world gets the spots too.
+{
+  const bays = (r, what) => {
+    for (const n of [1, 2]) if (!r.places?.[`gas${n}`]?.bay || !r.claims.some(c => c.key === `gas bay ${n}`)) problems.push(`${what}: nowhere for gas truck ${n} to park`);
+  };
+  const r = new GameRoom({ log: () => {} }), old = new GameRoom({ log: () => {} });
+  r.generate();
+  bays(r, 'new world');
+  const was = JSON.parse(JSON.stringify(r.serialize()));
+  was.version = 74;
+  for (const n of [1, 2]) {
+    const c = was.claims.find(o => o.key === `gas bay ${n}`);
+    delete was.places[`gas${n}`].bay;
+    was.claims = was.claims.filter(o => o !== c);
+    const on = ([x, , z]) => x >= c.x0 && x <= c.x1 && z >= c.z0 && z <= c.z1;
+    for (const [k] of r.world) if (on(k.split(',').map(Number))) r.world.delete(k);
+  }
+  const bare = JSON.parse(JSON.stringify(r.serialize()));
+  Object.assign(bare, { version: 74, places: was.places, claims: was.claims });
+  if (!old.load(bare)) problems.push('a version 74 world would not load');
+  else bays(old, 'version 74 world');
+
+  let hoses = 0;
+  const c = old.connect(m => {
+    const msg = typeof m === 'string' ? JSON.parse(m) : m;
+    if (msg.t === 'gas_hose' && msg.npc) hoses++;
+  }, () => {});
+  old.handle(c, { t: 'join', name: 'Trucker', look: {} });
+  const step = 0.05, gas = old.gas;
+  gas.update(step);
+  const t = gas.trucks[0], v = gas.vehicle(t), { bay } = old.places.gas1;
+  const until = (done, most, each) => {
+    for (let i = 0; i < most / step && !done(); i++) {
+      each?.();
+      gas.update(step);
+    }
+    return done();
+  };
+  t.left = 0;
+  until(() => t.stage === 'drive', 20);
+  // An RV across its way, a little way down the road.
+  const k = t.path.findIndex((p, i) => i > 1 && Math.hypot(p[0] - t.path[i - 1][0], p[1] - t.path[i - 1][1]) > 45);
+  const [ax, az] = t.path[k - 1], [bx, bz] = t.path[k], d = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / d, uz = (bz - az) / d;
+  const rv = old.addVehicle({ kind: 'rv', color: '#ffffff', x: ax + ux * 30, y: 0, z: az + uz * 30, h: Math.atan2(-ux, -uz), home: 0 });
+  rv.driver = c.id;
+  c.car = rv.id;
+  const gap = () => Math.hypot(v.x - rv.x, v.z - rv.z) - 3.5 - 4.1, sit = () => { c.pos = [rv.x, 0, rv.z]; };
+  sit();
+  if (!until(() => t.held > 1, 20) || gap() < 8.5) problems.push(`the gas truck stopped ${gap().toFixed(1)} blocks from an RV`);
+  let near = Infinity;
+  for (let i = 0; i < 100; i++) {
+    rv.x -= ux * 2 * step;
+    rv.z -= uz * 2 * step;
+    sit();
+    gas.update(step);
+    near = Math.min(near, gap());
+  }
+  if (near < 3) problems.push(`the gas truck let an RV back up to ${near.toFixed(1)} blocks from it`);
+  if (!until(() => Math.hypot(v.x - rv.x, v.z - rv.z) > 40, 90)) problems.push('the gas truck never found a way round an RV');
+  old.vehicles.delete(rv.id);
+  c.car = 0;
+  c.pos = [bay.x, 0, bay.z - 9];
+  if (!until(() => t.stage === 'wait' && t.job?.stage === 2, 600) || Math.hypot(v.x - bay.x, v.z - bay.z) > 0.01 || v.h !== bay.h) problems.push(`the gas truck didn't park in its spot (${t.stage} ${v.x.toFixed(1)},${v.z.toFixed(1)})`);
+  if (!hoses || !until(() => !t.job, 30)) problems.push('nobody came out of the gas truck with the hose, or they never went back');
+}
+
 // Junk for every message: nothing should throw (handle() reports it to onError).
 const junk = [undefined, null, 0, -1, 1e9, NaN, '', 'x'.repeat(300), [], [1, 2, 3], {}, { x: 1 }, true];
 const pick = () => junk[Math.floor(Math.random() * junk.length)];

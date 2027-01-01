@@ -229,6 +229,15 @@ async function play(page, errors) {
     window.buildzone.keys.delete('KeyW');
     window.buildzone.getOut();
   }, () => !window.buildzone.myCar);
+
+  // The gas truck in its spot at the station, and its helper coming out with the hose.
+  await step('see the gas truck fill up its station', () => {
+    const b = window.buildzone, gas = b.net.local.room.gas, t = gas.trucks[0];
+    b.player.pos.set(t.depot.x, 0, t.depot.z - 7);
+    gas.jumpHome(t, gas.vehicle(t));
+    gas.hookUp(t, gas.vehicle(t), t.depot.fill);
+  }, () => window.buildzone.gasPumps.hoses.some(h => h.mesh.visible));
+  await step('see the gas truck put its hose away', () => {}, () => !window.buildzone.gasPumps.hoses.some(h => h.truck));
 }
 
 const freePort = () => new Promise((ok, fail) => {

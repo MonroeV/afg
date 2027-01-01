@@ -11,6 +11,7 @@ import { NpcCrew, NPC_ACT } from './npcs.js';
 import { buildFrontier, buildPizzeria, buildSignposts, refurnish, addFishingSpots } from './frontier.js';
 import { buildFarCountry, moreVehicles, borers } from './farcountry.js';
 import { VEHICLES, MAX_HP, FIRE_HP, findVehicleSpot, seatCount } from './vehicles.js';
+import { buildGasBay } from './gasbay.js';
 import { buildGasStations, usesFuel, getsDirty, TANK_RANGE, GAS_PUMP, GAS_CAN, GAS_CAN_PRICE, FULL_TANK_PRICE, PUMP_REACH, DIRT_RANGE, WASH_TIME, fillPrice, paved, isWash } from './fuel.js';
 import { GasTrucks, isRoad } from './gastrucks.js';
 import { MAX_TUNNELS, TUNNEL_BOTTOM, BORE_REACH, isTunnelY, tunnelKey, openBelow, borable, setSubway, SUBWAY } from './underground.js';
@@ -71,7 +72,7 @@ import { landKind, normalizeRect, claimSizeOk, rectsOverlap, canBuild, claimAt, 
 
 const HOVER_NEAR = 250, HOVER_WAIT = 300; // a hovering Chinook waits for you, unless you're this far off for this long (seconds)
 const PLANE_HOME_AFTER = 300; // seconds a town airplane sits idle away from the airport before it's taken back
-export const SAVE_VERSION = 74;
+export const SAVE_VERSION = 75;
 const MAX_FAMILY = 5; // people in a family (from the Luxe Store)
 const MAX_HOLES = 3000; // holes in the ground at once
 const JOB_TIP = 2; // extra coins for a quick pizza delivery
@@ -451,6 +452,7 @@ export class GameRoom {
       this.upgradeTo70();
       this.upgradeTo71();
       this.upgradeTo74(gen, data);
+      this.upgradeTo75();
       this.setOriginal(gen);
       this.populate();
       return true;
@@ -621,6 +623,7 @@ export class GameRoom {
     if (data.version < 70) this.upgradeTo70();
     if (data.version < 71) this.upgradeTo71();
     if (data.version < 74) this.upgradeTo74(gen, data);
+    if (data.version < 75) this.upgradeTo75();
     this.setOriginal(gen, data.damaged);
     this.populate();
     return true;
@@ -1746,6 +1749,31 @@ export class GameRoom {
     if (this.places?.temple && data.version >= 71) this.raiseTemple({ cars: this.takeDownTemple(gen, data) });
   }
 
+  // Worlds saved before version 75: somewhere for the gas trucks to park at their stations, beside each
+  // (only on empty land nobody owns; with no room there, they use the lane behind the pumps: see gasbay.js).
+  upgradeTo75() {
+    const land = this.siteLand(), dug = new Set(this.holes.keys()), cars = [...this.vehicles.values()];
+    for (const k of this.tunnels) dug.add(k.split(',').filter((_, i) => i !== 1).join());
+    let built = 0;
+    for (const claim of this.claims.filter(c => /^gas station \d$/.test(c.key))) {
+      const key = `gas${claim.key.slice(-1)}`, place = this.places?.[key];
+      if (!place || place.bay) continue;
+      const made = buildGasBay({
+        get: (x, y, z) => this.get(x, y, z),
+        set: (x, y, z, v) => this.world.set(blockKey(x, y, z), v),
+        canUse: (x, z) => land(x, z) && !dug.has(`${x},${z}`) && cars.every(c => Math.hypot(c.x - x, c.z - z) > 5),
+        station: { claim, place },
+      });
+      this.places = { ...this.places, [key]: { ...place, bay: made.bay } };
+      if (!made.claim) continue;
+      this.claims.push(made.claim);
+      for (const [x, y, z, text] of made.signs) this.signs.set(blockKey(x, y, z), cleanSignText(text));
+      built++;
+    }
+    this.log(`Added parking for the gas trucks (${built} built)`);
+    this.onDirty();
+  }
+
   // Takes down the temple, its lot and its road (see upgradeTo74). gen: the world as it's made; data: the
   // save it's from; second: it has the second road (since v1.67). Returns the lot's cars, for the next one.
   takeDownTemple(gen, data, second = false) {
@@ -2620,6 +2648,7 @@ export class GameRoom {
       tunnels: [...this.tunnels].map(k => k.split(',').map(Number)),
       signs: this.signList(),
       homePumps: this.gas.info(),
+      gasHoses: this.gas.hoses(),
       sites: this.builders.save(),
       city: this.city.save(),
       // The town's own things that have been changed, to mend (see setOriginal).

@@ -1115,6 +1115,7 @@ async function putUpWorld(welcome, resume) {
   passengers?.clear();
   passengers?.setFares(welcome.fares);
   gasPumps.set(welcome.homePumps);
+  gasPumps.setHoses(welcome.gasHoses);
   setAlong(0); // (they went home if we were cut off)
   secretSpots?.set(welcome.secrets);
   hud.books = welcome.books || [];
@@ -2031,6 +2032,8 @@ net.on('gas_can', () => {
 
 // The pumps people have at home, and the trucks that fill them (gaspumps.js).
 const gasPumps = new GasPumps({
+  scene,
+  npcs,
   sounds,
   toast: text => hud.toast(text),
   chat: text => hud.addChat({ system: true, text }),
@@ -2040,6 +2043,7 @@ const gasPumps = new GasPumps({
 });
 net.on('home_pumps', ({ list }) => gasPumps.set(list));
 net.on('gas_note', msg => gasPumps.note(msg));
+net.on('gas_hose', msg => gasPumps.hose(msg));
 
 // Where the nearest gas station is from here, in words (" 120 blocks north-east").
 function nearestGas(from = player.pos) {
@@ -8739,6 +8743,7 @@ window.buildzone = {
   get airportLights() { return airportLights; },
   get fireHose() { return fireHose; },
   get builderUI() { return builderUI; },
+  gasPumps,
   requestEnter: car => requestEnter(car),
   teleport: () => teleport(),
   gameNow: () => gameTime(worldDay, sky.time),

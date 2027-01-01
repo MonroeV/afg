@@ -570,6 +570,16 @@ customize your character, drive cars, build anything and play with friends.
   - **Gas trucks** drive the roads all day, one from each gas station: to people's pumps at home
     first, then past a couple of places in town, and back. They stop (and honk) for anyone in the
     road. See them on the map: 🚛.
+  - **Their own place to park** (since v1.83): a drive-through bay beside each gas station, with a
+    line down each side, two storage tanks and a filler pipe. The truck pulls in and parks straight
+    between the lines. Saved worlds get it when they load (save version 75), on empty land nobody
+    owns; with no room next door, the truck parks in the lane behind the pumps.
+  - **Somebody climbs out with the hose** (since v1.83), at the station and at every home pump:
+    Walt or Hank walks it over, fills up, and puts it away before the truck drives off.
+  - **They keep their distance** (since v1.83): about 9 blocks from whoever's in front, enough to
+    back up and turn a bus or an RV. Back up at one and it backs up too. Stay put, and after 8
+    seconds it looks for a way round you: past you if there's room, or by another road. (They used
+    to pull right up behind you, then creep into you.)
   - **Home Gas Pump** (120 🪙 at the Luxe Store): put it on your own land, home or vacation, one on
     each. Gas from it is **free**, for you and the guests on your bodyguards' list. It holds three
     full tanks; look at it to see how much is left. It starts empty, and once it runs dry it's
@@ -2157,7 +2167,7 @@ public/
     secretsui.js       The ✨ over secret spots you haven't found
     libraryui.js       The library's books: the shelf, checking out, and reading them
     builderui.js       👷 Builders for hire: the menu, the picture (and ✂️ inside it), picking the spot, how it's going
-    gaspumps.js        Your own gas pump: how full it is, news from the gas truck, the trucks on the map
+    gaspumps.js        Your own gas pump: how full it is, news from the gas truck, its hose, the trucks on the map
     chinookui.js       The Chinook's panel (G): family, vehicles out of the hold, gas cans
     radar.js           The Nighthawk's radar: other aircraft around you
     passengers.js      Passenger jobs on screen: 🤒/🙋 markers, the 📍 where to go, the map marks
@@ -2199,7 +2209,8 @@ public/
       planwonders.js   The wonders: dragon, pirates, sky island, rocket, robot, volcano, UFO, water park
       plankit.js       What those are drawn with: shapes, stairs, windows, roofs, and furnished rooms
       oldplans.js      v1.44's buildings (only for ones already under way)
-      gastrucks.js     The gas trucks (finding the way by road, their rounds) and people's own gas pumps
+      gastrucks.js     The gas trucks (finding the way by road, their rounds, keeping their distance) and people's own gas pumps
+      gasbay.js        Where the gas trucks park at their stations
       clubs.js         The clubs: their leaders, tasks and prizes
       underground.js   Under the ground: holes, and the Tunnel Diggers' secret tunnels
       toys.js          Building designs: Little Kid Mode's builds (left click: buildings, right click: toys) and the blueprints
