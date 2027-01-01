@@ -2620,7 +2620,7 @@ export class Cars {
 
     car.steer += (steerIn * 0.6 - car.steer) * Math.min(1, 6 * dt);
     const steer = car.steer * (1 - 0.45 * Math.min(1, Math.abs(car.speed) / s.maxSpeed));
-    const newH = car.h + (car.speed * Math.tan(steer) / (s.length * 0.62)) * dt;
+    const newH = car.h + (car.speed * Math.tan(steer) / (s.length * (s.turn ?? 0.62))) * dt; // (turn: the buses', tighter)
 
     // Any sideways shove from a crash becomes a skid that the tires quickly stop.
     const f0 = this.fwd(car);

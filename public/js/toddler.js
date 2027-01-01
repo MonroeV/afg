@@ -5,7 +5,8 @@
 //   a tower, or down at your feet), never far, and a moment after you stop it eases back to
 //   looking straight ahead, so you can't end up staring at the sky or the ground. Side to side
 //   turns, gently.
-// - Hold the mouse button (or W, or an arrow) and you walk.
+// - Hold the mouse button (or W, or an arrow) and you walk. Shift runs, and a slider on the pause
+//   screen (speed) makes you faster all the time (both since v1.66).
 // - A left click builds a whole building all at once (a house, a castle, a tower, a barn...,
 //   with doors and furniture inside), or now and then a little toy (a rainbow tower, a tree, a
 //   heart, a trampoline...). A right click on one of yours pops it. (shared/toys.js: on land
@@ -27,7 +28,7 @@
 // Grown-ups switch it on and off from the menu (turning it off is press-and-hold, so a toddler
 // can't do it by accident).
 
-const PASS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'Escape', 'KeyG', 'KeyB']);
+const PASS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight', 'Space', 'Escape', 'KeyG', 'KeyB']);
 // In a vehicle, the keys that work it as well: out (E, X), down or boost, the camera, 🆘.
 const RIDE = new Set(['KeyE', 'KeyX', 'ShiftLeft', 'ShiftRight', 'KeyV', 'KeyU']);
 const FLY = new Set(['KeyF', 'KeyC', 'ShiftLeft', 'ShiftRight']); // (flying: stop, down, faster)
@@ -52,6 +53,7 @@ export class Toddler {
     this.lastSpin = 0;
     this.funAt = 0;
     this.sens = 0.55; // how fast the mouse turns you (settings.toddlerSens)
+    this.speed = 1; // how fast you go: 1 as everyone, up to 2 (settings.toddlerSpeed)
     this.tilted = 0; // seconds since the mouse last tilted the camera up or down
     this.usedSpace = false; // Space went down on something to use (so holding it isn't a hop too)
   }

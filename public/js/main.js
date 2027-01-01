@@ -2973,6 +2973,13 @@ $('toddler-sens').addEventListener('input', e => {
   toddler.sens = settings.toddlerSens = Number(e.target.value);
   saveSettings();
 });
+// And how fast you go (since v1.66).
+toddler.speed = Number.isFinite(settings.toddlerSpeed) ? Math.max(1, Math.min(2, settings.toddlerSpeed)) : toddler.speed;
+$('toddler-speed').value = toddler.speed;
+$('toddler-speed').addEventListener('input', e => {
+  toddler.speed = settings.toddlerSpeed = Number(e.target.value);
+  saveSettings();
+});
 // (Paused in Little Kid Mode: a click anywhere plays again.)
 $('pause').addEventListener('click', e => {
   if (!toddler.on || e.target.closest('.toddler-toggle, .toddler-only')) return;
@@ -8452,6 +8459,7 @@ function frame(timestamp) {
       player.isleFast = onIsle && secs < islePower.fast; // (🍹 and 🥥, from the Coconut Hut)
       player.isleHigh = onIsle && secs < islePower.high;
       player.lightning = !tag && hud.wearing(LIGHTNING);
+      player.kidSpeed = toddler.on ? toddler.speed : 1;
       player.explorerBoots = !tag && perks.has('explorer'); // (the Explorer Club's boots: a bit faster)
       player.moonBoots = !tag && perks.has('space'); // (the Space Cadets' moon boots: jump higher)
       if (sliding) updateSlide(dt); // (whee: down a slide)
