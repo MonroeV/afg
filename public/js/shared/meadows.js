@@ -333,8 +333,14 @@ export function buildMeadowPaths({ get, set, canUse, places }) {
 }
 
 // A sidewalk from (gate) to the nearest road or sidewalk (two wide where there's room): how many
-// blocks it laid. (Nothing if there's none near, or it's joined up already.)
-export function pavePath(gate, get, set, canUse) {
+// blocks it laid. (Nothing if there's none near, or it's joined up already.) own: the place's own
+// land, if it's paved right up to the gate: that isn't a road, and the path keeps off it.
+export function pavePath(gate, get, set, canUse, own = null) {
+  if (own) {
+    const at = get, free = canUse, mine = (x, z) => x >= own[0] && x <= own[2] && z >= own[1] && z <= own[3];
+    get = (x, y, z) => (mine(x, z) ? 0 : at(x, y, z));
+    canUse = (x, z) => !mine(x, z) && free(x, z);
+  }
   const path = findPath(gate, get, canUse);
   let laid = 0;
   if (!path) return 0;

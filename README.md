@@ -327,11 +327,13 @@ customize your character, drive cars, build anything and play with friends.
   `secretsui.js`). Since v1.1 there are two more on Misty Mountain: its snowy peak, and the cave
   behind the waterfall.
 - **🏛️ The Salt Lake Temple** (since v1.63): on a small green hill southwest of town (🏛️ on the map), a
-  replica of the real one, a block for every two feet: 93 blocks long, 59 wide and 112 high, facing
+  replica of the real one, a block for every two feet: 94 blocks long, 59 wide and 112 high, facing
   east. Climb the steps between the two reflecting pools and have a look round it.
-  - Measured from the 1971 survey photograph of its east front (HABS UT-2) and its known sizes. All six
-    towers (the east ones six feet higher), each with its stepped battlements, twelve pinnacles and
-    spire; the arched and oval windows in eight bays down each side; the four carved doors.
+  - Its sizes are from James E. Talmage's book about it (1912), the 1971 survey photograph of its east
+    front (HABS UT-2) and photographs of the other sides. All six towers (the east ones six feet
+    higher), each with its stepped battlements, twelve pinnacles and spire; nine buttresses down each
+    side with eight bays of arched and oval windows between them; and the four carved doors, each at
+    the back of a court with steps up to it and an empty niche beside it.
   - Look for the carved stones, from the bottom up: 🌍 earth, 🌙 moon (in all its phases), ☀️ sun and
     ⭐ stars; clouds ☁️ with light breaking through, high on the east middle tower; the all-seeing eye
     and the clasped hands over the big windows; the gold writing; and on the west side the **Big
@@ -340,6 +342,12 @@ customize your character, drive cars, build anything and play with friends.
   - The hill, walls and towers are blocks (`shared/temple.js`); the finer carving is one model laid over
     them (`templeview.js`), so it's only a few more things to draw.
   - Saved worlds get it when they load (save version 71), on empty land nobody owns.
+  - Since v1.64 it's closer to the real one: nine buttresses a side (it had seven), slimmer turrets,
+    doors set back as far as they should be, no top windows on the west corner towers, and just as many
+    carved stones as the book says (34 earths, 50 moons, 50 suns). And you can't squeeze inside it any
+    more, the hill can be walked up from any side, and there's a path all the way to the road. Worlds
+    that have the first one get it built again in the same spot (save version 72: only its own stone
+    is touched).
 - **🚌 Drive the city bus!** (since v1.62): the **Bus Depot** (🚌 on the map) is by the road just north
   of the town square, with two city buses. Talk to **Winnie** there and she gives you a route: up to
   seven stops all round town, then back to the depot. A blue line on the road (and on the map) shows

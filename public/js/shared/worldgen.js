@@ -755,7 +755,7 @@ export function generateWorld(seed = 2024) {
   const temple = buildTemple({ get: getB, set: fillIn, canUse: (x, z) => !approach(x, z) && openLand(x, z) });
   if (temple) {
     places.temple = temple.place;
-    pavePath(temple.place.gate, getB, fillIn, (x, z) => openLand(x, z) && !claimAt([temple.claim], x, z));
+    pavePath(temple.place.gate, getB, fillIn, openLand, temple.place.rect);
   }
 
   const blocks = [];

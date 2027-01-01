@@ -1124,6 +1124,7 @@ async function putUpWorld(welcome, resume) {
     : 'Tip: right-click a car or the helicopter to drive it. Press E to see the Build Book!' });
 
   await loading('✨ Switching on the lights…', 0.9);
+  templeView.build();
   warmUpShaders();
   await loading('🎉 Ready!', 1);
   inGame = true;
@@ -8992,7 +8993,7 @@ function frame(timestamp) {
     structures.drain(dt);
     stadiumUI.update(dt, time, player, camera.position, !riding() && !rocketUI.riding && !player.flying);
     golfUI.update(dt, gameTime(worldDay, sky.time), player);
-    templeView.update(seenFrom, sky.dayK);
+    templeView.update(seenFrom, sky.dayK, quality().things);
     cinemaUI.update(dt, gameTime(worldDay, sky.time), camera.position);
     // Hurt: a reminder now and then (or, with the Paramedics' first aid, better by yourself).
     if (hurt) {

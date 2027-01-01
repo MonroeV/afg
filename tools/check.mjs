@@ -10,7 +10,8 @@ import fs from 'fs';
 import zlib from 'zlib';
 import { GameRoom, SAVE_VERSION } from '../public/js/shared/game.js';
 import { findClip, voiceOf } from '../public/js/shared/voicecast.js';
-import { blockKey } from '../public/js/shared/blocks.js';
+import { blockKey, isSolidBlock } from '../public/js/shared/blocks.js';
+import { buildTemple, towers } from '../public/js/shared/temple.js';
 import { terminalLayers } from '../public/js/shared/isle.js';
 
 const problems = [];
@@ -68,6 +69,61 @@ const sealed = JSON.parse(JSON.stringify(again.serialize())), opened = new GameR
 sealed.version = 67;
 if (!opened.load(sealed)) problems.push('a version 67 world would not load');
 else terminals(opened, 'version 67 world');
+
+// The Salt Lake Temple: there, just as it's built now, and with no way inside (from in the middle of
+// each part of it, the air goes nowhere). Also in a world with the one from version 71 (a block
+// further east, with gaps by its towers), and nothing of anybody else's is touched putting it right.
+const temple = (r, what) => {
+  const p = r.places?.temple;
+  if (!p) return problems.push(`${what}: no temple`);
+  const made = new Map(), [bx, by, bz] = p.base;
+  const plan = buildTemple({ get: () => 0, set: (x, y, z, v) => v && !made.has(blockKey(x, y, z)) && made.set(blockKey(x, y, z), v), canUse: () => true }).place;
+  let wrong = 0;
+  for (const [k, v] of made) {
+    const [x, y, z] = k.split(',').map(Number);
+    if (y >= by && r.get(x - plan.base[0] + bx, y, z - plan.base[2] + bz) !== v) wrong++;
+  }
+  if (wrong) problems.push(`${what}: ${wrong} blocks of the temple wrong or missing`);
+  const [x0, z0, x1, z1] = p.rect, W = x1 - x0 + 3, D = z1 - z0 + 3, seen = new Uint8Array(W * D * 128);
+  const ways = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+  for (const [u, y, v] of [[46, 20, 29], ...towers().flatMap(t => [t.top, t.stage2[1], t.stage3[1]].map(top => [Math.floor(t.u), top - 3, Math.floor(t.v)]))]) {
+    const todo = [bx + u, by + y, bz + v];
+    let out = false;
+    while (todo.length && !out) {
+      const z = todo.pop(), yy = todo.pop(), x = todo.pop();
+      out = x < x0 || x > x1 || z < z0 || z > z1 || yy > 126;
+      for (const [a, b, c] of out ? [] : ways) {
+        const i = ((yy + b) * D + z + c - z0 + 1) * W + x + a - x0 + 1;
+        if (yy + b < 0 || seen[i]) continue;
+        seen[i] = 1;
+        const block = r.get(x + a, yy + b, z + c);
+        if (!block || !isSolidBlock(block)) todo.push(x + a, yy + b, z + c);
+      }
+    }
+    if (out) problems.push(`${what}: a way into the temple at ${u},${y},${v}`);
+  }
+};
+temple(again, 'new world');
+const was71 = new GameRoom({ log: () => {} });
+was71.load(saved);
+{
+  const p = was71.places.temple, [bx, by, bz] = p.base;
+  for (let y = 0; y < 40; y++) for (const u of [15, 78]) was71.world.delete(blockKey(bx + u, by + y, bz + 5)); // (gaps)
+  for (let y = 0; y < 60; y++) was71.world.set(blockKey(bx - 1, by + y, bz + 3), 160); // (old stone where there isn't any now)
+  was71.world.set(blockKey(bx - 1, by + 1, bz + 50), 5); // (something that isn't the temple's: it stays)
+  was71.spots = { inside: [bx + 46, by + 2, bz + 29, 0, Date.now()], outside: [bx - 60, 0, bz, 0, Date.now()] };
+  p.base = [bx + 1, by, bz];
+}
+const old71 = JSON.parse(JSON.stringify(was71.serialize())), righted = new GameRoom({ log: () => {} });
+old71.version = 71;
+if (!righted.load(old71)) problems.push('a version 71 world would not load');
+else {
+  const [bx, by, bz] = righted.places.temple.base;
+  temple(righted, 'version 71 world');
+  if (righted.spots.inside[0] < righted.places.temple.rect[2] || righted.spots.outside[0] !== bx - 60) problems.push('somebody who left the game inside the temple is still shut in there');
+  if (righted.get(bx - 1, by + 1, bz + 50) !== 5) problems.push('putting the temple right took something that wasn’t its own');
+  if (righted.get(bx - 1, by + 30, bz + 3)) problems.push('putting the temple right left some of the old one');
+}
 
 // Junk for every message: nothing should throw (handle() reports it to onError).
 const junk = [undefined, null, 0, -1, 1e9, NaN, '', 'x'.repeat(300), [], [1, 2, 3], {}, { x: 1 }, true];

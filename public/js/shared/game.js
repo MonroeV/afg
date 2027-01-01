@@ -39,7 +39,7 @@ import { buildSchool, QUIZ, QUIZ_COINS, QUIZ_DAILY, DESKS_IN_DOORWAYS, schoolFra
 import { buildMall, addThreads } from './mall.js';
 import { buildCinema, STAGE_IN_DOORWAYS, cinemaFrame } from './cinema.js';
 import { buildCastle, TREASURE_COINS } from './castle.js';
-import { buildTemple } from './temple.js';
+import { buildTemple, rebuildTemple } from './temple.js';
 import { pullLever } from './drawbridge.js';
 import { buildDealership, newCarFor, LOT_KINDS, SHOW_KINDS, townCarsToKeep, SELL_SIGN } from './dealership.js';
 import { buildFireStation, FIRE_CALL, FIRE_GAP, FIRE_OUT, FIRE_LIFE, DOUSE, FIRE_REWARD, HOSE_RANGE } from './firestation.js';
@@ -70,7 +70,7 @@ import { landKind, normalizeRect, claimSizeOk, rectsOverlap, canBuild, claimAt, 
 
 const HOVER_NEAR = 250, HOVER_WAIT = 300; // a hovering Chinook waits for you, unless you're this far off for this long (seconds)
 const PLANE_HOME_AFTER = 300; // seconds a town airplane sits idle away from the airport before it's taken back
-export const SAVE_VERSION = 71;
+export const SAVE_VERSION = 72;
 const MAX_FAMILY = 5; // people in a family (from the Luxe Store)
 const MAX_HOLES = 3000; // holes in the ground at once
 const JOB_TIP = 2; // extra coins for a quick pizza delivery
@@ -449,6 +449,7 @@ export class GameRoom {
       this.upgradeTo69();
       this.upgradeTo70();
       this.upgradeTo71();
+      this.upgradeTo72();
       this.setOriginal(gen);
       this.populate();
       return true;
@@ -617,7 +618,8 @@ export class GameRoom {
     if (data.version < 68) this.upgradeTo68(gen);
     if (data.version < 69) this.upgradeTo69();
     if (data.version < 70) this.upgradeTo70();
- this.upgradeTo71();
+    if (data.version < 71) this.upgradeTo71();
+    if (data.version < 72) this.upgradeTo72();
     this.setOriginal(gen, data.damaged);
     this.populate();
     return true;
@@ -1744,9 +1746,38 @@ export class GameRoom {
       this.claims.push(t.claim);
       for (const [x, y, z, text] of t.signs) this.signs.set(blockKey(x, y, z), cleanSignText(text));
       this.places = { ...this.places, temple: t.place };
-      pavePath(t.place.gate, get, set, this.freeLand());
+      pavePath(t.place.gate, get, set, this.freeLand(), t.place.rect);
     }
     this.log(`Added the Salt Lake Temple (${t ? `${t.place.x}, ${t.place.z}` : 'no room'})`);
+    this.onDirty();
+  }
+
+  // Version 71's temple wasn't quite right (see temple.js), and its path never got to a road: it's
+  // built again in the same spot. It's the temple's own land, and only its own stone is touched.
+  upgradeTo72() {
+    const old = this.places?.temple, get = (x, y, z) => this.get(x, y, z);
+    const set = (x, y, z, v) => {
+      if (inBounds(x, y, z) && v && !this.world.has(blockKey(x, y, z))) this.world.set(blockKey(x, y, z), v);
+    };
+    const place = old && rebuildTemple({
+      place: old, get, set,
+      remove: (x, y, z) => {
+        const k = blockKey(x, y, z);
+        this.world.delete(k);
+        this.paints.delete(k);
+      },
+    });
+    if (place) {
+      this.places = { ...this.places, temple: place };
+      // (Version 71 laid the path's first block, and stopped there.)
+      const [x, z] = place.gate, [x0, z0, x1, z1] = place.rect, begun = blockId(get(x, 0, z)) === 24 ? 1 : 0;
+      pavePath([x + begun, z], get, set, this.freeLand(), [x0, z0, x1 + begun, z1]);
+      // Anybody who squeezed in and left the game in there would come back shut inside: they come back
+      // at the foot of the steps.
+      const [bx, by, bz] = place.base;
+      for (const p of Object.values(this.spots)) if (p[1] >= by && p[0] >= bx - 1 && p[0] <= bx + 96 && p[2] >= bz - 1 && p[2] <= bz + 60) p.splice(0, 3, x + 0.5, 0, z + 0.5);
+    }
+    this.log(`Put the Salt Lake Temple right (${place ? 'yes' : old ? 'it was already' : 'there isn’t one'})`);
     this.onDirty();
   }
 
