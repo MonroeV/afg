@@ -65,8 +65,8 @@ export class Shop {
       const about = document.createElement('div');
       about.className = 'shop-about';
       about.textContent = typeof item === 'number' ? SHOP_ABOUT[item] || BLOCKS[item].name : SHOP_TOOLS[item].about;
-      if (item === 'moreland') about.textContent += ` ${[...new Set([landMax(this.land), landMax(this.land + 1)])].map(n => `${n} × ${n}`).join(' ➡️ ')}`;
-      if (item === 'isleland') about.textContent += ` ${[...new Set([isleMax(this.isleLand), isleMax(this.isleLand + 1)])].map(n => `${n} × ${n}`).join(' ➡️ ')}`;
+      if (item === 'moreland') about.textContent += ` ${[...new Set([landMax(this.land), landMax(this.land + 1)])].map(n => `${n} × ${n}`).join(', then ')}`;
+      if (item === 'isleland') about.textContent += ` ${[...new Set([isleMax(this.isleLand), isleMax(this.isleLand + 1)])].map(n => `${n} × ${n}`).join(', then ')}`;
       const button = document.createElement('button');
       const owned = this.owned.has(item) && !SHOP_TOOLS[item]?.again;
       if (owned) {

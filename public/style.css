@@ -1007,9 +1007,9 @@ body.touch .todo-sub { font-size: 11px; }
 .family-row img { width: 64px; height: 64px; border-radius: 10px; background: rgba(255, 255, 255, 0.08); }
 .family-row input { font-size: 18px; padding: 6px 10px; }
 .family-row > b { font-size: 18px; }
-.family-row button { font-size: 20px; padding: 6px 12px; }
+.family-row button { font-size: 16px; width: auto; margin: 0; padding: 6px 12px; }
 .family-buttons { display: flex; gap: 10px; justify-content: center; }
-.family-buttons button { font-size: 22px; min-width: 70px; }
+.family-buttons button { font-size: 16px; min-width: 70px; }
 /* The pet menu: pet it, tricks, hats. */
 .pet-panel { position: relative; width: min(440px, 100%); display: flex; flex-direction: column; gap: 14px; align-items: center; }
 .pet-close { position: absolute; top: 10px; right: 10px; width: 40px; height: 40px; padding: 0; font-size: 18px; }
@@ -1071,7 +1071,7 @@ body.touch .todo-sub { font-size: 11px; }
 .guard-time div { height: 100%; width: 100%; background: #ffd54f; transform-origin: left; }
 @keyframes guard-time { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 .guard-choices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; width: 100%; }
-.guard-choices button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 4px; font-size: 18px; }
+.guard-choices button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 4px; font-size: 15px; }
 .guard-choices .big { font-size: 40px; line-height: 1; }
 
 /* Block Hopper, the TV video game. */
@@ -1116,12 +1116,12 @@ body.touch .todo-sub { font-size: 11px; }
 .bld-side { flex: 1.6 1 340px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .bld-side canvas { width: 100%; height: auto; max-height: 34vh; object-fit: contain; border-radius: 12px; background: linear-gradient(#5b9bd5, #a8d5a2); }
 .bld-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
-.bld-row > span { width: 26px; font-size: 18px; }
+.bld-row > span { width: 76px; text-align: left; font-size: 14px; font-weight: 700; }
 .bld-row button { width: auto; margin: 0; }
 .bld-row .bld-chip:disabled { opacity: 0.35; cursor: default; }
 .bld-row .bld-chip { padding: 5px 10px; font-size: 14px; }
 .bld-row .bld-swatch { width: 24px; height: 24px; padding: 0; border-radius: 6px; box-shadow: none; }
-.bld-look { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 20px; }
+.bld-look { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; }
 .bld-look input { flex: 1; min-width: 0; margin: 0; }
 .bld-info { font-weight: 800; font-size: 16px; }
 .bld-site { width: 100%; text-align: center; }

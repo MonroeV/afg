@@ -35,7 +35,7 @@ export class FireHose {
   // The alarm! (A bell ringing, and the arrow points the way.)
   alarm() {
     for (let i = 0; i < 10; i++) this.sounds.tone(1400, 1350, 0.07, 0.12, 'square', i * 0.13);
-    this.hud.toast('🚨🔥🚒');
+    this.hud.toast('🚨 Fire! Follow the arrow in a fire truck.');
   }
 
   // Each frame: flames and smoke on the fires near you, the water from every fire truck with its

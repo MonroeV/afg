@@ -77,7 +77,7 @@ export class Passengers {
     if (!quiet) {
       const [icon, name] = to === '🏥' ? ['🏥', 'Hospital'] : MAP_PLACES[to] || ['📍', to];
       this.sounds.coin();
-      this.hud.toast(`${ICONS[kind] || '🙋'} ➡️ ${icon} ${name} · ${pay} 🪙${most > 1 ? ` · 🧍 ${n}/${most}` : ''}`);
+      this.hud.toast(`${ICONS[kind] || '🙋'} Take them to ${icon} ${name} · ${pay} 🪙${most > 1 ? ` · 🧍 ${n}/${most}` : ''}`);
     }
     this.changed();
   }
@@ -90,7 +90,7 @@ export class Passengers {
     g.at = now;
     g.n++;
     g.coins += coins;
-    this.hud.toast(`💖${g.n > 1 ? ` × ${g.n}` : ''} +${g.coins} 🪙`);
+    this.hud.toast(`💖 ${g.n > 1 ? `${g.n} people dropped off!` : 'Dropped off! Thank you!'} +${g.coins} 🪙`);
   }
 
   // Not aboard any more.

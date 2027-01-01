@@ -99,7 +99,7 @@ export class GuardCatch {
     } else {
       this.state = { kind: 'flush', land, t: 0 };
       this.splash();
-      this.shout('🪣💦');
+      this.shout('🪣 SPLASH! Out you go!');
     }
   }
 
@@ -124,7 +124,7 @@ export class GuardCatch {
       if (car) car.speed = 0;
     }
     c.copy(p);
-    if (performance.now() - this.stopSaid > 5000) this.shout('🛡️✋');
+    if (performance.now() - this.stopSaid > 5000) this.shout('🛡️ Stop right there!');
     this.stopSaid = performance.now();
   }
 
@@ -141,14 +141,14 @@ export class GuardCatch {
     }
     this.state = { kind: 'escort', land: this.state.land, path: path.map(([x, y, z]) => ({ x, y, z })), i: 0, gentle, t: 0 };
     this.player.vel.set(0, 0, 0);
-    this.shout(gentle ? '🕶️👋' : '🛡️ GOTCHA!');
+    this.shout(gentle ? '🕶️ This way out, please.' : '🛡️ GOTCHA!');
   }
 
   // Put down, off the land (a teeny-weeny intruder, carried out).
   putDown({ at }) {
     if (this.state?.kind !== 'held' || !Array.isArray(at)) return;
     this.player.pos.set(Number(at[0]) || 0, Number(at[1]) || 0, Number(at[2]) || 0);
-    this.done('🥰🛡️ 🔔');
+    this.done('🛡️ The bodyguard carried you out. Guests only! Right-click a bodyguard to ask to come in.');
   }
 
   // They couldn't get to you: off you go anyway (quick and quiet).

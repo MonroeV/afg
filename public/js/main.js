@@ -335,7 +335,7 @@ function watchSpeed(now) {
   settings.tooMuch = to.tooMuch || null;
   saveSettings();
   applyQuality();
-  hud.toast(`${lowerOf(before, to.level) === before ? '🚀 ➡️ ✨' : '🐢 ➡️ ⚡'} ${LEVEL_NAMES[to.level]}`);
+  hud.toast(`${lowerOf(before, to.level) === before ? '✨ Running well! Graphics turned up to' : '⚡ Running slowly. Graphics turned down to'} ${LEVEL_NAMES[to.level]}.`);
 }
 applyQuality();
 
@@ -818,21 +818,21 @@ async function offerToSaveCharacter() {
   if (settings.savedAs?.look === look && named(settings.savedAs.name)) return;
   const full = saved.length >= MAX_CHARACTERS;
   const target = named(name) || (full ? named(settings.savedAs?.name) : null);
-  const yes = await new Promise(done => ask(`💾 Save ${name}?`, target && nameKey(target.name) !== nameKey(name) ? `🔁 ${target.name}` : '',
+  const yes = await new Promise(done => ask(`💾 Save ${name}?`, target && nameKey(target.name) !== nameKey(name) ? `This replaces ${target.name}.` : '',
     '💾 Save', 'Not now', () => done(true), () => done(false), { menu: true }));
   if (!yes) return;
   if (full && !target) return replaceInGallery();
-  $('status').textContent = '💾…';
+  $('status').textContent = '💾 Saving…';
   const result = await menuGallery.save({ name, look: settings.look, replaceId: target && nameKey(target.name) !== nameKey(name) ? target.id : undefined });
   if (result.error === 'full') return replaceInGallery();
   if (result.error) {
-    $('status').textContent = '💾 ✗';
+    $('status').textContent = '💾 Could not save. Try again.';
     return;
   }
   settings.savedAs = { name, look };
   saveSettings();
   sounds.spawnCar?.();
-  hud?.toast(`💾 ✓ ${name}`);
+  hud?.toast(`💾 Saved ${name}!`);
 }
 
 // The ⭐ button in the editor: into the gallery now, under your name (over your old one if
@@ -975,7 +975,7 @@ $('conn-retry').addEventListener('click', async () => {
     return joinServer();
   }
   conn.busy = true;
-  $('conn-status').textContent = '🔄';
+  $('conn-status').textContent = '🔄 Trying again…';
   const ok = await net.reachable();
   if (ok) return rejoin();
   if (!conn) return;
@@ -1273,7 +1273,7 @@ net.on('states', ({ list, cars: carStates, npcs: npcStates, ts }) => {
   }
 });
 net.on('news', ({ place, guest }) => Object.assign(news, { on: true, place, guest, caption: '', cut: true }));
-net.on('zoo_hungry', () => hud.toast('🍱❓ ➡ 🛒'));
+net.on('zoo_hungry', () => hud.toast('🍱 Your lunchbox is empty. Buy some food first, then feed the animals.'));
 const playerNames = () => [settings.name, ...[...avatars.list.values()].map(a => a.name)]; // (nobody's name is recorded)
 // Somebody in town's been hit with a snowball (or a water balloon), and they're not happy about it!
 net.on('npc_upset', ({ id, color }) => {
@@ -1342,7 +1342,7 @@ net.on('library_open', ({ books }) => {
 net.on('books', ({ books, got }) => {
   hud.books = books || [];
   library.setBooks(hud.books, got);
-  if (got) hud.toast(`📖 ${hud.books.length}/3 · 🎒`);
+  if (got) hud.toast(`📖 Book borrowed! It's in your bag. (${hud.books.length} of 3)`);
 });
 net.on('fare_on', msg => passengers?.start(msg));
 net.on('fare_gone', ({ id }) => passengers?.gone(id));
@@ -1355,9 +1355,9 @@ function showRides(on, quiet = false) {
   saveSettings();
   sounds.click();
   minimap.bigTimer = 0;
-  hud.toast(on ? '🤒 🙋 🗺️ ✓' : '🤒 🙋 🗺️ ✕');
+  hud.toast(on ? '🙋 People who need a ride now show on the map.' : '🙋 People who need a ride are hidden on the map.');
 }
-net.on('fare_need', ({ kind }) => hud.toast(kind === 'sick' ? '🤒 ➡️ 🚁 🚑 🚌' : '🙋 ➡️ 🚗'));
+net.on('fare_need', ({ kind }) => hud.toast(kind === 'sick' ? '🤒 They\'re sick! Come back in an ambulance, a helicopter or a bus.' : '🙋 They need a ride in a car.'));
 net.on('fare_done', msg => {
   passengers?.done(msg);
   if (myCar) effects.sparkle(myCar.pos.x, myCar.pos.y + 2, myCar.pos.z, 30);
@@ -1470,13 +1470,14 @@ net.on('wallet', ({ coins, owned, vacation, found = [], land = 0, isleLand = 0, 
   }
 });
 net.on('city_order', ({ icon, who, wait }) => {
-  if (wait) return hud.toast(`👷${icon} ⏳`);
+  const order = Object.values(SHOP_TOOLS).find(t => t.city && t.icon === icon), turbo = order?.city === 'turbo', what = order?.name.replace(/^Build an? |!$/g, '') || 'building';
+  if (wait) return hud.toast(turbo ? '⚡ The city builders are already working twice as fast!' : `👷 The city builders are busy. Your ${what} has to wait a bit. ${icon}`);
   sounds.party();
-  hud.toast(`👷⚡ ➡️ ${icon} (${who})`);
+  hud.toast(turbo ? `⚡ ${who} made the city builders work twice as fast!` : `👷 The city builders are starting a ${what} for ${who}! ${icon}`);
 });
 net.on('land_more', ({ max, isle }) => {
   sounds.claim();
-  hud.toast(`${isle ? '🏝️' : '🏡'} ➡️ ${max} × ${max}! 🚩`);
+  hud.toast(`🚩 Your ${isle ? 'island ' : ''}land can now be ${max} × ${max}! Mark it again with the Land Flag.`);
 });
 net.on('coin_new', ({ id, x, y, z, value }) => coinMap.set(id, { x, y, z, value }));
 // Hunger: the server counts it down as you play, and back up when you eat.
@@ -1491,7 +1492,7 @@ function setHunger(h) {
   chip.classList.toggle('hungry', hunger < 20);
   lunchbox.set({ hunger });
   // Getting hungry: a hint (once each time), with what to do.
-  for (const at of [35, 15]) if (was >= at && hunger < at) hud.toast(`🍽️ ${at < 20 ? '😩' : '😋'} ➡ 🍱 (L)`);
+  for (const at of [35, 15]) if (was >= at && hunger < at) hud.toast(`🍽️ You're ${at < 20 ? 'very hungry' : 'getting hungry'}! Eat something from your lunchbox (L).`);
 }
 net.on('hunger', ({ h }) => setHunger(h));
 net.on('church_thanks', ({ coins }) => {
@@ -1504,11 +1505,11 @@ net.on('church_gift', ({ day, i, id, coins }) => {
   churchMeeting?.giftFound(day, i);
   if (id !== myId || !coins) return;
   sounds.magic();
-  hud.toast(`🎁 +${coins} 🪙`);
+  hud.toast(`🎁 A present: +${coins} 🪙`);
 });
 net.on('food_got', ({ food, n }) => {
   sounds.pop();
-  hud.toast(`${FOODS[food]?.icon || '🍽️'} ➡ 🍱 × ${n}`);
+  hud.toast(`${FOODS[food]?.icon || '🍽️'} ${FOODS[food]?.name || 'Food'}: in your lunchbox. You have ${n}.`);
   $('hunger-chip').classList.add('bump');
   setTimeout(() => $('hunger-chip').classList.remove('bump'), 200);
 });
@@ -1516,16 +1517,16 @@ net.on('ate', ({ food }) => {
   sounds.munch();
   const p = player.pos;
   effects.heartsAt(p.x, p.y + 1.6, p.z, 3);
-  hud.toast(`${FOODS[food]?.icon || '🍽️'} 😋`);
+  hud.toast(`${FOODS[food]?.icon || '🍽️'} Yum!`);
   // From the Coconut Hut, on Paradise Island: a power for a minute.
   const boost = FOODS[food]?.boost;
   if (!boost) return;
-  if (p.x < ISLE_SIDE) return hud.toast(`${FOODS[food].icon} ⚡ ➡️ 🏝️`);
+  if (p.x < ISLE_SIDE) return hud.toast(`${FOODS[food].icon} Its power only works on Paradise Island.`);
   const until = performance.now() / 1000 + ISLE_BOOST;
   if (boost !== 'high') islePower.fast = until;
   if (boost !== 'fast') islePower.high = until;
   sounds.magic();
-  hud.toast(`${FOODS[food].icon} ➡️ ${{ fast: '🏃💨', high: '🦘', both: '🏃💨🦘' }[boost]} ⏱️`);
+  hud.toast(`${FOODS[food].icon} ${{ fast: 'You can run super fast', high: 'You can jump super high', both: 'You can run fast and jump high' }[boost]} for one minute!`);
 });
 const islePower = { fast: 0, high: 0 }; // (till when)
 // The Loop Express: the trains on their two tracks (walk on and off at the stations).
@@ -1566,7 +1567,7 @@ net.on('air_flight', msg => {
   airlineUI.setFlight(msg);
 });
 net.on('air_fed', msg => airlineUI.ate(msg));
-net.on('air_busy', () => hud.toast('✈️✈️✈️ ⏳'));
+net.on('air_busy', () => hud.toast('✈️ All the planes are busy. Try again soon.'));
 net.on('air_land', msg => airlineUI.land(msg));
 // (Somewhere we couldn't have got to, over the sea: back to where we were.)
 net.on('air_stay', ({ at }) => {
@@ -1574,7 +1575,7 @@ net.on('air_stay', ({ at }) => {
   player.pos.set(at[0], at[1], at[2]);
   player.vel.set(0, 0, 0);
 });
-net.on('rocket_busy', ({ phase, since }) => hud.toast(`🚀 ⏳ ${phase === 'boarding' ? '👩‍🚀👩‍🚀👩‍🚀👩‍🚀' : `${Math.max(1, Math.ceil(64 - since))}s`}`));
+net.on('rocket_busy', ({ phase, since }) => hud.toast(phase === 'boarding' ? '🚀 The rocket is full. Catch the next one!' : `🚀 The rocket is away. Back in ${Math.max(1, Math.ceil(64 - since))} seconds.`));
 net.on('kart_board', ({ board }) => kartUI.setBoard(board));
 net.on('kart_go', () => kartUI.go());
 net.on('kart_cp', ({ i, of }) => kartUI.checkpoint(i, of));
@@ -1587,7 +1588,7 @@ net.on('fire_alarm', () => fireHose.alarm());
 // A Loop Express ticket machine (the old ones): when the next trains come to the station by it.
 function trainTimes([x, , z]) {
   const st = loopExpress.stationNear(x + 0.5, z + 0.5, 80);
-  hud.toast(st ? `🚉 ${st.icon} ${st.name} · ${loopExpress.times(st, gameTime(worldDay, sky.time))}` : '🚉 ❓');
+  hud.toast(st ? `🚉 ${st.icon} ${st.name} · ${loopExpress.times(st, gameTime(worldDay, sky.time))}` : '🚉 There is no station near here.');
 }
 
 // Friendship Park: a kid asking to be your best friend.
@@ -1729,7 +1730,7 @@ net.on('fx', ({ kind, x, y, z, color, seed, dir, id, animal, i, liked }) => {
     steam(effects, x, y, z);
     sounds.tone(900, 300, 0.5, 0.1, 'sine');
     if (kind === 'wreckout') for (const w of wrecks) if (Math.hypot(w.x - x, w.z - z) < 8) w.t = Math.min(w.t, 0.5);
-    if (kind === 'doused' && id === myId) hud.toast('💦🔥 ✅');
+    if (kind === 'doused' && id === myId) hud.toast('💦 The fire is out!');
   } else if (kind === 'zoofed') {
     zooAnimals.fed(animal, i, liked, gameTime(worldDay, sky.time));
     sounds.tone(500, 900, 0.15, 0.12, 'sine');
@@ -1754,7 +1755,7 @@ net.on('fx', ({ kind, x, y, z, color, seed, dir, id, animal, i, liked }) => {
     for (let i = 0; i < 3; i++) effects.explosion(x + (Math.random() - 0.5) * 3, y + 1 + i, z + (Math.random() - 0.5) * 3);
     sounds.explode(loudness(x, y, z, 200));
     wrecks.push({ x, y, z, t: 20 });
-    if (Math.hypot(player.pos.x - x, player.pos.z - z) < 150) hud.toast('💥🔥 ✈️');
+    if (Math.hypot(player.pos.x - x, player.pos.z - z) < 150) hud.toast('💥 A plane crashed nearby!');
   }
   else if (kind === 'eat') {
     const a = avatars.list.get(id); // (somebody having a snack)
@@ -1767,10 +1768,10 @@ net.on('fx', ({ kind, x, y, z, color, seed, dir, id, animal, i, liked }) => {
 // A vehicle (re)appeared.
 // Picked a crop (or tried to pick someone else's).
 net.on('harvested', ({ x, y, z, mine, icon, coins }) => {
-  if (!mine) return hud.toast('🙅🌱');
+  if (!mine) return hud.toast('🌱 That\'s somebody else\'s plant.');
   effects.sparkle(x + 0.5, y + 0.5, z + 0.5, 24);
   sounds.coin();
-  hud.toast(coins ? `${icon} +${coins} 🪙` : `${icon} ➡ 🍱`);
+  hud.toast(coins ? `${icon} +${coins} 🪙` : `${icon} Put in your lunchbox.`);
 });
 net.on('car', ({ car }) => {
   cars.add(car);
@@ -1852,7 +1853,7 @@ function openFamily(members, out = {}) {
   if (familyEdit || !inGame) return;
   familyOut = { away: out.away || [], errand: !!out.errand, coins: out.coins || 0 };
   setAlong(out.along || 0);
-  $('family-along').textContent = familyAlong ? '👋' : '🚶';
+  $('family-along').textContent = familyAlong ? 'Send them home' : 'Come with me';
   familyEdit = members.map((m, i) => ({ name: m.name, look: sanitizeLook(m.look), orig: i }));
   keys.clear();
   unlock();
@@ -1873,7 +1874,7 @@ function renderFamily() {
     name.value = m.name;
     name.addEventListener('input', () => (m.name = name.value));
     const paint = document.createElement('button');
-    paint.textContent = '🎨';
+    paint.textContent = '🎨 Look';
     paint.title = 'Change how they look';
     paint.addEventListener('click', async () => {
       $('family').classList.add('hidden');
@@ -1887,7 +1888,7 @@ function renderFamily() {
     });
     const out = document.createElement('button');
     out.className = 'secondary';
-    out.textContent = '✕';
+    out.textContent = 'Remove';
     out.disabled = familyEdit.length <= 1;
     out.addEventListener('click', () => {
       familyEdit.splice(i, 1);
@@ -1895,14 +1896,14 @@ function renderFamily() {
     });
     // 🛒: give them some coins and they go shopping for you.
     const shop = document.createElement('button');
-    shop.textContent = '🛒';
+    shop.textContent = '🛒 Shop';
     shop.title = 'Send them shopping';
     shop.disabled = m.orig === undefined || familyOut.errand || familyOut.away.includes(m.orig);
     shop.addEventListener('click', () => {
       row.textContent = '';
       row.classList.add('errand');
       const label = document.createElement('b');
-      label.textContent = `🛒 ${m.name}`;
+      label.textContent = `How much can ${m.name} spend?`;
       row.append(img, label);
       for (const coins of ERRAND_COINS) {
         const b = document.createElement('button');
@@ -1917,7 +1918,7 @@ function renderFamily() {
       }
       const back = document.createElement('button');
       back.className = 'secondary';
-      back.textContent = '✕';
+      back.textContent = 'Back';
       back.addEventListener('click', renderFamily);
       row.append(back);
     });
@@ -1953,14 +1954,14 @@ $('family-cancel').addEventListener('click', () => closeFamily(false));
 net.on('family_gift', ({ who, item, change }) => {
   sounds.party?.();
   effects.sparkle(player.pos.x, player.pos.y + 1.5, player.pos.z, 40);
-  hud.toast(`🏡🎁 ${who}: ${itemName(item)}!${change > 0 ? ` +${change} 🪙` : ''}`);
+  hud.toast(`🎁 ${who} brought you ${itemName(item)}!${change > 0 ? ` +${change} 🪙` : ''}`);
 });
 
 // A Mystery Box from the Luxe Store: what's inside?
 net.on('mystery', ({ item }) => {
   sounds.party?.();
   effects.sparkle(player.pos.x, player.pos.y + 1.5, player.pos.z, 60);
-  hud.toast(`🎁 ✨ ${itemName(item)}! ✨`);
+  hud.toast(`🎁 You got: ${itemName(item)}!`);
 });
 
 // ---------- Clubs and badges ----------
@@ -2089,15 +2090,15 @@ function usePump(x, y, z) {
   // Your own pump at home: free, while there's gas in it.
   const own = gasPumps.at(x, y, z);
   if (own) {
-    if (own.fuel < 0.01) return hud.toast(own.stuck ? '⛽ 0 · 🚛❌ 🛣️🔨' : '⛽ 0 · 🚛⏳');
+    if (own.fuel < 0.01) return hud.toast(own.stuck ? '⛽ Empty! The gas truck can\'t get here. Build a road to your pump.' : '⛽ Empty! The gas truck is on its way.');
     if (best && best.fuel < 0.995) return net.send({ t: 'pump', x, y, z, id: best.id });
-    if (carryingCan || own.fuel < 0.25) return hud.toast(`${gasPumps.gauge(own)} · 🚗 ➡️ ⛽`);
-    return ask('⛽ 🏡', `${gasPumps.gauge(own)} A gas can to carry (a quarter of a tank)?`, '⛽ 🆓', '✕', () => net.send({ t: 'pump', x, y, z, can: true }));
+    if (carryingCan || own.fuel < 0.25) return hud.toast(`${gasPumps.gauge(own)} · Park next to the pump to fill up.`);
+    return ask('⛽ Your gas pump', `${gasPumps.gauge(own)} A gas can to carry (a quarter of a tank)?`, '⛽ Take a can (free)', 'No thanks', () => net.send({ t: 'pump', x, y, z, can: true }));
   }
   // (The Chinook, all filled up: cans for its rack, to take places.)
   if (best?.spec.cans && best.fuel >= 0.995 && best.cans < best.spec.cans && !carryingCan) {
     const each = perks.has('mechanic') ? Math.ceil(GAS_CAN_PRICE / 2) : GAS_CAN_PRICE, n = Math.min(best.spec.cans - best.cans, Math.floor(wallet.coins / each));
-    if (n > 0) return ask('🚁 ⛽', `⛽ × ${n} = ${n * each} 🪙`, '✓', '✕', () => net.send({ t: 'pump', x, y, z, id: best.id, rack: true }));
+    if (n > 0) return ask('⛽ Gas cans for the helicopter', `Buy ${n} for ${n * each} 🪙?`, 'Buy', 'No thanks', () => net.send({ t: 'pump', x, y, z, id: best.id, rack: true }));
   }
   if (best && best.fuel < 0.995) {
     const price = fillPrice(best.fuel, perks.has('mechanic')), afford = wallet.coins >= price;
@@ -2679,7 +2680,7 @@ const GIANT = 2.5;
 // The words are in the library book about the bird nobody saw (library.js).
 const NIGHT_CODE = 'flybynight';
 net.on('hangar', ({ to }) => {
-  if (!to) return hud.toast('🦇❓');
+  if (!to) return hud.toast('🦇 Nothing happens here…');
   if (!player || riding()) return;
   standUp(true);
   player.pos.set(to[0], to[1] + 0.02, to[2]);
@@ -2689,14 +2690,14 @@ net.on('hangar', ({ to }) => {
   player.pitch = 0;
   sounds.whoosh();
   effects.sparkle(to[0], to[1] + 1, to[2], 24);
-  hud.toast(to[1] < 0 ? '🦇⬇️🤫' : '⬆️🕶️');
+  hud.toast(to[1] < 0 ? '🦇 The secret hangar! Shh…' : '🕶️ Back up in the base.');
 });
 
 // The Nighthawk's launch (G down in its hangar): 3, 2, 1, and out it shoots, high over the base.
 let launchIn = 0;
 function launchNighthawk() {
   if (launchIn > 0) return;
-  if (cars.empty(myCar)) return hud.toast('⛽❌');
+  if (cars.empty(myCar)) return hud.toast('⛽ No gas! Fill it up first.');
   launchIn = 3;
   hud.toast('3️⃣');
   sounds.tone(440, 440, 0.15, 0.12, 'square');
@@ -2714,12 +2715,12 @@ function updateLaunch(dt) {
     return;
   }
   const { x, z } = myCar.pos;
-  if (!cars.launch(myCar, x, z)) return hud.toast('🦇❌');
+  if (!cars.launch(myCar, x, z)) return hud.toast('🦇 Can\'t launch: something is in the way.');
   carCam.yaw = 0;
   sounds.whoosh();
   sounds.boom(0.4);
   effects.sparkle(myCar.pos.x, myCar.pos.y, myCar.pos.z, 30);
-  hud.toast('🦇🚀');
+  hud.toast('🦇 Launch!');
   sendCarState();
 }
 
@@ -2731,7 +2732,7 @@ for (const dy of [0, 1, 2]) for (let dx = -1.5; dx <= 1.5; dx += 0.5) for (let d
 GROW_NUDGES.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
 function resize(size) {
   const was = player.size ?? 1;
-  if (size > 1 && riding()) return hud.toast('🗻🙅🚗'); // (no growing giant in a vehicle: out first)
+  if (size > 1 && riding()) return hud.toast('🗻 You\'re too big for that! Get small again first.'); // (no growing giant in a vehicle: out first)
   player.size = size;
   if (size <= was || !player.overlapsSomething()) return;
   const p = player.pos, x0 = p.x, y0 = p.y, z0 = p.z;
@@ -2741,7 +2742,7 @@ function resize(size) {
   }
   p.set(x0, y0, z0);
   player.size = was;
-  hud.toast('🧱🙅');
+  hud.toast('🧱 There isn\'t room to grow here.');
 }
 
 function cheat(text) {
@@ -2957,10 +2958,10 @@ function useBlueprint(item) {
   sounds.swing();
 }
 net.on('blueprint_built', ({ n, at, wait }) => {
-  if (!n) return hud.toast(wait ? '📐⏳' : '📐🚫'); // (too soon, or no room there)
+  if (!n) return hud.toast(wait ? '📐 Wait a moment, then try again.' : '📐 There isn\'t room for it here.'); // (too soon, or no room there)
   sounds.magic?.();
   if (at) effects.sparkle(at[0] + 0.5, at[1] + 2, at[2] + 0.5, 60);
-  hud.toast('📐✨');
+  hud.toast('📐 Built!');
 });
 
 function setToddler(on, quiet = false) {
@@ -2969,7 +2970,7 @@ function setToddler(on, quiet = false) {
   settings.toddler = on;
   saveSettings();
   for (const b of document.querySelectorAll('.toddler-toggle')) showToddlerButton(b);
-  if (!quiet) hud?.toast(on ? (riding() && !touch ? '🧸✅ E 🚪' : '🧸✅') : '🧸👋');
+  if (!quiet) hud?.toast(on ? (riding() && !touch ? '🧸 Little Kid Mode is on. Press E to get out.' : '🧸 Little Kid Mode is on.') : '🧸 Little Kid Mode is off.');
 }
 // The switch (on the menu and the pause screen): a tap turns it on; turning it off is
 // press-and-hold (a toddler can't do it by accident).
@@ -3353,19 +3354,19 @@ function carSpecial() {
   if (inHangar(myCar)) return launchNighthawk();
   if (myCar.spec.stealth) {
     // The Nighthawk's special trick: gone! Nobody can see it, and it flies much faster (for a bit).
-    if (!cars.toggleCloak(myCar)) return hud.toast(myCar.onGround ? '👻 🛫' : `👻 ⏳ ${Math.round((myCar.charge ?? 1) * 100)}%`);
+    if (!cars.toggleCloak(myCar)) return hud.toast(myCar.onGround ? '👻 Take off first, then turn invisible.' : `👻 Still charging: ${Math.round((myCar.charge ?? 1) * 100)}%`);
     if (myCar.cloaked) sounds.whoosh();
     else sounds.click();
     effects.sparkle(myCar.pos.x, myCar.pos.y, myCar.pos.z, 30);
-    hud.toast(myCar.cloaked ? '👻 🚀' : '👀');
+    hud.toast(myCar.cloaked ? '👻 Invisible, and super fast!' : '👀 Everyone can see you again.');
     return;
   }
   if (myCar.spec.plane) {
     // The landing gear: up and in once you're flying (and it drops by itself when you land).
-    if (myCar.onGround) return hud.toast('🛬');
+    if (myCar.onGround) return hud.toast('🛞 The wheels stay down on the ground.');
     myCar.gearUp = !myCar.gearUp;
     sounds.click();
-    hud.toast(myCar.gearUp ? '🛞⬆️' : '🛞⬇️');
+    hud.toast(myCar.gearUp ? '🛞 Wheels up' : '🛞 Wheels down');
     return;
   }
   const special = myCar.kind === 'police' ? 'siren' : myCar.spec.special;
@@ -3374,17 +3375,17 @@ function carSpecial() {
     // The tunnel borer: level, then sloping down, then up (and level again).
     myCar.mode = myCar.mode === 0 ? -1 : myCar.mode === -1 ? 1 : 0;
     sounds.click();
-    hud.toast(`⛏️ ${borerIcon(myCar)}`);
+    hud.toast(`⛏️ ${{ '-1': 'Digging down', 0: 'Digging straight', 1: 'Digging up' }[myCar.mode || 0]}`);
     return;
   }
   // (A fire truck: lights and siren, then the hose too, then off.)
   myCar.siren = special === 'hose' ? (myCar.siren + 1) % 3 : myCar.siren ? 0 : 1;
-  if (special === 'hose') hud.toast(['🚒', '🚨', '🚨💦'][myCar.siren]);
+  if (special === 'hose') hud.toast(['🚒 Lights and hose off', '🚨 Lights and siren on', '💦 Hose on! Click to spray.'][myCar.siren]);
   sounds.click();
   if (special === 'roof') hud.toast(myCar.siren ? '⛺ Pop! The roof is up.' : '⛺ Roof down. Ready to drive!');
   if (special === 'awning') hud.toast(myCar.siren ? '⛱️ The awning rolls out. Time to relax!' : '⛱️ Awning rolled up. Ready to drive!');
   if (special === 'tip' && myCar.siren) dumpLoad(myCar);
-  if (special === 'stop') hud.toast(myCar.siren ? '🛑 STOP!' : '🚌 ➡');
+  if (special === 'stop') hud.toast(myCar.siren ? '🛑 Stop sign out!' : '🚌 Stop sign in. Off you go!');
 }
 
 // The tunnel borer dug its way along (see Cars.driveBorer): out they go here straight away, and
@@ -3461,7 +3462,7 @@ function updateDumpTruck(dt) {
 const myVehicles = () => [...cars.list.values()].filter(c => c.owner && nameKey(c.owner) === nameKey(settings.name));
 
 function claimVehicleClick(car) {
-  if (car.owner && nameKey(car.owner) !== nameKey(settings.name)) return hud.toast(`🔑 ${car.owner}`);
+  if (car.owner && nameKey(car.owner) !== nameKey(settings.name)) return hud.toast(`🔑 This belongs to ${car.owner}.`);
   if (car.owner) return openGarage();
   hud.toast('🚗🪙 BuildZone Motors');
 }
@@ -3507,15 +3508,15 @@ builderUI = new BuilderUI(scene, {
   getLand: mine => {
     resetClaimTool();
     hud.takeItem(CLAIM);
-    hud.toast(mine ? '🚩 🏡 ➡️ ↘️' : '🚩 ↖️ ➡️ ↘️');
+    hud.toast(mine ? '🚩 Click on your land, then click farther out to make it bigger.' : '🚩 Find an empty spot. Click one corner, then the opposite corner.');
     const { x, z } = player.pos;
-    if (mine && (x < mine.x0 || x > mine.x1 + 1 || z < mine.z0 || z > mine.z1 + 1)) findSpot({ x: (mine.x0 + mine.x1 + 1) / 2, z: (mine.z0 + mine.z1 + 1) / 2, icon: '🚩', what: '🚩 🏡', near: 8 });
+    if (mine && (x < mine.x0 || x > mine.x1 + 1 || z < mine.z0 || z > mine.z1 + 1)) findSpot({ x: (mine.x0 + mine.x1 + 1) / 2, z: (mine.z0 + mine.z1 + 1) / 2, icon: '🚩', what: 'Your land', near: 8 });
   },
   // 🏡 The way to the store that has more land.
   moreLand: () => {
     const isle = landHere() === 'isle', at = landmarks.find(([k]) => k === (isle ? 'shop_cityhall' : 'store'));
-    hud.toast(`${isle ? '🏝️' : '🏡'} ➡️ 🛍️`);
-    if (at) findSpot({ x: at[1], z: at[2], icon: '🛍️', what: isle ? '🏝️ More Island Land' : '🏡 More Land', near: 8 });
+    hud.toast(`🛍️ Follow the arrow to ${isle ? "the City Builders' Office" : 'the Luxe Store'} to buy more land.`);
+    if (at) findSpot({ x: at[1], z: at[2], icon: '🛍️', what: isle ? 'Buy More Island Land' : 'Buy More Land', near: 8 });
   },
   onChange: () => showTodo(),
   onOpen: () => {
@@ -3705,7 +3706,7 @@ let petTarget = null;
 petMenu = new PetMenu({
   onPet: () => petTarget && petThePet(petTarget),
   onTrick: trick => {
-    if (!trick) return hud.toast('🦴❓ 🛍️🐾'); // (practicing needs Pet Treats, from the Pet Shop)
+    if (!trick) return hud.toast('🦴 You need Pet Treats to teach tricks. Buy some at the Pet Shop.'); // (practicing needs Pet Treats, from the Pet Shop)
     net.send({ t: 'trick', trick });
   },
   onHat: hat => {
@@ -3748,7 +3749,7 @@ net.on('challenges', msg => {
   if (msg.won?.length) {
     sounds.coin();
     effects.sparkle(player.pos.x, player.pos.y + 1, player.pos.z, 40);
-    hud.toast(`🏗️ ${'⭐'.repeat(msg.won.length)} 🪙`);
+    hud.toast(`🏗️ Challenge done! ${'⭐'.repeat(msg.won.length)}`);
   }
 });
 
@@ -3836,7 +3837,7 @@ net.on('guard_shoo', () => guardCatch?.shoo());
 net.on('guard_release', () => guardCatch?.release());
 net.on('guard_putdown', msg => guardCatch?.putDown(msg));
 // Not on the list: shall the bodyguard ask the owner?
-net.on('guard_offer', ({ key, owner }) => ask('🛡️🔔', `${owner} 🚪❓`, '🔔 Ask!', 'No thanks', () => net.send({ t: 'guard_ask', key })));
+net.on('guard_offer', ({ key, owner }) => ask('🛡️ Guests only', `Ask ${owner} to let you in?`, '🔔 Ask', 'No thanks', () => net.send({ t: 'guard_ask', key })));
 net.on('guard_reply', ({ answer, owner }) => {
   const text = { list: `✅ ${owner} put you on the guest list! Come on in! 🏡`, visit: `🚪 ${owner} says come on in (just this visit)! 🏡`, no: `❌ ${owner} said no. 🙁`, block: '🙅', none: '🤷 No answer.' }[answer];
   if (text) hud.toast(text);
@@ -3873,7 +3874,7 @@ net.on('trick', ({ trick, n, learned, fresh }) => {
       effects.sparkle(p.x, p.y + 0.5, p.z, 30);
       effects.heartsAt(p.x, p.y + 0.7, p.z, 10);
       sounds.coin();
-      hud.toast(`⭐ ${icon} ⭐`);
+      hud.toast(`⭐ Your pet learned a new trick! ${icon}`);
     } else if (learned) {
       effects.heartsAt(p.x, p.y + 0.7, p.z, 5);
       sounds.pet(pet.kind);
@@ -3901,7 +3902,7 @@ function requestEnter(car) {
     return;
   }
   if ((player.size ?? 1) > 1) {
-    hud.toast('🗻🙅🚗'); // (ginormous: far too big for any seat; teeny-weeny drives fine)
+    hud.toast('🗻 You\'re too big for that! Get small again first.'); // (ginormous: far too big for any seat; teeny-weeny drives fine)
     return;
   }
   if (inTag()) {
@@ -3912,7 +3913,7 @@ function requestEnter(car) {
     hud.toast('⛏️🔒 Digger Dot 🚚'); // (Tunnel Diggers only: see the club at Big Rock Quarry)
     return;
   }
-  if (car.spec.stealth && !agency.clear) return hud.toast('🕶️🔒'); // (the Nighthawk: agents only)
+  if (car.spec.stealth && !agency.clear) return hud.toast('🕶️ Secret agents only.'); // (the Nighthawk: agents only)
   if (car.driver && car.passengers.length + npcsIn(car.id) >= seatCount(car.spec) - 1) {
     hud.addChat({ system: true, text: "It's full! Every seat is taken." });
     return;
@@ -3943,16 +3944,16 @@ function enterCar(car) {
   carCam.pitch = car.spec.flying ? -0.25 : -0.15;
   danceView = 0;
   hud.setCarHelp(car.spec.stealth ? 'stealth' : car.spec.easy ? 'chinook' : car.spec.plane ? 'plane' : car.spec.flying ? 'heli' : car.kind);
-  if (inHangar(car)) hud.toast(touch ? '🦇 ⭐ 🚀' : '🦇 G: 🚀');
-  if (car.spec.easy) hud.toast(`🚁 ${touch ? '⭐' : 'G:'} ${wallet.owned.includes('family') ? '👨‍👩‍👧 ' : ''}🚗 ⛽`);
-  if (car.kind === 'kart') hud.toast('🏎️ ➡ 🏁 · ⏱️ 🏆');
+  if (inHangar(car)) hud.toast(touch ? '🦇 Tap ⭐ to launch.' : '🦇 Press G to launch.');
+  if (car.spec.easy) hud.toast(`🚁 ${touch ? 'Tap ⭐' : 'Press G'} for ${wallet.owned.includes('family') ? 'your family, ' : ''}cars and gas cans.`);
+  if (car.kind === 'kart') hud.toast('🏎️ Drive over the start line to start your lap!');
   if (car.spec.borer) {
     car.mode = 0;
-    hud.toast(touch ? '⛏️ ⭐ ➡️ ⬇️ ⬆️' : '⛏️ G: ➡️ ⬇️ ⬆️');
+    hud.toast(touch ? '⛏️ Tap the arrow to dig straight, down or up.' : '⛏️ Press G to dig straight, down or up.');
   }
-  if (car.spec.skate) hud.toast(touch ? '🛹 Ramp ➡ 🕹️ spin · ⬆ flip!' : '🛹 Up a ramp! In the air: A/D spin · Space flip');
+  if (car.spec.skate) hud.toast(touch ? '🛹 Ride up a ramp! In the air: joystick to spin, jump to flip' : '🛹 Up a ramp! In the air: A/D spin · Space flip');
   if (car.kind === 'firetruck') hud.toast(touch ? '🚒 ⭐ 🚨 lights · again: 💦 hose' : '🚒 G: 🚨 lights & siren · G again: 💦 water hose');
-  if (toddler.on && !touch) hud.toast('E 🚪'); // (how to get out: the help bar's hidden)
+  if (toddler.on && !touch) hud.toast('🚪 Press E to get out.'); // (how to get out: the help bar's hidden)
   sounds.setEngineVoice(car.id, car.kind);
   if ((!car.spec.flying || car.spec.plane) && !car.spec.skate) sounds.engine(0.15, 0);
   sounds.spawnCar();
@@ -4004,10 +4005,10 @@ function hopOut() {
   if (myCar?.spec.easy && !myCar.onGround && !myCar.autoland) {
     if (myCar.pos.y - ropeEnd(myCar) < ROPE_LEAST || cars.empty(myCar)) {
       myCar.autoland = true;
-      hud.toast('🛬');
+      hud.toast('🛬 Landing…');
     } else if (!myCar.roping) {
       myCar.roping = true; // (once it's stopped: see the frame loop)
-      hud.toast('🪢 ⬇️');
+      hud.toast('🪢 Stopping, then down the rope…');
     }
     return;
   }
@@ -4084,7 +4085,7 @@ function updateRope(dt) {
     player.pos.y = end;
     onRope = null;
     sounds.land();
-    if (car.hover) hud.toast(touch ? '🪢 ✋ ⬆️ 🚁' : '🪢 E ⬆️ 🚁');
+    if (car.hover) hud.toast(touch ? '🪢 Tap ✋ at the rope to climb back up.' : '🪢 Press E at the rope to climb back up.');
   } else if (onRope.dir > 0 && player.pos.y >= car.pos.y - 1.5) {
     onRope = null;
     enterRV(car, 'cab');
@@ -4104,7 +4105,7 @@ function ouch() {
   hurt = Math.min(3, hurt + 1);
   hurtNag = 0;
   sounds.tone(500, 250, 0.25, 0.2, 'triangle');
-  hud.toast('🤕 Ouch! ➡ 🏥🛏️');
+  hud.toast('🤕 Ouch! Lie down in a hospital bed to get better.');
   net.send({ t: 'hurt' });
   updateHurt();
 }
@@ -4119,7 +4120,7 @@ function updateHurt() {
     Object.assign(chip.style, { padding: '2px 10px', borderRadius: '12px', background: 'rgba(211, 47, 47, 0.85)', color: '#fff', font: 'bold 16px system-ui, sans-serif', pointerEvents: 'none', whiteSpace: 'nowrap' });
     (document.getElementById('purse') || document.body).appendChild(chip);
   }
-  chip.textContent = `🤕${hurt > 1 ? ` ×${hurt}` : ''} ➡ 🏥`;
+  chip.textContent = `🤕${hurt > 1 ? ` ×${hurt}` : ''} Hurt`;
   chip.style.display = hurt ? 'block' : 'none';
   if (player) player.hurtMul = hurt ? 0.85 : 1;
 }
@@ -4139,22 +4140,22 @@ net.on('quiz_result', ({ right, answer, coins }) => {
   if (right) {
     sounds.magic();
     effects.sparkle(player.pos.x, player.pos.y + 1.8, player.pos.z, 24);
-    hud.toast(`✅ ⭐${coins ? ` +${coins} 🪙` : ''}`);
+    hud.toast(`✅ That's right!${coins ? ` +${coins} 🪙` : ''}`);
   } else {
     sounds.tone(300, 200, 0.2, 0.15, 'triangle');
-    hud.toast(`❌ ➡ ${answer}`);
+    hud.toast(`❌ Not quite. The answer is ${answer}.`);
   }
 });
 // Found one of the castle's treasures (or one you'd found before).
 net.on('treasure', ({ n, of, coins, again }) => {
-  if (again) return hud.toast(`🏆 ✓ ${n}/${of}`);
+  if (again) return hud.toast(`🏆 You already found this one. (${n} of ${of})`);
   sounds.magic();
   effects.sparkle(player.pos.x, player.pos.y + 1.5, player.pos.z, 40);
   hud.toast(`🏆 Treasure! ${n}/${of} +${coins} 🪙`);
 });
 net.on('rescued', ({ name, coins }) => {
   sounds.magic();
-  hud.toast(`🚑 ${name} 💖 +${coins} 🪙`);
+  hud.toast(`🚑 ${name} is better now! +${coins} 🪙`);
 });
 
 // Gets out of the vehicle. `tell` sends the news to the server.
@@ -4296,7 +4297,7 @@ function unstuck() {
   if (now - unstuckAt < 2000) return; // (not a teleporter: once every couple of seconds)
   unstuckAt = now;
   if (inHangar(myCar)) return launchNighthawk(); // (the only way out of there)
-  if (!cars.forceFree(myCar)) return hud.toast('🆘❌');
+  if (!cars.forceFree(myCar)) return hud.toast('🆘 There\'s no open space nearby.');
   vehicleEvent({ type: 'freed' }, myCar);
   sendCarState();
 }
@@ -4308,7 +4309,7 @@ function vehicleEvent(ev, car) {
     // It was stuck: popped out to the nearest open spot (see Cars.rescue).
     effects.sparkle(car.pos.x, car.pos.y + 1, car.pos.z, 24);
     sounds.pop();
-    if (car === myCar) hud.toast('✨🚗✨');
+    if (car === myCar) hud.toast('🚗 You\'re free!');
   } else if (ev.type === 'grind') {
     // The tunnel borer's cutter against something it can't dig (the bedrock, someone's land, a road…).
     effects.sparkle(ev.at[0], ev.at[1], ev.at[2], 10);
@@ -4532,8 +4533,8 @@ function claimRect(cell) {
 
 function claimProblem(rect, kind) {
   const max = claimMax(kind);
-  if (!claimSizeOk(rect, max)) return `🚩 Too big! Land can be at most ${max} × ${max} blocks.${kind === 'home' && max < landMax(Infinity) ? ' 🏡🛍️' : ''}`;
-  if ([rect.x0, rect.x1].some(x => [rect.z0, rect.z1].some(z => offMap(x, z)))) return '🚩 🌊🚫';
+  if (!claimSizeOk(rect, max)) return `🚩 Too big! Land can be at most ${max} × ${max} blocks.${kind === 'home' && max < landMax(Infinity) ? ' Buy More Land at the Luxe Store.' : ''}`;
+  if ([rect.x0, rect.x1].some(x => [rect.z0, rect.z1].some(z => offMap(x, z)))) return '🚩 That goes past the edge of the land.';
   const me = nameKey(settings.name);
   const clash = claims.find(c => (c.key !== me || landKind(c) !== kind) && rectsOverlap(c, rect));
   if (!clash) return null;
@@ -4565,7 +4566,7 @@ function claimClick() {
     claimTool.kind = kind;
     sounds.click();
     hud.toast(vacation ? '🏖️ Now click the opposite corner of your vacation land.'
-      : kind === 'isle' ? '🏝️🚩 ↘️' : myLand() ? '🚩 Now click the opposite corner. (Start on your land to make it bigger. Anywhere else, your land moves there.)'
+      : kind === 'isle' ? '🚩 Now click the opposite corner of your island land.' : myLand() ? '🚩 Now click the opposite corner. (Start on your land to make it bigger. Anywhere else, your land moves there.)'
         : '🚩 Now click the opposite corner of your land.');
     return;
   }
@@ -4602,7 +4603,7 @@ function claimClick() {
         hud.toast('🚩 OK! Your land stays where it is.');
       });
   } else if (claimTool.kind === 'isle' && myLand('isle') && !(rect.x0 <= myLand('isle').x0 && rect.z0 <= myLand('isle').z0 && rect.x1 >= myLand('isle').x1 && rect.z1 >= myLand('isle').z1)) {
-    ask('🏝️🏠 ➡️ 🏝️🏡 Move your island land here?', '👷🏗️ The city builders will take down what you built in the old spot!', '🚩 Move it here', 'Keep my old spot', send, resetClaimTool);
+    ask('🏝️ Move your island land here?', 'The city builders will take down what you built in the old spot!', '🚩 Move it here', 'Keep my old spot', send, resetClaimTool);
   } else {
     send();
   }
@@ -4617,10 +4618,10 @@ function unclaimClick() {
   }
   // (On the island: from anywhere, not just standing on it.)
   if (isle && landHere() === 'isle') {
-    ask('🏳️🏝️ Give up your island land?', '👷🏗️ The city builders will take down what you built!', '🏳️ Give it up', 'Keep it', () => net.send({ t: 'unclaim', isle: true }));
+    ask('🏳️🏝️ Give up your island land?', 'The city builders will take down what you built!', '🏳️ Give it up', 'Keep it', () => net.send({ t: 'unclaim', isle: true }));
     return;
   }
-  if (landHere() === 'isle') return hud.toast('🏝️🚩 ↖️ ↘️ 🏠');
+  if (landHere() === 'isle') return hud.toast('🚩 You have no island land yet. Click two corners to claim some.');
   if (trip && here === trip) {
     ask('🏳️ Give up your vacation land?',
       "Anyone could build there again. To get vacation land again, you'd have to buy a new Vacation Flag at the Luxe Store.",
@@ -4732,7 +4733,7 @@ function goToBed(bed) {
   if (inHospital) {
     net.send({ t: 'sleep', on: true });
     if (hurt) net.send({ t: 'hospital_bed' });
-    else hud.toast('🛏️ 😊');
+    else hud.toast('🛏️ A nice comfy bed!');
     return;
   }
   settings.bed = { x: bed.x, y: bed.y, z: bed.z };
@@ -4833,7 +4834,7 @@ function enterRV(car, at = 'door', x = 0) {
     sounds.click();
   }
   if (car.spec.easy) {
-    if (at !== 'cab') hud.toast('🚁 💺 🚗 ⛽');
+    if (at !== 'cab') hud.toast('🚁 Sit in the front seat to fly. Cars and gas cans go in the back.');
   } else if (at === 'door') hud.toast(`🚐 Welcome aboard! Walk around, and right-click things (the couch, the bed, the kitchen, the TV, the driver's seat…). Walk out the door (or press E) to leave.`);
 }
 
@@ -4858,7 +4859,7 @@ function rvAct(spot) {
   const car = rv.car;
   if (!spot) return;
   if (spot.id === 'drive') {
-    if (car.driver && car.spec.easy) return hud.toast('🚁 👋 💺');
+    if (car.driver && car.spec.easy) return hud.toast('🚁 Somebody is flying. Sit down and enjoy the ride.');
     if (car.driver) return hud.toast("🚐 Somebody's driving! Sit on the couch and enjoy the ride.");
     requestEnter(car);
   } else if (spot.id === 'panel') {
@@ -5043,7 +5044,7 @@ function openChinook() {
 const familyRow = document.createElement('div');
 familyRow.className = 'todo-row hidden';
 familyRow.dataset.row = 'family';
-familyRow.innerHTML = `<span class="todo-icon">👨‍👩‍👧</span><span class="todo-body"><span class="todo-what"></span><span class="todo-sub">${touch ? '' : 'K: '}👋 🏡</span></span>`
+familyRow.innerHTML = `<span class="todo-icon">👨‍👩‍👧</span><span class="todo-body"><span class="todo-what"></span><span class="todo-sub">${touch ? '' : 'K: '}Send them home</span></span>`
   + '<button class="todo-quit" title="Bye for now! (K)">👋</button>';
 familyRow.querySelector('.todo-quit').addEventListener('click', () => callFamily(false));
 $('todo').append(familyRow);
@@ -5057,20 +5058,20 @@ net.on('family_along', ({ on, n, quiet, jump }) => {
   setAlong(on ? n : 0);
   if (quiet) return;
   sounds.magic();
-  hud.toast(on ? `👨‍👩‍👧 ×${n} 🏃` : n ? (jump ? '👋 🪂' : '👋 🏡') : '👨‍👩‍👧 ❓ 🚩🏡');
+  hud.toast(on ? `👨‍👩‍👧 ${n} of your family are coming along!` : n ? (jump ? '👋 Your family is parachuting home!' : '👋 Your family is going home.') : '👨‍👩‍👧 Your family needs a home first. Claim some land with the Land Flag.');
 });
 // The hold: in you go (you're standing in the cabin now, your car behind you), or why not.
 net.on('hold', ({ into, no }) => {
   if (no) {
     sounds.tone(220, 180, 0.2, 0.2, 'square');
-    return hud.toast({ big: '🚁 🚚 🙅', full: '🚁 🚗🚗 🈵', air: '🚁 🛬❗', blocked: '🚁 ⬇️ 🚫', cans: '⛽ 🈵', nocans: '⛽ 0' }[no] || '🚫');
+    return hud.toast({ big: '🚁 That\'s too big to fit inside.', full: '🚁 It\'s full. No room for another car.', air: '🚁 Land first.', blocked: '🚁 Something is in the way behind it.', cans: '⛽ The gas can rack is full.', nocans: '⛽ There are no gas cans left.' }[no] || '🚫 That didn\'t work.');
   }
   const car = cars.list.get(into);
   if (myCar) leaveCar();
   else if (myRide) leaveRide();
   if (car) enterRV(car, 'cab');
   sounds.land();
-  hud.toast('🚗 ➡️ 🚁 ✓');
+  hud.toast('🚁 Your car is on board!');
 });
 net.on('car_cans', ({ id, cans, by, poured }) => {
   const car = cars.list.get(id);
@@ -5079,7 +5080,7 @@ net.on('car_cans', ({ id, cans, by, poured }) => {
   if (car !== chinookHere() && by !== myId) return;
   if (poured) sounds.glug();
   else sounds.click();
-  hud.toast(`${poured ? '⛽ ➡️ 🚁 · ' : ''}⛽ ${cans} / ${car.spec.cans}`);
+  hud.toast(`⛽ ${poured ? 'Filled up! ' : ''}Gas cans: ${cans} of ${car.spec.cans}`);
 });
 // Walking up to the ramp of a Chinook that's on the ground: on you go, no buttons.
 function tryWalkOn(held) {
@@ -5182,7 +5183,7 @@ function landSpawn() {
 
 // Back home: your bed if you have one, then your land, then the town square.
 function respawn(joining = false, resume = null) {
-  if (airlineUI.riding) return hud.toast('✈️💺'); // (not till we've landed)
+  if (airlineUI.riding) return hud.toast('✈️ Wait till we\'ve landed.'); // (not till we've landed)
   elevators?.stop();
   agency?.stop();
   leaveRV(true);
@@ -5203,7 +5204,7 @@ function respawn(joining = false, resume = null) {
     player.pos.set(...(landSpawn() || airlineUI.places[1].arrive.slice(0, 3)));
     player.vel.set(0, 0, 0);
     player.flying = false;
-    hud.toast('🏝️👋');
+    hud.toast('🏝️ Back on Paradise Island.');
     return;
   }
   const blocked = joining && resume; // (there was a spot to go back to, but no room there now)
@@ -5637,13 +5638,13 @@ function nearestBus() {
 net.on('bus_note', ({ what, paid }) => {
   if (what === 'doors') {
     sounds.pop();
-    hud.toast('🚏 🚪 ⏳');
-  } else if (what === 'wait') hud.toast('🚏 ✋ ⏳');
-  else if (what === 'route') hud.toast('🗺️ ↩️ 🟦');
-  else if (what === 'bump') hud.toast('💥 🚌 😬');
+    hud.toast('🚏 Doors open! Wait for everybody to get on.');
+  } else if (what === 'wait') hud.toast('🚏 Too soon! Go back and wait for everybody.');
+  else if (what === 'route') hud.toast('🗺️ Wrong way! Go back to the blue line.');
+  else if (what === 'bump') hud.toast('💥 Careful! Try not to bump into things.');
   else if (what === 'paid') {
     sounds.coin();
-    hud.toast(`🚏 ✓ +${paid} 🪙`);
+    hud.toast(`🚏 Stop done! +${paid} 🪙`);
   }
 });
 
@@ -5666,10 +5667,10 @@ net.on('job', msg => {
     if (msg.paid) {
       sounds.coin();
       if (myCar) effects.sparkle(myCar.pos.x, myCar.pos.y + 3, myCar.pos.z, 24);
-      hud.toast(`${msg.good ? '⭐' : '🚏'} +${msg.paid} 🪙${msg.off ? ` · 👋 ${msg.off}` : ''}${msg.on ? ` · 🧍 +${msg.on}` : ''}`);
+      hud.toast(`${msg.good ? '⭐ Great stop!' : '🚏 Stop done!'} +${msg.paid} 🪙${msg.off ? ` · ${msg.off} got off` : ''}${msg.on ? ` · ${msg.on} got on` : ''}`);
     } else if (!again) {
       sounds.magic();
-      hud.toast(`🚌 ➡️ 🚏 × ${msg.of - 1} ➡️ 🏁 🪙🪙🪙`);
+      hud.toast(`🚌 Follow the blue line. Stop at ${msg.of - 1} bus stops, then finish to get paid.`);
     }
   } else if (kind === 'courier') {
     // 📦 The next stop on the route (and the route's clock: msg.left seconds).
@@ -5713,7 +5714,7 @@ net.on('job_done', msg => {
   if (kind === 'bus') {
     if (fast) effects.heartsAt(at.x, at.y + 3, at.z, 10);
     sounds.party?.();
-    hud.toast(`🚌🏁 ${fast ? '⭐ ' : ''}+${total} 🪙 🎉`);
+    hud.toast(`🚌 Route finished!${fast ? ' Great driving!' : ''} +${total} 🪙`);
   } else if (kind === 'courier') {
     if (fast) effects.heartsAt(at.x, at.y + 2, at.z, 8);
     hud.toast(fast ? `📦🏁 All delivered, in time! +${coins} 🪙 (${total} 🪙 in all) 🎉` : `📦🏁 All delivered! +${coins} 🪙 (${total} 🪙 in all)`);
@@ -5761,7 +5762,7 @@ function updateJob(dt, time) {
     jobMarker.pizza.material.rotation = 0;
     pointTo(jobArrow, jobFar, to ? to.pos.x : job.x, to ? to.pos.z : job.z, player, camera, 3);
     const s = job.going ? Math.max(0, (job.end - performance.now()) / 1000) : job.left;
-    setText(jobHow, bus ? (s > 0 ? `⏱ ${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')} ⭐` : '⏱ 🐢') : '➡️ 🚌');
+    setText(jobHow, bus ? (s > 0 ? `⏱ ${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')} ⭐` : '⏱ Running late') : 'Get in a bus');
     return;
   }
   // The spot is on the ground just outside the door (under any roof that hangs over the step):
@@ -6072,7 +6073,7 @@ function hitBlock() {
 // The hammer on the ground: three hits dig out the grass, down to the bedrock. (Tunnel Diggers:
 // further down too, into the earth, to make secret tunnels.)
 function digGround(x, y, z) {
-  if (x > ISLE_SIDE) return hud.toast('🏝️🌊🚫⛏️');
+  if (x > ISLE_SIDE) return hud.toast('⛏️ You can\'t dig on the island.');
   if (!canBuildAt(x, z)) {
     notifyLand(x, z);
     return;
@@ -6213,7 +6214,7 @@ function placeBlock(item) {
     // Seeds: in grass or dirt (the ground, or a Grass or Dirt block), with nothing there yet.
     const [x, y, z] = hit.place;
     const below = y === 0 ? (world.isSolid(x, -1, z) ? 1 : 0) : blockId(world.get(x, y - 1, z));
-    if (below !== 1 && below !== 2) return hud.toast('🌱👉 🟩🟫');
+    if (below !== 1 && below !== 2) return hud.toast('🌱 Seeds only grow in grass or dirt.');
   }
   if (isFlower(placed)) {
     // Flowers only grow in the earth (the ground, or a Grass or Dirt block), not on a floor or a
@@ -6221,7 +6222,7 @@ function placeBlock(item) {
     const [x, y, z] = hit.value && isReplaceable(hit.value) ? hit.block : hit.place;
     const under = world.get(x, y - 1, z);
     const below = y === 0 ? (world.isSolid(x, -1, z) ? (under ? blockId(under) : 1) : 0) : blockId(under);
-    if (!flowerFits(placed, below) || floorOf(world.get(x, y, z))) return hud.toast('🌷👉 🟩🟫');
+    if (!flowerFits(placed, below) || floorOf(world.get(x, y, z))) return hud.toast('🌷 Flowers only grow in grass or dirt. Try a Flower Pot here.');
   }
   if (def.shape === 'model' && item !== BED && !def.crop && !isFlower(placed) && placeOnFloor(placed)) return;
   if (def.shape === 'flat' && placeUnder(item)) return;
@@ -6241,7 +6242,7 @@ function placeBlock(item) {
     placeLadder();
     return;
   }
-  if (BLOCKS[item]?.isleOnly && x < ISLE_SIDE) return hud.toast('🏝️👈'); // (from Tiki Treasures: it only goes on the island)
+  if (BLOCKS[item]?.isleOnly && x < ISLE_SIDE) return hud.toast('🏝️ That only goes on Paradise Island.'); // (from Tiki Treasures: it only goes on the island)
   if (BLOCKS[item]?.elevator) {
     placeElevator();
     return;
@@ -6402,7 +6403,7 @@ function interact() {
   }
   if (builderUI.placing && !riding()) {
     builderUI.stopPlacing();
-    return hud.toast('📍❌');
+    return hud.toast('📍 Never mind. Nothing was built.');
   }
   if (agency.active) return agency.stop();
   if (elevators.riding) return;
@@ -6452,7 +6453,7 @@ function interact() {
     if (isCrop(hit.value) && hit.part !== 'floor') {
       if (cropStage(hit.value) >= CROP_RIPE) return net.send({ t: 'harvest', x: hit.block[0], y: hit.block[1], z: hit.block[2] });
       if (hud.item === WATERING_CAN) return waterPlants();
-      return hud.toast(cropWet(hit.value) ? '💧🌱⏳' : '🌱💧❓');
+      return hud.toast(cropWet(hit.value) ? '🌱 It\'s watered and growing. Come back later.' : '🌱 It\'s thirsty! Use a Watering Can.');
     }
     if (switchable(hit.value) && hit.part !== 'floor') {
       // Light switch: off, and on again.
@@ -6806,8 +6807,8 @@ const GEAR_ON = {
   jetpack: '🚀 Jetpack on! Hold Space to blast off.',
   trail: '🌈 Rainbow Trail on! Run around to leave sparkles.',
   skis: '⛷️ Skis on! They work on snow: point downhill and go!',
-  lightning: '⚡⚡⚡',
-  flightcape: '🦸 Space Space = fly!',
+  lightning: '⚡ Lightning power on!',
+  flightcape: '🦸 Flight Cape on! Press Space twice to fly.',
 };
 function gearChanged(g, on) {
   hud.toast(on ? GEAR_ON[g] : `🎒 ${itemName(g)} off.`);
@@ -7543,7 +7544,7 @@ function setHoliday(id, announce) {
   lightPools.holiday = h?.lamps || null;
   lightPools.version = null; // (the light on the ground under the lamps: redrawn in the new colors)
   if (h && announce) {
-    hud.toast(`${h.icon} ${h.greeting} ${h.treat.icon}🔍`);
+    hud.toast(`${h.icon} ${h.greeting} Look for hidden ${h.treat.name} all over town! ${h.treat.icon}`);
     sounds.magic();
   }
 }
@@ -7641,7 +7642,7 @@ function teleport() {
     }
   }
   if (!to) {
-    if (agency.keptOut(h.place[0] + 0.5, h.place[2] + 0.5)) return hud.toast('🛡️🚫');
+    if (agency.keptOut(h.place[0] + 0.5, h.place[2] + 0.5)) return hud.toast('🛡️ That\'s guarded land. Guests only.');
     to = teleportSpot(...h.place);
   }
   if (!to) return sounds.click();
@@ -7668,10 +7669,10 @@ const WARP_WAIT = 60, WARP_DRY = 12;
 let warpAt = -Infinity;
 function openWarp() {
   if (riding() || seated || sleeping || rv.inside || elevators.riding || sliding || guardCatch?.frozen) return sounds.click();
-  if (job) return hud.toast('💼 Finish your job first! Then 🗺️✨');
+  if (job) return hud.toast('💼 Finish your job first! Then you can warp.');
   if (inTag()) return noPowersToast();
   const left = Math.ceil(WARP_WAIT - (performance.now() - warpAt) / 1000);
-  if (left > 0) return hud.toast(`🗺️✨ ⏳ ${left}`);
+  if (left > 0) return hud.toast(`🗺️ You can warp again in ${left} seconds.`);
   warpOpen = true;
   $('bigmap').classList.add('warp');
   minimap.toggle(true);
@@ -7708,9 +7709,9 @@ function warpSpot(x, z) {
 }
 function warpTo(wx, wz) {
   const x = Math.floor(wx), z = Math.floor(wz);
-  if (agency.keptOut(x + 0.5, z + 0.5)) return hud.toast('🛡️🚫');
+  if (agency.keptOut(x + 0.5, z + 0.5)) return hud.toast('🛡️ That\'s guarded land. Guests only.');
   const to = warpSpot(x, z);
-  if (!to) return hud.toast('🌊🚫');
+  if (!to) return hud.toast('🌊 You can\'t land there. Pick a dry spot.');
   const from = player.pos.clone();
   warpAt = performance.now();
   effects.sparkle(from.x, from.y + 1, from.z, 40);
@@ -7803,7 +7804,7 @@ function updateFiesta(dt) {
   // It's Taco Tuesday! (Said once, when it starts or when you join.)
   if (tuesday && tacoToldDay !== worldDay) {
     tacoToldDay = worldDay;
-    hud.toast('🌮🎉 TACO TUESDAY! 🆓🌮 ➡ Casa Fiesta 🎸');
+    hud.toast('🌮 TACO TUESDAY! Free tacos at Casa Fiesta!');
   }
 }
 
@@ -7815,7 +7816,7 @@ function updateChurch(dt, time) {
   const key = m ? `${worldDay}:${m.meeting.key}` : '';
   if (m && churchHello !== key && p.x >= c[0] && p.x <= c[2] + 1 && p.z >= c[1] && p.z <= c[3] + 1 && p.y < 6) {
     churchHello = key;
-    hud.toast(`${m.meeting.icon} 😊 🤝 ⏳ 🪙 ${MEETING_COINS}${m.meeting.key === 'youth' ? ` · 🎁 🔎 +${GIFT_COINS} 🪙` : ''}`);
+    hud.toast(`${m.meeting.icon} Welcome! Stay for the meeting to get ${MEETING_COINS} 🪙.${m.meeting.key === 'youth' ? ` Find the hidden presents for ${GIFT_COINS} 🪙 each!` : ''}`);
   }
 }
 
@@ -8071,10 +8072,10 @@ function frame(timestamp) {
       if (myCar.stunted) {
         const what = myCar.stunted;
         myCar.stunted = null;
-        if (what === 'no') hud.toast('🌀 🚫');
+        if (what === 'no') hud.toast('🌀 There isn\'t room for a trick here. Fly higher.');
         else {
           sounds.whoosh();
-          hud.toast(what === 'loop' ? '➰ 🤩' : '🌀 🤩');
+          hud.toast(what === 'loop' ? '➰ Loop the loop!' : '🌀 Barrel roll!');
         }
       }
       if (active && !myCar.spec.flying) tryLoad();
@@ -8085,7 +8086,7 @@ function frame(timestamp) {
         if (flightLog.was && !myCar.onGround && myCar.speed > 12) net.send({ t: 'flight', what: 'takeoff' });
         if (!flightLog.was && myCar.onGround && flightLog.air > 6 && myCar.hp > 0) {
           net.send({ t: 'flight', what: 'land' });
-          hud.toast('🛬 👍');
+          hud.toast('🛬 Nice landing!');
         }
         if (myCar.onGround) flightLog.air = 0;
         flightLog.was = myCar.onGround;
@@ -8268,9 +8269,9 @@ function frame(timestamp) {
     } else if ((loopExpress.riding || !riding()) && (trainHint = loopExpress.hint(player, gameTime(worldDay, sky.time), eye, lookDir))) { // (not while driving over a station)
       hint = trainHint;
     } else if (rv.inside) {
-      hint = rv.bed >= 0 ? '😴 Zzz… (move to get up)' : rv.sit ? '🛋️ Move to get up' : rvSpot?.hint || (rv.car.spec.easy ? '🚁 G: 👨‍👩‍👧 🚗 ⛽ · E: 🚪' : '') || '🚐 Walk around (WASD) · Right-click things · E: go outside';
+      hint = rv.bed >= 0 ? '😴 Zzz… (move to get up)' : rv.sit ? '🛋️ Move to get up' : rvSpot?.hint || (rv.car.spec.easy ? '🚁 G: family, cars and gas cans · E: go outside' : '') || '🚐 Walk around (WASD) · Right-click things · E: go outside';
     } else if (onRope || ropeNear()) {
-      hint = onRope ? '🪢 E: ⬆️ / ⬇️' : '🪢 E: ⬆️ 🚁';
+      hint = onRope ? '🪢 E: change direction' : '🪢 E: climb up to the helicopter';
     } else if (rodOut) {
       hint = !fishing ? '🎣 Click to cast · Move to get up' : fishing.phase === 'bite' ? '❗ A bite! Click, quick!' : fishing.phase === 'reel' ? '🎣 Reeling in…' : '🎣 Wait for the bobber to dip…';
     } else if (target?.car) {
@@ -8289,7 +8290,7 @@ function frame(timestamp) {
       else if (item === HAMMER && state) hint = `${state}Fix it with the 🔧 Wrench (Tools tab) · Click to whack it`;
       else {
         const noGas = !target.car.driver && cars.empty(target.car) ? `⛽ Out of gas! (Bring a gas can from a gas station) · ` : '';
-        hint = target.car.driver < 0 ? '🚗👋' : target.car.spec.easy ? noGas + what : full ? "🚗 It's full" : target.car.driver ? '🚗 Right-click or E to ride along' : noGas + (mine ? `🔑 Your ${target.car.spec.name}! ` : '') + what + (item === HAMMER && !owner ? ' · Click to whack it' : '');
+        hint = target.car.driver < 0 ? '🚗 Somebody from town is driving this one' : target.car.spec.easy ? noGas + what : full ? "🚗 It's full" : target.car.driver ? '🚗 Right-click or E to ride along' : noGas + (mine ? `🔑 Your ${target.car.spec.name}! ` : '') + what + (item === HAMMER && !owner ? ' · Click to whack it' : '');
       }
     } else if (target?.pet) {
       hint = item === BALL && target.avatar === myBody ? '🎾 Click to throw the ball · Right-click to pet' : '🐾 Right-click to pet';
@@ -8493,8 +8494,8 @@ function frame(timestamp) {
       const key = c ? c.key : null;
       if (key !== lastLandKey) {
         lastLandKey = key;
-        if (c?.key === 'intlair' || c?.key === 'isleair') hud.toast(airlineUI.justLanded ? '🛬👉 📘' : '🛫 🎫👉');
-        else if (c) hud.toast(c.key === nameKey(settings.name) ? (c.isle ? '🏝️🏠💖' : c.vacation ? '🏖️ Welcome to your vacation land!' : '🏠 Welcome home! This is your land.') : `${c.isle ? '🏝️' : c.vacation ? '🏖️' : '🏠'} ${possessive(c.owner)} ${c.vacation ? 'vacation ' : ''}land. You can visit, but not build.`);
+        if (c?.key === 'intlair' || c?.key === 'isleair') hud.toast(airlineUI.justLanded ? '🛬 Get your passport stamped at Arrivals!' : '🛫 The airport! Get your ticket at Check-in.');
+        else if (c) hud.toast(c.key === nameKey(settings.name) ? (c.isle ? '🏝️ Welcome to your island land!' : c.vacation ? '🏖️ Welcome to your vacation land!' : '🏠 Welcome home! This is your land.') : `${c.isle ? '🏝️' : c.vacation ? '🏖️' : '🏠'} ${possessive(c.owner)} ${c.vacation ? 'vacation ' : ''}land. You can visit, but not build.`);
       }
     }
 
@@ -8706,10 +8707,10 @@ function frame(timestamp) {
       if (perks.has('medic') && hurtNag > 40) {
         hurt = 0;
         updateHurt();
-        hud.toast('🩹 💖');
+        hud.toast('💖 All better!');
       } else if (hurtNag > 90) {
         hurtNag = 30;
-        hud.toast('🤕 ➡ 🏥🛏️');
+        hud.toast('🤕 You\'re still hurt. Lie down in a hospital bed to get better.');
       }
     }
     airportLights.update(performance.now() / 1000, seenFrom, 1 - sky.dayK);

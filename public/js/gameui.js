@@ -11,7 +11,7 @@ export class GameUI {
     this.picker.className = 'screen hidden';
     this.picker.innerHTML = `<div class="panel game-panel">
       <button class="pet-close secondary" title="Close">✖</button>
-      <h2>🏃 🙈</h2>
+      <h2>🏃 Pick a game</h2>
       <div class="game-choices">
         <button data-kind="tag"><span class="big">🏃</span>TAG</button>
         <button data-kind="hide"><span class="big">🙈</span>HIDE & SEEK</button>
@@ -85,10 +85,10 @@ export class GameUI {
     const left = Math.max(0, s.until - performance.now() / 1000);
     let text;
     if (s.phase === 'over') text = `🏆 ${(s.winners || []).join(' & ')}`;
-    else if (s.kind === 'tag') text = s.it === this.me ? `👉 YOU'RE IT! · ⏱️ ${clock(left)}` : `🏃 ${s.names[s.it] || '?'} 👉 · ⏱️ ${clock(left)}`;
+    else if (s.kind === 'tag') text = s.it === this.me ? `👉 YOU'RE IT! · ⏱️ ${clock(left)}` : `🏃 ${s.names[s.it] || 'Somebody'} is it! · ⏱️ ${clock(left)}`;
     else {
       const hiding = s.ids.filter(id => id !== s.seeker && !s.found.includes(id)).length;
-      text = s.phase === 'hide' ? (s.seeker === this.me ? `🙈 ${Math.ceil(left)}` : `🙈 HIDE! · ${Math.ceil(left)}`) : `👀 ${s.seeker === this.me ? 'FIND THEM!' : s.names[s.seeker]} · 🙈 ${hiding} · ⏱️ ${clock(left)}`;
+      text = s.phase === 'hide' ? (s.seeker === this.me ? `🙈 Count: ${Math.ceil(left)}` : `🙈 HIDE! · ${Math.ceil(left)}`) : `👀 ${s.seeker === this.me ? 'FIND THEM!' : `${s.names[s.seeker]} is looking`} · ${hiding} still hiding · ⏱️ ${clock(left)}`;
     }
     const el = this.banner.querySelector('.game-text');
     if (el.textContent !== text) el.textContent = text;

@@ -42,9 +42,9 @@ export class Voices {
   // What's stopping them ('': nothing). Shown in the settings.
   get why() {
     const net = navigator.connection;
-    if (!(this.sounds.volume > 0)) return '🔇';
+    if (!(this.sounds.volume > 0)) return '🔇 (sound is off)';
     if (net?.saveData || /2g/.test(net?.effectiveType || '')) return '📶 (slow internet)';
-    return performance.now() > this.restTill ? '' : '🐢⏳';
+    return performance.now() > this.restTill ? '' : '🐢 (resting: slow internet)';
   }
 
   // Every frame drawn, and when (ms). (Since v1.54 it's the real time since the last one. It was

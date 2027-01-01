@@ -10,7 +10,7 @@ export class WeatherPicker {
     this.el.className = 'screen hidden';
     this.el.innerHTML = `<div class="panel game-panel weather-panel">
       <button class="pet-close secondary" title="Close">✖</button>
-      <h2>⛅ ❓</h2>
+      <h2>⛅ Pick the weather</h2>
       <div class="weather-choices"></div>
     </div>`;
     document.body.append(this.el);

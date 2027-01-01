@@ -147,7 +147,7 @@ export class BusLine {
 
   none(job, client) {
     this.room.jobs.delete(client.id);
-    client.send({ t: 'chat', system: true, text: '🚌🛣️❌' });
+    client.send({ t: 'chat', system: true, text: '🚌 There is no way through to the next stop, so the route is over.' });
   }
 
   // Which places can a bus get to?

@@ -17,7 +17,7 @@ import { Airliners } from './airliners.js';
 import { drawMovie, LENGTH, MovieSound } from './airmovie.js';
 
 const CABIN_L = FIRST_ROW + ROWS * ROW + 1.6, HALF_W = 2.3, HIGH = 2.35;
-const STEPS = [['checkin', '🎫'], ['passport', '🛂'], ['security', '🎒'], ['gate', '✈️']];
+const STEPS = [['checkin', '🎫', 'Get your ticket at Check-in first.'], ['passport', '🛂', 'Show your passport first.'], ['security', '🎒', 'Go through Security first.'], ['gate', '✈️', 'Go to the gate.']];
 const PANE_W = 0.86, PANE_H = 0.82, SILL = 0.8; // (the windows: big ones, there's a lot to see)
 const SEAT_DROP = 0.42; // (sitting down, your eyes are lower)
 const CREW = [
@@ -501,7 +501,7 @@ export class AirlineUI {
       if (!(this.buzzT > time)) {
         this.buzzT = time + 1.5;
         this.sounds.tone(180, 150, 0.35, 0.2, 'square');
-        this.hud.toast(`🚨 ${STEPS[this.step][1]} 👈`);
+        this.hud.toast(`🚨 ${STEPS[this.step][2]}`);
       }
     }
   }
@@ -512,14 +512,14 @@ export class AirlineUI {
   }
 
   boardGate() {
-    if (this.step < 3) return this.hud.toast(`🚪 ${STEPS[this.step][1]} 👈`);
+    if (this.step < 3) return this.hud.toast(`🚪 ${STEPS[this.step][2]}`);
     this.net.send({ t: 'air_board' });
   }
 
   // An airliner's taken off (everyone hears, wherever they are).
   tookOff(msg) {
     this.sky.add(msg);
-    if (msg.who && msg.id !== this.flight?.id) this.hud.toast(`✈️ ${msg.who} ➡️ ${msg.to === 'isle' ? '🏝️' : '🏠'} 👀☁️`);
+    if (msg.who && msg.id !== this.flight?.id) this.hud.toast(`✈️ ${msg.who} is flying ${msg.to === 'isle' ? 'to Paradise Island' : 'home'}. Look up!`);
   }
 
   // ---------- Aboard ----------
@@ -614,7 +614,7 @@ export class AirlineUI {
     this.justLanded = true;
     this.arrived(at);
     this.sounds.party();
-    this.hud.toast(side === 'isle' ? '🏝️✨ 👷🏗️⚡  🚩➡️🏡' : '🏠💖');
+    this.hud.toast(side === 'isle' ? '🏝️ Welcome to Paradise Island! Use the Land Flag to claim land here.' : '🏠 Welcome home!');
   }
 
   move(d) {
@@ -639,8 +639,8 @@ export class AirlineUI {
     this.menu.classList.add('hidden');
     this.fed = { icon, at: performance.now() / 1000 };
     this.sounds.munch();
-    this.hud.toast(`${icon} 😋 🍗💯`);
-    if (this.crew) this.crewSay(0, `${icon} 😊`, 3);
+    this.hud.toast(`${icon} Yum! You're full.`);
+    if (this.crew) this.crewSay(0, `${icon} Here you go! Enjoy your meal!`, 3);
   }
 
   // One of the flight attendants says something (out loud too: SPOKEN in shared/voicecast.js).
@@ -687,14 +687,14 @@ export class AirlineUI {
     if (!f) return;
     this.view.follow(this.plane());
     const t = this.time(), [cx, cy, cz] = cabinAt(f.slot), row = Math.floor(f.seat / 4);
-    if (t < 0) this.once('hi', () => this.crewSay(0, `👋😊 ✈️ ${f.to === 'isle' ? '🏝️' : '🏠'}`));
+    if (t < 0) this.once('hi', () => this.crewSay(0, `👋 Welcome aboard! Next stop, ${f.to === 'isle' ? 'Paradise Island' : 'home'}!`));
     if (t > 0.3) this.once('belt', () => {
-      this.crewSay(1, '💺🔒');
+      this.crewSay(1, '💺 Buckle up, please! Here we go!');
       this.sounds.tone(784, 784, 0.6, 0.12, 'sine');
     });
-    if (t > ROLL - 1) this.once('go', () => this.hud.toast('🛫 3️⃣ 2️⃣ 1️⃣'));
+    if (t > ROLL - 1) this.once('go', () => this.hud.toast('🛫 Here we go!'));
     if (t > LANDING) this.once('down', () => {
-      this.crewSay(0, `💺🔒 🛬 ${f.to === 'isle' ? '🏝️' : '🏠'}`);
+      this.crewSay(0, `💺 Seat belts on, please! ${f.to === 'isle' ? "We're landing on Paradise Island!" : "We're nearly home!"}`);
       this.sounds.tone(784, 784, 0.6, 0.12, 'sine');
     });
     if (t > TOUCH) this.once('touch', () => this.sounds.noiseHit(120, 0.7, 1, 'lowpass'));
@@ -720,7 +720,7 @@ export class AirlineUI {
     });
     const first = MEAL[0] + (row / ROWS) * (MEAL[1] - MEAL[0]) * 0.75;
     if (t > first && t < MEAL[1] && !this.fed) this.once('meal', () => {
-      this.crewSay(0, '🍝🍔🍣❓', 6);
+      this.crewSay(0, '🍽️ What would you like to eat?', 6);
       this.choosing = true;
       this.menu.classList.remove('hidden');
       this.showPick();

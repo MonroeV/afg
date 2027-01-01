@@ -146,7 +146,7 @@ export class KartUI {
     }
     this.last = key;
     if (!kart) return;
-    const text = this.lapStart ? `⏱️ ${fmtLap(performance.now() - this.lapStart)}${this.best ? ` · 🏆 ${fmtLap(this.best)}` : ''}` : `🏁 ➡ ${l.green ? '🟢 GO!' : l.reds ? '🔴'.repeat(l.reds) : ''}`;
+    const text = this.lapStart ? `⏱️ ${fmtLap(performance.now() - this.lapStart)}${this.best ? ` · 🏆 ${fmtLap(this.best)}` : ''}` : `🏁 Cross the start line ${l.green ? '🟢 GO!' : l.reds ? '🔴'.repeat(l.reds) : ''}`;
     if (this.chip.textContent !== text) this.chip.textContent = text;
   }
 

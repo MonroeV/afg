@@ -26,10 +26,10 @@ export class PalAsk {
     this.id = id;
     this.mine = mine;
     const $ = s => this.el.querySelector(s);
-    $('.pal-title').textContent = mine ? `💕 ${name}` : `🤝 ${name}?`;
-    $('.pal-note').textContent = mine ? '' : current ? `(👋 ${current} ➡ 🏡)` : '';
-    $('.pal-yes').innerHTML = mine ? '<span class="big">💕</span>' : '<span class="big">🤝</span>✅';
-    $('.pal-no').innerHTML = mine ? '<span class="big">👋</span>🏡' : '<span class="big">❌</span>';
+    $('.pal-title').textContent = mine ? `💕 ${name}` : `🤝 Be friends with ${name}?`;
+    $('.pal-note').textContent = mine ? '' : current ? `(${current} will go home.)` : '';
+    $('.pal-yes').innerHTML = mine ? '<span class="big">💕</span>Stay friends' : '<span class="big">🤝</span>Yes';
+    $('.pal-no').innerHTML = mine ? '<span class="big">👋</span>Go home' : '<span class="big">❌</span>No';
     this.el.classList.remove('hidden');
   }
 

@@ -74,63 +74,63 @@ export const NPCS = [
     id: -18, place: 'weather', name: 'Stormy', title: 'Stormy ⛅', roam: 2, weather: true,
     look: { face: 'grin', hair: 'afro', hat: 'none', shirt: 'jacket', pants: 'jeans', skin: '#c68642', hairColor: '#2b1a10', shirtColor: '#1e88e5', shirtColor2: '#fdd835', pantsColor: '#37474f', shoesColor: '#fdd835' },
     hello: n => [`Hi ${n}! Today's forecast: TACOS! 🌮`, `${n}! Want to see something amazing? ⛅🌮`, `Hello ${n}! Sunny, with a chance of tacos! 🌤️🌮`],
-    tips: ['⛅🌮'],
+    tips: ['Watch the sky for falling tacos! 🌮'],
   },
   {
     // Since v1.19: Architect Archie sells blueprints (shared/toys.js BLUEPRINTS) at the Build Park.
     id: -94, place: 'buildpark', name: 'Archie', title: 'Architect Archie 📐', roam: 3, store: 'blueprints',
     look: { face: 'glasses', hair: 'short', hat: 'none', shirt: 'tshirt', pants: 'jeans', extra: 'none', skin: '#c68642', hairColor: '#1b1209', shirtColor: '#1e88e5', shirtColor2: '#ffffff', pantsColor: '#37474f', shoesColor: '#111111' },
     hello: n => [`Hi ${n}! Want to build something BIG? 📐🏰`, `${n}! One click, one castle! 🏰✨`],
-    tips: ['📐 ➡️ 🖱️ ➡️ 🏰', 'Build on your own land and it stays! 🚩', '🚀🏴‍☠️🎡🤖'],
+    tips: ['Hold a blueprint and click: instant castle! 🏰', 'Build on your own land and it stays! 🚩', 'I have rockets, pirate ships and robots! 🚀'],
   },
   {
     // Since v1.19: Captain Comet sells superpowers on the town square.
     id: -95, place: 'heroes', name: 'Captain Comet', title: 'Captain Comet 🦸', roam: 0, store: 'heroes',
     look: { face: 'cool', hair: 'spiky', hat: 'none', shirt: 'superhero', pants: 'leggings', extra: 'cape', skin: '#e8b088', hairColor: '#fdd835', hatColor: '#d32f2f', shirtColor: '#1e88e5', shirtColor2: '#d32f2f', pantsColor: '#1e88e5', shoesColor: '#d32f2f', extraColor: '#d32f2f' },
     hello: n => [`Hey ${n}! Ready to be a hero? 🦸⚡`, `${n}! Superpowers, right here! 🕸️✨`],
-    tips: ['🕸️⚡🦸✨', 'Save up: heroes work hard! 💪🪙', 'Big jobs pay big coins: 📦🔍'],
+    tips: ['Every hero needs a superpower! 🦸', 'Save up: heroes work hard! 💪🪙', 'Big jobs pay big coins: 📦🔍'],
   },
   {
     // Since v1.19: Dash's Express Courier: a timed route of deliveries (see startTask in game.js).
     id: -96, place: 'courier', name: 'Dash', title: 'Dash 📦', roam: 0, job: 'courier',
     look: { face: 'grin', hair: 'short', hat: 'cap', shirt: 'jacket', pants: 'shorts', extra: 'none', skin: '#8d5524', hairColor: '#1b1209', hatColor: '#fb8c00', shirtColor: '#fb8c00', shirtColor2: '#3e2723', pantsColor: '#3e2723', shoesColor: '#111111' },
     hello: n => [`${n}! Got packages that need to go FAST! 📦⏱️`, `Hi ${n}! Want a big delivery job? 📦`],
-    tips: ['📦📦📦 ➡️ 🏠🏠🏠 ⏱️', 'A car is faster! 🚗💨'],
+    tips: ['Take every package to its house before time runs out! 📦', 'A car is faster! 🚗💨'],
   },
   {
     // Since v1.19: Inspector Ivy's mysteries: follow the clues round town (see startTask in game.js).
     id: -97, place: 'detective', name: 'Ivy', title: 'Inspector Ivy 🔍', roam: 0, job: 'detective',
     look: { face: 'glasses', hair: 'bob', hat: 'beret', shirt: 'jacket', pants: 'jeans', extra: 'scarf', skin: '#f1c27d', hairColor: '#6d4c41', hatColor: '#5d4037', shirtColor: '#8d6e63', shirtColor2: '#ffffff', pantsColor: '#37474f', shoesColor: '#111111', extraColor: '#c62828' },
     hello: n => [`${n}! I have a mystery for you! 🔍`, `Psst, ${n}! Can you solve a case? 🕵️`],
-    tips: ['🔍 ➡️ 🗺️ ➡️ 💎', 'Warmer… warmer… HOT! 🔥'],
+    tips: ['Follow the clues to find the treasure! 🔍', 'Warmer… warmer… HOT! 🔥'],
   },
   {
     // Since v1.62: Winnie at the Bus Depot: drive a city bus round a route (busline.js).
     id: -124, place: 'busdepot', name: 'Winnie', title: 'Winnie 🚌', roam: 0, job: 'bus',
     look: { face: 'glasses', hair: 'bob', hat: 'cap', shirt: 'jacket', pants: 'jeans', extra: 'none', skin: '#c68642', hairColor: '#4e342e', hatColor: '#1565c0', shirtColor: '#1565c0', shirtColor2: '#ffd54f', pantsColor: '#263238', shoesColor: '#111111' },
     hello: n => [`Hi ${n}! Want to drive a bus? 🚌`, `${n}! I need a bus driver! 🚌🪙`],
-    tips: ['🚌 ➡️ 🚏🚏🚏 ➡️ 🪙', 'Follow the blue line! 🟦', 'Wait for everybody to get on! 🚏'],
+    tips: ['Stop at every bus stop to get paid! 🚌', 'Follow the blue line! 🟦', 'Wait for everybody to get on! 🚏'],
   },
   {
     // Since v1.44: builders for hire (builders.js), at the Build Park too.
     id: -98, place: 'buildpark', name: 'Frankie', title: 'Foreman Frankie 👷', roam: 3, foreman: true,
     look: { face: 'grin', hair: 'short', hat: 'cap', shirt: 'jacket', pants: 'jeans', skin: '#8d5524', hairColor: '#1b1209', hatColor: '#fdd835', shirtColor: '#fb8c00', shirtColor2: '#fdd835', pantsColor: '#37474f', shoesColor: '#5d4037' },
     hello: n => [`Hi ${n}! Need some builders? 👷`, `${n}! My crew can build anything! 🏙️🐉`],
-    tips: ['👷👷👷 ➡️ 🏰', '⏸ ➡️ 👷', '🐉🦖🛸🌋'],
+    tips: ['Hire three builders and it goes faster! 👷', 'You can hire us from the pause menu too! 👷', 'We can build dragons and volcanoes! 🐉'],
   },
   {
     // At the Build Park: Builder Bea's picture cards (build challenges: see challenges.js).
     id: -19, place: 'buildpark', name: 'Builder Bea', title: 'Builder Bea 🏗️', roam: 4, club: 'builder', challenges: true,
     look: { face: 'grin', hair: 'ponytail', hat: 'cap', shirt: 'jacket', pants: 'jeans', skin: '#e8b088', hairColor: '#8d4a1f', hatColor: '#fdd835', shirtColor: '#fb8c00', shirtColor2: '#fdd835', pantsColor: '#1565c0', shoesColor: '#5d4037' },
     hello: n => [`Hi ${n}! Want a building challenge? 🏗️`, `${n}! Build something amazing on your land! 🔨`, `Hello ${n}! I've got picture cards for you! 🃏`],
-    tips: ['🏗️🃏', 'Build it on your own land, then show me! 🚩'],
+    tips: ['Pick a picture card and build what you see! 🃏', 'Build it on your own land, then show me! 🚩'],
   },
   {
     // On the town square: Coach Kai starts games of Tag and Hide-and-seek (see playground.js).
     id: -20, place: 'coach', name: 'Coach Kai', title: 'Coach Kai 🏃', roam: 3, coach: true,
     look: { face: 'grin', hair: 'spiky', hat: 'cap', shirt: 'jersey', pants: 'sweatpants', skin: '#b07548', hairColor: '#1b1209', hatColor: '#e53935', shirtColor: '#e53935', shirtColor2: '#ffffff', pantsColor: '#283593', shoesColor: '#ffffff' },
     hello: n => [`Hey ${n}! Want to play a game? 🏃🙈`, `${n}! Tag or hide-and-seek? 🏃`, `Hi ${n}! Let's play! 🎉`],
-    tips: ['🏃🙈'],
+    tips: ['Talk to me to start a game! 🏃'],
   },
   // The town's kids: they play on the square, and join in the games when there aren't many players.
   {
@@ -156,21 +156,21 @@ export const NPCS = [
     // Out on the Outer Loop: the grocery store (food for your lunchbox 🍱).
     id: -24, place: 'shop_grocery', name: 'Gus', title: 'Gus 🛒', roam: 2, store: 'grocery',
     look: { face: 'grin', hair: 'short', hat: 'cap', shirt: 'tshirt', pants: 'jeans', skin: '#d39a6a', hairColor: '#3b2314', hatColor: '#43a047', shirtColor: '#43a047', shirtColor2: '#ffffff', pantsColor: '#37474f', shoesColor: '#111111' },
-    hello: n => [`Hi ${n}! Hungry? 🍎🍌🥪`, `Welcome to FreshMart, ${n}! Everything's fresh! 🛒`, `${n}! Fill up your lunchbox! 🍱`], tips: ['🍎🍌🥪🍉', 'Hungry? You slow down! Eat something! 🍽️'],
+    hello: n => [`Hi ${n}! Hungry? 🍎🍌🥪`, `Welcome to FreshMart, ${n}! Everything's fresh! 🛒`, `${n}! Fill up your lunchbox! 🍱`], tips: ['Fresh fruit and sandwiches! 🍎', 'Hungry? You slow down! Eat something! 🍽️'],
   },
   {
     // Casa Fiesta, the Mexican restaurant (Taco Tuesday: free tacos!).
     id: -25, place: 'shop_fiesta', name: 'Luis', title: 'Luis 🌮', roam: 2, store: 'fiesta',
     look: { face: 'grin', hair: 'short', hat: 'none', shirt: 'tshirt', pants: 'jeans', extra: 'none', skin: '#b07548', hairColor: '#1b1209', shirtColor: '#ffffff', shirtColor2: '#e53935', pantsColor: '#37474f', shoesColor: '#3b2314' },
     hello: (n, room) => (isTacoTuesday(room?.day) ? [`¡Hola ${n}! It's TACO TUESDAY! 🌮🎉 Free tacos!`, `${n}! ¡Fiesta! Free tacos today! 🌮🌮🌮`] : [`¡Hola ${n}! Welcome to Casa Fiesta! 🌮`, `${n}! Hungry? Try a burrito! 🌯`]),
-    tips: ['🌮🌯🥑🌽🥤', 'Taco Tuesday: free tacos! 🌮🎉', '¡Buen provecho! 😋'],
+    tips: ['Tacos, burritos and cold drinks! 🌮', 'Taco Tuesday: free tacos! 🌮🎉', '¡Buen provecho! 😋'],
   },
   {
     // Mateo plays his guitar at Casa Fiesta (on Taco Tuesday, the whole band plays: 🎺🎸🎶).
     id: -27, place: 'shop_fiesta', name: 'Mateo', title: 'Mateo 🎸', roam: 2, club: 'foodie',
     look: { face: 'cool', hair: 'short', hat: 'cowboy', shirt: 'jacket', pants: 'jeans', extra: 'none', skin: '#d39a6a', hairColor: '#1b1209', hatColor: '#111111', shirtColor: '#111111', shirtColor2: '#ffd54f', pantsColor: '#111111', shoesColor: '#3b2314' },
     hello: (n, room) => (isTacoTuesday(room?.day) ? [`🎺🎸🎶 ¡Fiesta, ${n}!`, `🎶 Dance with us, ${n}! 💃`] : [`🎸 Hola ${n}!`, `🎶 Come back on Taco Tuesday, ${n}! 🌮`]),
-    tips: ['🎸🎶', '🎺🎸🎻🎶', '💃🕺🎶'],
+    tips: ['I love this song! 🎶', 'The whole band is here! 🎺', 'Come and dance! 💃'],
   },
   {
     // The church: Sister Grace welcomes everyone in the foyer (any day). On Sundays there's a
@@ -191,50 +191,50 @@ export const NPCS = [
     id: -93, place: 'mall_threads', name: 'Bella', title: 'Bella 👗', roam: 1.5, store: 'threads',
     look: { face: 'glasses', hair: 'bob', hat: 'beret', shirt: 'sweater', pants: 'leggings', extra: 'scarf', skin: '#e8b088', hairColor: '#3b2314', hatColor: '#e53935', shirtColor: '#ab47bc', shirtColor2: '#ffffff', pantsColor: '#37474f', shoesColor: '#111111', extraColor: '#fdd835' },
     hello: n => [`Hi ${n}! Love your style! 👗✨`, `Welcome to Trendy Threads, ${n}! 👓🎩`],
-    tips: ['👗👓🎩🧣📿', 'Try it all on: 🎨 Customize! ✨', 'Hats at Costume Corner too! 🎭', 'Sam has sports stuff downstairs! 🥇', 'New hairdos at Snip & Style! 💇'],
+    tips: ['Dresses, glasses, hats and scarves! 👗', 'Try it all on: 🎨 Customize! ✨', 'Hats at Costume Corner too! 🎭', 'Sam has sports stuff downstairs! 🥇', 'New hairdos at Snip & Style! 💇'],
   },
   // Paradise Market, on the island (since v1.52: isle.js).
   {
     id: -221, place: 'shop_tiki', name: 'Nalu', title: 'Nalu 🗿', roam: 1, store: 'tiki', isle: true,
     look: { face: 'grin', hair: 'short', hat: 'none', shirt: 'hawaiian', pants: 'shorts', skin: '#b07548', hairColor: '#1b1209', shirtColor: '#ff7043', shirtColor2: '#ffeb3b', pantsColor: '#fff3e0', shoesColor: '#8d6e63' },
-    hello: n => [`Aloha, ${n}! 🗿🌺`, `${n}! 🏄🤙`], tips: ['🗿🦩🏴‍☠️🌋', '🏝️🏡 ➡️ 🗿✨', '🤙🌊'],
+    hello: n => [`Aloha, ${n}! 🗿🌺`, `${n}! Surf is up! 🏄`], tips: ['Tiki heads, flamingos and volcanoes! 🗿', 'Decorate your island home! 🗿', 'Surf is up! 🌊'],
   },
   {
     id: -222, place: 'shop_coconut', name: 'Lani', title: 'Lani 🥥', roam: 1, store: 'coconut', isle: true,
     look: { face: 'smile', hair: 'long', hat: 'none', shirt: 'tshirt', pants: 'skirt', skin: '#c68642', hairColor: '#2b1a10', shirtColor: '#26a69a', shirtColor2: '#ffffff', pantsColor: '#ffca28', shoesColor: '#8d6e63' },
-    hello: n => [`Aloha, ${n}! 🥥🍹`, `${n}! 🍍😋`], tips: ['🍹 ➡️ 🏃💨', '🥥 ➡️ 🦘', '🍍 ➡️ 🏃💨🦘'],
+    hello: n => [`Aloha, ${n}! 🥥🍹`, `${n}! Try the pineapple! 🍍`], tips: ['This drink makes you run fast! 🍹', 'Coconuts make you jump high! 🥥', 'Pineapple makes you run fast AND jump high! 🍍'],
   },
   {
     id: -223, place: 'shop_cityhall', name: 'Mika', title: 'Mika 🏗️', roam: 1, store: 'cityhall', isle: true,
     look: { face: 'glasses', hair: 'bob', hat: 'cap', shirt: 'jacket', pants: 'jeans', skin: '#f1c9a5', hairColor: '#3e2723', hatColor: '#ffb300', shirtColor: '#ffb300', shirtColor2: '#ffffff', pantsColor: '#37474f', shoesColor: '#212121' },
-    hello: n => [`Hi ${n}! 🏗️🏰🚀❓`, `${n}! 👷⚡`], tips: ['👷 ➡️ 🏰🚀🐉', '⚡👷⚡', '🏝️🏡 ➡️ 🏝️🏡🏡'],
+    hello: n => [`Hi ${n}! What should the city build next? 🏗️`, `${n}! My builders are super fast! 👷`], tips: ['Pick what the city builders make next! 👷', 'Turbo Builders work twice as fast! ⚡', 'You can buy more island land here! 🏝️'],
   },
   {
     // Down in the subway (since v1.11): the snack stands at two of the stations (train.js).
     id: -91, place: 'subway_snacks', name: 'Min-ji', title: 'Min-ji 🍙', roam: 0, store: 'subway',
     look: { face: 'smile', hair: 'long', hat: 'none', shirt: 'hoodie', pants: 'jeans', extra: 'none', skin: '#f1d0b0', hairColor: '#1b1b1b', hatColor: '#1e88e5', shirtColor: '#1e88e5', shirtColor2: '#ffffff', pantsColor: '#263238', shoesColor: '#fafafa' },
     hello: n => [`Annyeong, ${n}! Kimbap? Banana milk? 🍙🍌`, `Hi ${n}! Snack for the ride? 🚇`],
-    tips: ['🚇 Ride through 5 stations without going up! 🤫', '🍙🍌🥨🥞🧃', 'Sit down on the train and watch the screens! 📺', 'Some riders dance on the train! 💃', 'Watch the screen doors! 🚪'],
+    tips: ['🚇 Ride through 5 stations without going up! 🤫', 'Snacks and juice for the ride! 🧃', 'Sit down on the train and watch the screens! 📺', 'Some riders dance on the train! 💃', 'Watch the screen doors! 🚪'],
   },
   {
     id: -92, place: 'subway_snacks2', name: 'Jay', title: 'Jay 🥨', roam: 0, store: 'subway',
     look: { face: 'grin', hair: 'short', hat: 'cap', shirt: 'tshirt', pants: 'shorts', extra: 'none', skin: '#8d5524', hairColor: '#2b1a10', hatColor: '#e53935', shirtColor: '#fdd835', shirtColor2: '#ffffff', pantsColor: '#1565c0', shoesColor: '#111111' },
     hello: n => [`Hey ${n}! Hot pretzels! 🥨`, `Welcome down, ${n}! Juice box? 🧃`],
-    tips: ['🚇 Ride through 5 stations without going up! 🤫', '🍙🍌🥨🥞🧃', 'The next train is on the screen! 📺', 'Wait behind the glass doors! 🚪'],
+    tips: ['🚇 Ride through 5 stations without going up! 🤫', 'Snacks and juice for the ride! 🧃', 'The next train is on the screen! 📺', 'Wait behind the glass doors! 🚪'],
   },
   {
     // Fun Land: Pete at his snack stand (popcorn, cotton candy, ice cream, corn dogs, lemonade).
     id: -68, place: 'funland_snacks', name: 'Pete', title: 'Pete 🍿', roam: 1.5, store: 'funland',
     look: { face: 'grin', hair: 'short', hat: 'party', shirt: 'striped', pants: 'jeans', extra: 'none', skin: '#f5c9a0', hairColor: '#c23b22', hatColor: '#fdd835', shirtColor: '#e53935', shirtColor2: '#ffffff', pantsColor: '#37474f', shoesColor: '#111111' },
     hello: n => [`Step right up, ${n}! Popcorn! Cotton candy! 🍿🍭`, `Hi ${n}! Ridden the roller coaster yet? 🎢`],
-    tips: ['🍿🍭🍦🌭🍋', 'Right-click a ride\'s red gate 🎟️ to ride it!', 'The roller coaster gate is at the end of the middle path! 🎢', 'The Ferris wheel goes REALLY high! Its gate is by the wheel 🎡', 'Bumper cars: hop in one (E) and bump into everybody! 🚗💥', 'Right-click the merry-go-round to ride it! 🎠'],
+    tips: ['Popcorn, ice cream and hot dogs! 🍿', 'Right-click a ride\'s red gate 🎟️ to ride it!', 'The roller coaster gate is at the end of the middle path! 🎢', 'The Ferris wheel goes REALLY high! Its gate is by the wheel 🎡', 'Bumper cars: hop in one (E) and bump into everybody! 🚗💥', 'Right-click the merry-go-round to ride it! 🎠'],
   },
   {
     // The zoo: Zookeeper Zara (she runs the Zookeepers club).
     id: -69, place: 'zookeeper', name: 'Zookeeper Zara', title: 'Zookeeper Zara 🦓', roam: 3, club: 'zoo',
     look: { face: 'smile', hair: 'braids', hat: 'cowboy', shirt: 'tshirt', pants: 'shorts', extra: 'none', skin: '#8d5a34', hairColor: '#1b1209', hatColor: '#c8a165', shirtColor: '#558b2f', shirtColor2: '#ffffff', pantsColor: '#a1887f', shoesColor: '#5d4037' },
     hello: n => [`Welcome to the zoo, ${n}! 🦁🐘🦒`, `Hi ${n}! The animals love a snack! 🍎`],
-    tips: ['🐘🍌 🦒🍎 🦁🥪 🦓🥕 🐧🧀 🐼🍪 🐒🍌', 'Right-click an animal to feed it! 🍱', 'The penguins love their pool! 🐧'],
+    tips: ['Elephants and monkeys love bananas! 🍌', 'Right-click an animal to feed it! 🍱', 'The penguins love their pool! 🐧'],
   },
   {
     // Sunny Acres Farm: Farmer Wren in the yard (she runs the Farmhands club), and Grandma June at
@@ -242,87 +242,87 @@ export const NPCS = [
     id: -72, place: 'farm', name: 'Farmer Wren', title: 'Farmer Wren 🌾', roam: 4, club: 'farm',
     look: { face: 'grin', hair: 'braids', hat: 'straw', shirt: 'striped', pants: 'jeans', extra: 'none', skin: '#f1c27d', hairColor: '#a0632b', hatColor: '#e8c872', shirtColor: '#c62828', shirtColor2: '#ffffff', pantsColor: '#1e3a8a', shoesColor: '#5d4037' },
     hello: n => [`Howdy, ${n}! Welcome to the farm! 🐄🌻`, `Hi ${n}! The animals love a pat! 🐑`],
-    tips: ['🐄🥛 🐔🥚', 'Right-click an animal to pet it! 🐴', 'Pick the crops in the fields! They grow back 🥕🍓🎃', 'Hop on a tractor and take it for a spin! 🚜', 'The hayloft is up the ladder in the barn! 🌾'],
+    tips: ['Fresh milk and eggs every day! 🥚', 'Right-click an animal to pet it! 🐴', 'Pick the crops in the fields! They grow back 🥕🍓🎃', 'Hop on a tractor and take it for a spin! 🚜', 'The hayloft is up the ladder in the barn! 🌾'],
   },
   {
     id: -73, place: 'farm_stand', name: 'Grandma June', title: 'Grandma June 🥧', roam: 1.5, store: 'farm',
     look: { face: 'smile', hair: 'buns', hat: 'none', shirt: 'dress', pants: 'skirt', extra: 'none', skin: '#ffe0c4', hairColor: '#e8e8e8', hatColor: '#000000', shirtColor: '#7cb342', shirtColor2: '#ffffff', pantsColor: '#7cb342', shoesColor: '#5d4037' },
     hello: n => [`Hello, dear ${n}! Fresh pie today! 🥧`, `Hi ${n}! Hungry? 🥚🍯`],
-    tips: ['🥚🍯🥧', 'Baked it this morning! 🥧'],
+    tips: ['Eggs, honey and pie! 🥧', 'Baked it this morning! 🥧'],
   },
   {
     // Thunder Raceway: Racer Rio in the pit garage.
     id: -74, place: 'raceway_pit', name: 'Racer Rio', title: 'Racer Rio 🏎️', roam: 3,
     look: { face: 'cool', hair: 'short', hat: 'cap', shirt: 'jersey', pants: 'jeans', extra: 'none', skin: '#c68642', hairColor: '#1b1209', hatColor: '#e53935', shirtColor: '#e53935', shirtColor2: '#ffffff', pantsColor: '#212121', shoesColor: '#ffffff' },
     hello: n => [`Ready to race, ${n}? 🏁`, `Hey ${n}! Grab a kart! 🏎️`],
-    tips: ['🏎️💨 🏁', 'Hop in a kart (E) and drive out onto the track! 🏎️', 'Go all the way round, past the start line: your lap time shows at the top! ⏱️', 'Wait for the lights: red, red, red… GREEN! 🚦', 'Beat your best lap for coins! A new track record: 10 more! 🏆', 'Brake a little before the corners! 🛑'],
+    tips: ['Go, go, go! 🏁', 'Hop in a kart (E) and drive out onto the track! 🏎️', 'Go all the way round, past the start line: your lap time shows at the top! ⏱️', 'Wait for the lights: red, red, red… GREEN! 🚦', 'Beat your best lap for coins! A new track record: 10 more! 🏆', 'Brake a little before the corners! 🛑'],
   },
   {
     // The Space Center: Commander Nova in Mission Control (she runs the Space Cadets club).
     id: -75, place: 'space_control', name: 'Commander Nova', title: 'Commander Nova 🚀', roam: 3, club: 'space',
     look: { face: 'smile', hair: 'ponytail', hat: 'none', shirt: 'jacket', pants: 'jeans', extra: 'none', skin: '#8d5524', hairColor: '#1b1209', hatColor: '#000000', shirtColor: '#eceff1', shirtColor2: '#1e88e5', pantsColor: '#eceff1', shoesColor: '#263238' },
     hello: n => [`Welcome to the Space Center, ${n}! 🚀`, `Ready for liftoff, ${n}? 👩‍🚀`],
-    tips: ['🚀🌍🌙✨', 'Right-click the gate by the tower to fly! 🚀', 'Friends can hop in too: you wait 15 seconds for them 👫', 'The capsule comes down on parachutes! 🪂', 'Visit the Space Museum next door! 🪐'],
+    tips: ['You can see the whole world from up there! 🌍', 'Right-click the gate by the tower to fly! 🚀', 'Friends can hop in too: you wait 15 seconds for them 👫', 'The capsule comes down on parachutes! 🪂', 'Visit the Space Museum next door! 🪐'],
   },
   {
     // The stadium: Referee Rita by the way in (she runs the Soccer Stars club).
     id: -76, place: 'stadium_gate', name: 'Referee Rita', title: 'Referee Rita ⚽', roam: 3, club: 'soccer',
     look: { face: 'grin', hair: 'ponytail', hat: 'cap', shirt: 'striped', pants: 'shorts', extra: 'none', skin: '#e0ac69', hairColor: '#6d3b16', hatColor: '#111111', shirtColor: '#111111', shirtColor2: '#ffffff', pantsColor: '#111111', shoesColor: '#ffffff' },
     hello: n => [`Ready to play, ${n}? ⚽`, `Hi ${n}! The ball's on the field! 🏟️`],
-    tips: ['⚽🥅🎉', 'Run into the ball to kick it! ⚽', 'Sprint (Shift) for a BIG kick! 💥', 'Look up a little to chip it into the air! ⬆️', '🔴 Red scores in the blue goal, 🔵 Blue in the red one!'],
+    tips: ['Kick it in the goal! ⚽', 'Run into the ball to kick it! ⚽', 'Sprint (Shift) for a BIG kick! 💥', 'Look up a little to chip it into the air! ⬆️', '🔴 Red scores in the blue goal, 🔵 Blue in the red one!'],
   },
   {
     // Putt Putt Paradise: Caddie Cal by the clubhouse (he runs the Golf Pros club).
     id: -77, place: 'golf_hut', name: 'Caddie Cal', title: 'Caddie Cal ⛳', roam: 3, club: 'golf',
     look: { face: 'grin', hair: 'short', hat: 'cap', shirt: 'tshirt', pants: 'shorts', extra: 'none', skin: '#f1c27d', hairColor: '#a0632b', hatColor: '#ffffff', shirtColor: '#43a047', shirtColor2: '#ffffff', pantsColor: '#f5f5dc', shoesColor: '#ffffff' },
     hello: n => [`Fore! Welcome, ${n}! ⛳`, `Hi ${n}! Nine holes of fun! 🏌️`],
-    tips: ['⛳🏌️🎯', 'Stand on a tee and press G to put your ball down! (On a phone: 💃)', 'G starts the power meter, G again putts! 💪', 'Time the windmill: wait for the gap! 🌬️', 'The loop needs a BIG putt! 🔁', 'Splash! The pond costs you a stroke 💦'],
+    tips: ['Aim carefully! ⛳', 'Stand on a tee and press G to put your ball down! (On a phone: 💃)', 'G starts the power meter, G again putts! 💪', 'Time the windmill: wait for the gap! 🌬️', 'The loop needs a BIG putt! 🔁', 'Splash! The pond costs you a stroke 💦'],
   },
   {
     // Ramp City Skate Park: Skater Zed by the way in (he runs the Skaters club).
     id: -78, place: 'skatepark_host', name: 'Skater Zed', title: 'Skater Zed 🛹', roam: 4, club: 'skate',
     look: { face: 'cool', hair: 'long', hat: 'beanie', shirt: 'hoodie', pants: 'jeans', extra: 'none', skin: '#c68642', hairColor: '#f3d98b', hatColor: '#e53935', shirtColor: '#6a1b9a', shirtColor2: '#ffffff', pantsColor: '#37474f', shoesColor: '#212121' },
     hello: n => [`Yo ${n}! Grab a board! 🛹`, `Hey ${n}! Hit the ramps! 🤙`],
-    tips: ['🛹🌀🙃', 'Hop on a board or a bike (E), then ride up a ramp FAST! 🛹', 'In the air: A and D spin you round! 🌀', 'Space in the air does a flip! 🙃', 'Land facing the way you\'re going, or backwards for a Fakie! 🤙'],
+    tips: ['Try a spin! 🛹', 'Hop on a board or a bike (E), then ride up a ramp FAST! 🛹', 'In the air: A and D spin you round! 🌀', 'Space in the air does a flip! 🙃', 'Land facing the way you\'re going, or backwards for a Fakie! 🤙'],
   },
   {
     // The hospital: Dr. Hart at the reception desk (she runs the Paramedics club).
     id: -79, place: 'hospital_desk', name: 'Dr. Hart', title: 'Dr. Hart 🩺', roam: 2, club: 'medic',
     look: { face: 'smile', hair: 'buns', hat: 'none', shirt: 'jacket', pants: 'jeans', extra: 'none', skin: '#e0ac69', hairColor: '#3b2314', hatColor: '#000000', shirtColor: '#ffffff', shirtColor2: '#90caf9', pantsColor: '#1e88e5', shoesColor: '#ffffff' },
     hello: n => [`Hello ${n}! How are you feeling? 🩺`, `Hi ${n}! Ouchie? Lie down in a bed! 🛏️`],
-    tips: ['🩺🛏️💖', 'Hurt 🤕? Lie down in one of our beds and you\'ll feel better!', 'The ambulances are out front: G for the siren! 🚑', 'Bring a hurt friend in the ambulance, stop in the bay out front! 🚑', 'Eat well and be careful up high! 🍎'],
+    tips: ['A rest in bed makes you all better! 🛏️', 'Hurt 🤕? Lie down in one of our beds and you\'ll feel better!', 'The ambulances are out front: G for the siren! 🚑', 'Bring a hurt friend in the ambulance, stop in the bay out front! 🚑', 'Eat well and be careful up high! 🍎'],
   },
   {
     // The school: Ms. Lee in her classroom (she runs the Honor Roll club, and asks quiz questions).
     id: -80, place: 'school_class', name: 'Ms. Lee', title: 'Ms. Lee 🍎', roam: 2, club: 'school', quiz: true,
     look: { face: 'smile', hair: 'long', hat: 'none', shirt: 'dress', pants: 'skirt', extra: 'none', skin: '#f1c27d', hairColor: '#1b1209', hatColor: '#000000', shirtColor: '#7e57c2', shirtColor2: '#ffffff', pantsColor: '#7e57c2', shoesColor: '#3b2314' },
     hello: n => [`Good morning, ${n}! Ready to learn? 🍎`, `Hi ${n}! Want a quiz question? ✏️`],
-    tips: ['🍎✏️📚', 'Talk to me for a quiz question! Get it right for coins 🪙', 'The library is full of books: right-click a bookshelf to read 📚', 'The school bus is out front: lots of seats for friends! 🚌'],
+    tips: ['Learning is fun! 📚', 'Talk to me for a quiz question! Get it right for coins 🪙', 'The library is full of books: right-click a bookshelf to read 📚', 'The school bus is out front: lots of seats for friends! 🚌'],
   },
   {
     // The mall: a shopkeeper at each of its stores.
     id: -81, place: 'mall_food', name: 'Benny', title: 'Benny 🍔', roam: 1.5, store: 'foodcourt',
     look: { face: 'grin', hair: 'short', hat: 'cap', shirt: 'tshirt', pants: 'jeans', extra: 'none', skin: '#d39a6a', hairColor: '#1b1209', hatColor: '#e53935', shirtColor: '#fdd835', shirtColor2: '#ffffff', pantsColor: '#263238', shoesColor: '#111111' },
     hello: n => [`Hungry, ${n}? 🍔🍟`, `Hi ${n}! Fresh noodles! 🍜`],
-    tips: ['🍔🍟🍜🍣🧋'],
+    tips: ['Burgers, noodles and sushi! 🍔'],
   },
   {
     id: -82, place: 'mall_candy', name: 'Coco', title: 'Coco 🍬', roam: 1.5, store: 'candy',
     look: { face: 'starry', hair: 'pigtails', hat: 'none', shirt: 'striped', pants: 'skirt', extra: 'none', skin: '#f5c9a0', hairColor: '#ec407a', hatColor: '#000000', shirtColor: '#f48fb1', shirtColor2: '#ffffff', pantsColor: '#ab47bc', shoesColor: '#ffffff' },
     hello: n => [`Sweet treats, ${n}! 🍬`, `Hi ${n}! Try a cupcake! 🧁`],
-    tips: ['🍫🍩🧁🍬'],
+    tips: ['Chocolate, donuts and cupcakes! 🧁'],
   },
   {
     id: -83, place: 'mall_sports', name: 'Sam', title: 'Sporty Sam 🛹', roam: 1.5, store: 'sports',
     look: { face: 'cool', hair: 'spiky', hat: 'cap', shirt: 'jersey', pants: 'shorts', extra: 'none', skin: '#8d5524', hairColor: '#1b1209', hatColor: '#1e88e5', shirtColor: '#1e88e5', shirtColor2: '#ffffff', pantsColor: '#263238', shoesColor: '#ffffff' },
     hello: n => [`Want your own board, ${n}? 🛹`, `Hi ${n}! Bikes and boards! 🚲`],
-    tips: ['🛹🚲', 'Your own skateboard goes wherever you go! Try the skate park 🛹'],
+    tips: ['Pick a board or a bike! 🚲', 'Your own skateboard goes wherever you go! Try the skate park 🛹'],
   },
   {
     id: -84, place: 'mall_costume', name: 'Mimi', title: 'Mimi 🎭', roam: 1.5, store: 'costume',
     look: { face: 'wink', hair: 'curly', hat: 'pirate', shirt: 'dress', pants: 'skirt', extra: 'cape', skin: '#ffe0c4', hairColor: '#c23b22', hatColor: '#1d1f24', shirtColor: '#7b1fa2', shirtColor2: '#ffffff', pantsColor: '#7b1fa2', shoesColor: '#111111', extraColor: '#e53935' },
     hello: n => [`Ahoy, ${n}! Try on a hat! 🏴‍☠️`, `Hi ${n}! Dress up time! 🎭`],
-    tips: ['🏴‍☠️👨‍🍳🐰'],
+    tips: ['Be a pirate, a chef or a bunny! 🎭'],
   },
   {
     // BuildZone Airport: Ace, who sells aircraft (Sky High Aircraft, since v0.72).
@@ -336,14 +336,14 @@ export const NPCS = [
     id: -85, place: 'cinema_snacks', name: 'Ollie', title: 'Usher Ollie 🎬', roam: 1.5, store: 'cinema',
     look: { face: 'smile', hair: 'short', hat: 'cap', shirt: 'jacket', pants: 'jeans', extra: 'none', skin: '#f1c27d', hairColor: '#3b2314', hatColor: '#b71c1c', shirtColor: '#b71c1c', shirtColor2: '#ffd54f', pantsColor: '#111111', shoesColor: '#111111' },
     hello: n => [`Enjoy the show, ${n}! 🎬`, `Popcorn, ${n}? 🍿`],
-    tips: ['🎬🍿', 'Find a seat in the theater and right-click it to sit! 🪑', 'A new movie starts every couple of minutes! 🎬'],
+    tips: ['Get some popcorn for the movie! 🍿', 'Find a seat in the theater and right-click it to sit! 🪑', 'A new movie starts every couple of minutes! 🎬'],
   },
   {
     // The Bookworm Library (since v1.2): Ms. Page at the front desk lends you books.
     id: -90, place: 'library_desk', name: 'Ms. Page', title: 'Ms. Page 📚', roam: 1.5, library: true,
     look: { face: 'smile', hair: 'topbun', hat: 'none', shirt: 'dress', pants: 'skirt', extra: 'none', skin: '#c68642', hairColor: '#5d4037', hatColor: '#000000', shirtColor: '#7e57c2', shirtColor2: '#ffffff', pantsColor: '#4527a0', shoesColor: '#3e2723', extraColor: '#212121' },
     hello: n => [`Welcome to the library, ${n}! 📚`, `Hello ${n}! Looking for a good book? 📖`],
-    tips: ['👻 Shh... someone reads in here at night! 🌙', '📚📖🤫', 'Right-click me to borrow a book! 📖', 'You can borrow 3 books at a time. 📚', 'Have you been up to the loft? 🪜', 'The book about the tiny ant is my favorite! 🐜', 'Have you read the one about the littlest giant? 🗻'],
+    tips: ['👻 Shh... someone reads in here at night! 🌙', 'Shh, people are reading! 🤫', 'Right-click me to borrow a book! 📖', 'You can borrow 3 books at a time. 📚', 'Have you been up to the loft? 🪜', 'The book about the tiny ant is my favorite! 🐜', 'Have you read the one about the littlest giant? 🗻'],
   },
   {
     // Castle Brightstone: Queen Elara and King Roland by the throne (the queen runs the Royal
@@ -351,19 +351,19 @@ export const NPCS = [
     id: -86, place: 'castle_throne', name: 'Queen Elara', title: 'Queen Elara 👑', roam: 2, club: 'castle',
     look: { face: 'smile', hair: 'princess', hat: 'crown', shirt: 'dress', pants: 'skirt', extra: 'cape', skin: '#e0ac69', hairColor: '#d9a441', hatColor: '#ffcf3f', shirtColor: '#6a1b9a', shirtColor2: '#ffd54f', pantsColor: '#6a1b9a', shoesColor: '#ffcf3f', extraColor: '#c62828' },
     hello: n => [`Welcome to my castle, ${n}! 👑`, `Greetings, brave ${n}! Seek the treasure! 🏆`],
-    tips: ['👑🏆🏰', 'Five golden trophies are hidden in my castle! Find them all! 🏆', 'One is down in the dungeon… 🔒', 'Climb the towers: the view is wonderful! 🏰', 'Try sitting on the throne! 🪑'],
+    tips: ['Look everywhere for my trophies! 🏆', 'Five golden trophies are hidden in my castle! Find them all! 🏆', 'One is down in the dungeon… 🔒', 'Climb the towers: the view is wonderful! 🏰', 'Try sitting on the throne! 🪑'],
   },
   {
     id: -87, place: 'castle_throne', name: 'King Roland', title: 'King Roland 🤴', roam: 2,
     look: { face: 'grin', hair: 'short', hat: 'crown', shirt: 'jacket', pants: 'jeans', extra: 'cape', skin: '#c68642', hairColor: '#3b2314', hatColor: '#ffcf3f', shirtColor: '#1a237e', shirtColor2: '#ffd54f', pantsColor: '#1a237e', shoesColor: '#3b2314', extraColor: '#c62828' },
     hello: n => [`Hail, ${n}! 🤴`, `A visitor! Welcome, ${n}! 🏰`],
-    tips: ['🤴🏰', 'Pull the lever by the gate to raise the drawbridge! 🔱', 'The knights keep us safe! 🛡️'],
+    tips: ['I live in this castle! 🏰', 'Pull the lever by the gate to raise the drawbridge! 🔱', 'The knights keep us safe! 🛡️'],
   },
   {
     id: -88, place: 'castle_gate', name: 'Sir Pip', title: 'Sir Pip 🛡️', roam: 3,
     look: { face: 'cool', hair: 'none', hat: 'viking', shirt: 'jacket', pants: 'jeans', extra: 'cape', skin: '#f1c27d', hairColor: '#1b1209', hatColor: '#9aa3ad', shirtColor: '#9aa3ad', shirtColor2: '#ffffff', pantsColor: '#607d8b', shoesColor: '#37474f', extraColor: '#1e88e5' },
     hello: n => [`Halt! Oh, it's you, ${n}! Come in! 🛡️`, `Welcome to Castle Brightstone, ${n}! ⚔️`],
-    tips: ['🛡️⚔️', 'The lever by the gate works the drawbridge! 🔱', 'Walk along the top of the walls: up the steps by the gate! 🏰'],
+    tips: ['I guard the castle! 🛡️', 'The lever by the gate works the drawbridge! 🔱', 'Walk along the top of the walls: up the steps by the gate! 🏰'],
   },
   {
     // BuildZone Motors: Dealer Dana, at the sales desk in the showroom.
@@ -377,7 +377,7 @@ export const NPCS = [
     id: -70, place: 'firechief', name: 'Fire Chief Flint', title: 'Fire Chief Flint 🚒', roam: 3, club: 'fire',
     look: { face: 'smile', hair: 'short', hat: 'cap', shirt: 'tshirt', pants: 'jeans', extra: 'none', skin: '#c68642', hairColor: '#3b2a1a', hatColor: '#d32f2f', shirtColor: '#263238', shirtColor2: '#fdd835', pantsColor: '#263238', shoesColor: '#111111' },
     hello: n => [`Hi ${n}! Ready to fight some fires? 🚒`, `${n}! Hop in a fire truck! 🚨`],
-    tips: ['🚒 G: 🚨 · G again: 💦', 'When the alarm rings, follow the 🔥 arrow! 🧭', 'Spray burning cars to save them! 🚗💦', 'Stop, drop and roll! 🔥'],
+    tips: ['Press G for the siren, and G again for the hose! 🚒', 'When the alarm rings, follow the 🔥 arrow! 🧭', 'Spray burning cars to save them! 🚗💦', 'Stop, drop and roll! 🔥'],
   },
   // ---------- Friendship Park ----------
   // Kids who'd love a best friend (talk to one!), and the leaders of two clubs.
@@ -403,12 +403,12 @@ export const NPCS = [
   {
     id: -66, place: 'park', name: 'Scout Juno', title: 'Scout Juno 🧭', roam: 3, club: 'explorer',
     look: { face: 'grin', hair: 'ponytail', hat: 'cowboy', shirt: 'jacket', pants: 'shorts', extra: 'backpack', skin: '#e8b088', hairColor: '#a0632b', hatColor: '#8d6e63', shirtColor: '#6d4c41', shirtColor2: '#ffd54f', pantsColor: '#5d4037', shoesColor: '#3b2314', extraColor: '#43a047' },
-    hello: n => [`Hi ${n}! Ready to explore? 🧭`, `${n}! There's so much to see out there! 🗺️`], tips: ['🧭🗺️'],
+    hello: n => [`Hi ${n}! Ready to explore? 🧭`, `${n}! There's so much to see out there! 🗺️`], tips: ['Open your map to find new places! 🗺️'],
   },
   {
     id: -67, place: 'park', name: 'Miss Joy', title: 'Miss Joy 💕', roam: 3, club: 'friends',
     look: { face: 'smile', hair: 'long', hat: 'none', shirt: 'dress', pants: 'skirt', extra: 'none', skin: '#8d5a34', hairColor: '#1b1209', shirtColor: '#f06292', shirtColor2: '#ffffff', pantsColor: '#f06292', shoesColor: '#ffffff' },
-    hello: n => [`Welcome to Friendship Park, ${n}! 💕`, `Hi ${n}! Everyone here would love a friend! 🤝`], tips: ['🤝💕🎢'],
+    hello: n => [`Welcome to Friendship Park, ${n}! 💕`, `Hi ${n}! Everyone here would love a friend! 🤝`], tips: ['Make a friend, then go on the rides! 🎢'],
   },
   {
     // BuildZone Airport: Captain Sky, a pilot, in the terminal (tips on flying the airplanes).
@@ -422,22 +422,22 @@ export const NPCS = [
     id: -26, place: 'shop_salon', name: 'Stella', title: 'Stella 💇', roam: 2, store: 'salon',
     look: { face: 'wink', hair: 'princess', hat: 'none', shirt: 'dress', pants: 'skirt', extra: 'none', skin: '#f5c9a0', hairColor: '#ff5fa2', shirtColor: '#ec407a', shirtColor2: '#ffffff', pantsColor: '#ec407a', shoesColor: '#ffffff' },
     hello: n => [`Hi ${n}! Ready for a new look? 💇✨`, `${n}, darling! Let's make you fabulous! ✂️`],
-    tips: ['✂️💇✨', '🌈 Rainbow Spikes! 🌌 Galaxy Hair!', 'Change your hair any time: 🎨'],
+    tips: ['A new hairdo looks great on everybody! 💇', '🌈 Rainbow Spikes! 🌌 Galaxy Hair!', 'Change your hair any time: 🎨'],
   },
   {
     id: -15, place: 'shop_garden', name: 'Fern', title: 'Fern 🌻', roam: 2, store: 'garden',
     look: { face: 'smile', hair: 'long', hat: 'cowboy', shirt: 'tshirt', pants: 'jeans', skin: '#e8b088', hairColor: '#a0632b', hatColor: '#d7a86e', shirtColor: '#66bb6a', shirtColor2: '#ffffff', pantsColor: '#5d4037', shoesColor: '#3b2314' },
-    hello: n => [`Hi ${n}! Everything's blooming! 🌻`, `Welcome, ${n}! Fancy a garden gnome? 🧙`], tips: ['🌻🌹🧙⛲'],
+    hello: n => [`Hi ${n}! Everything's blooming! 🌻`, `Welcome, ${n}! Fancy a garden gnome? 🧙`], tips: ['Flowers, gnomes and fountains! 🌻'],
   },
   {
     id: -16, place: 'shop_toys', name: 'Mr. Jingles', title: 'Mr. Jingles 🧸', roam: 2, store: 'toys',
     look: { face: 'silly', hair: 'afro', hat: 'party', shirt: 'striped', pants: 'shorts', skin: '#f5c9a0', hairColor: '#ff7043', hatColor: '#ab47bc', shirtColor: '#ff7043', shirtColor2: '#fdd835', pantsColor: '#1e88e5', shoesColor: '#e53935' },
-    hello: n => [`Toys, toys, toys, ${n}! 🧸`, `${n}! Have you seen the rocking horse? 🐴`], tips: ['🦆🤖🚂🐴'],
+    hello: n => [`Toys, toys, toys, ${n}! 🧸`, `${n}! Have you seen the rocking horse? 🐴`], tips: ['Ducks, robots, trains and horses! 🧸'],
   },
   {
     id: -17, place: 'shop_pets', name: 'Pip', title: 'Pip 🐾', roam: 2, store: 'pets',
     look: { face: 'grin', hair: 'short', hat: 'beanie', shirt: 'hoodie', pants: 'jeans', skin: '#8d5a34', hairColor: '#1b1209', hatColor: '#8d6e63', shirtColor: '#a1887f', shirtColor2: '#ffffff', pantsColor: '#37474f', shoesColor: '#111111', pet: 'dog' },
-    hello: n => [`Hi ${n}! Treats for your pet? 🐾`, `${n}! Our dog houses are the best! 🏠`], tips: ['🥣🛏️🐠🐈'],
+    hello: n => [`Hi ${n}! Treats for your pet? 🐾`, `${n}! Our dog houses are the best! 🏠`], tips: ['Bowls, beds and toys for your pet! 🐾'],
   },
   // ---------- The residents, in their houses (residents.js, quests.js) ----------
   ...RESIDENTS.map((r, i) => ({
@@ -450,19 +450,19 @@ export const NPCS = [
     id: -12, place: 'gas1', name: 'Mo', title: 'Mo 🔧', roam: 3, club: 'mechanic',
     look: { face: 'grin', hair: 'short', hat: 'cap', shirt: 'tshirt', pants: 'jeans', skin: '#c68642', hairColor: '#1b1209', hatColor: '#ff8f00', shirtColor: '#1565c0', shirtColor2: '#ff8f00', pantsColor: '#37474f', shoesColor: '#111111' },
     hello: n => [`Hey ${n}! Need gas? ⛽`, `${n}! Bring me a dirty car! 🧽`, `Howdy, ${n}! 🔧`],
-    tips: ['🔧⛽🧽', 'Want a pump at your house? ⛽🏡 The Luxe Store has them!', 'Our trucks bring gas to your house, if there\'s a road! 🚛🛣️'],
+    tips: ['Gas, repairs and a car wash! 🔧', 'Want a pump at your house? ⛽🏡 The Luxe Store has them!', 'Our trucks bring gas to your house, if there\'s a road! 🚛🛣️'],
   },
   {
     id: -13, place: 'camp', name: 'Ranger Rae', title: 'Ranger Rae 🌲', roam: 4, club: 'nature',
     look: { face: 'smile', hair: 'ponytail', hat: 'cowboy', shirt: 'tshirt', pants: 'jeans', skin: '#f2c6a5', hairColor: '#8d5524', hatColor: '#2e7d32', shirtColor: '#6d8b3a', shirtColor2: '#f9a825', pantsColor: '#5d4037', shoesColor: '#3e2723' },
     hello: n => [`Hi ${n}! Lovely day outdoors! 🌲`, `${n}! The fish are biting! 🎣`, `Hello ${n}! Plant a tree today? 🌳`],
-    tips: ['🎣🌳'],
+    tips: ['Plant a tree or go fishing! 🎣'],
   },
   {
     id: -14, place: 'quarry', name: 'Digger Dot', title: 'Digger Dot ⛏️', roam: 3, club: 'tunnel',
     look: { face: 'grin', hair: 'buns', hat: 'cap', shirt: 'jacket', pants: 'jeans', skin: '#d39a6a', hairColor: '#6b3e1f', hatColor: '#fdd835', shirtColor: '#ff7043', shirtColor2: '#fdd835', pantsColor: '#3949ab', shoesColor: '#3b2314' },
     hello: n => [`Hey ${n}! Dig, dig, dig! ⛏️`, `${n}! Want to know a secret? 🤫`, `Howdy, ${n}! Mind the dump trucks! 🚚`],
-    tips: ['🗝️ Magic words by the waterfall: open sesame! 🤫', '⛏️🤫'],
+    tips: ['🗝️ Magic words by the waterfall: open sesame! 🤫', 'There are secret tunnels down below! 🤫'],
   },
   // ---------- The Secret Agency ----------
   // Agent Shadow, on the town square: talk to him to join the Agency (find the three TOP SECRET
@@ -1855,7 +1855,7 @@ export class NpcCrew {
     this.face(n, c.pos[0], c.pos[2]);
     this.act(n, NPC_ACT.wave, 1.5);
     if (n.def.foreman) {
-      this.say(n, '👷🏠🏰🏙️');
+      this.say(n, '👷 What shall we build today, boss?');
       c.send({ t: 'builders_open' });
     } else if (n.def.air) {
       this.say(n, this.room.air.talk(c, n.def.air), true); // (the airport: see airline.js)
@@ -2221,7 +2221,7 @@ export class NpcCrew {
     const v = this.room.vehicles.get(c.car || c.inside) || null;
     if (now > n.chatAt) {
       n.chatAt = now + (40 + Math.random() * 60) * SECOND;
-      this.say(n, pickOne(n.ride && VEHICLES[v?.kind]?.flying ? ['Wheee! 🚁', 'I can see our house! 🏡', 'Higher! ⬆️', '☁️😍'] : ['This is fun! 🎉', 'Love you! 💖', 'Where to next? 🗺️']));
+      this.say(n, pickOne(n.ride && VEHICLES[v?.kind]?.flying ? ['Wheee! 🚁', 'I can see our house! 🏡', 'Higher! ⬆️', 'So many clouds! ☁️'] : ['This is fun! 🎉', 'Love you! 💖', 'Where to next? 🗺️']));
     }
     if (n.trip?.coming) return this.outings.come(n, n.trip, dt, c, v);
     if (n.ride) {

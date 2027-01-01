@@ -1444,7 +1444,7 @@ export class GameRoom {
     const kind = SHOP_TOOLS[item].vehicle, w = this.wallet(client), key = nameKey(client.name);
     const reply = text => client.send({ t: 'chat', system: true, text });
     if (this.ownedVehicles(key).length >= MAX_OWNED_VEHICLES) return reply(`🔑 You have ${MAX_OWNED_VEHICLES} vehicles already! Sell one first: ⏸ 🔑 My vehicles.`);
-    if (w.coins < price) return reply(`🪙 ${price}`);
+    if (w.coins < price) return reply(`🪙 You need ${price} 🪙 for that.`);
     const [x, y, z] = client.pos, spec = VEHICLES[kind];
     const color = ['#e53935', '#1e88e5', '#43a047', '#8e24aa', '#ff7043', '#fdd835', '#f5f5f5'][Math.floor(Math.random() * (spec.flying ? 7 : 5))];
     // (Where it rolls out: beside you; an airplane or a helicopter, out on the airport's apron,
@@ -3995,7 +3995,7 @@ export class GameRoom {
         const free = food === 'taco' && this.freeTacos(client) > 0;
         // Thanksgiving: a free feast (a few each)! 🦃
         const feast = !free && HOLIDAYS[this.holiday]?.feast && (this.feasts.get(nameKey(client.name)) || 0) < FREE_FEAST;
-        if (!free && !feast && w.coins < price) return reply(`🪙 ${FOODS[food].icon} ${price}`);
+        if (!free && !feast && w.coins < price) return reply(`🪙 ${FOODS[food].icon} You need ${price} 🪙 for that.`);
         if (feast) {
           const had = (this.feasts.get(nameKey(client.name)) || 0) + 1;
           this.feasts.set(nameKey(client.name), had);
@@ -4021,7 +4021,7 @@ export class GameRoom {
       if (SHOP_TOOLS[item]?.city) {
         // The City Builders' Office: they build it next, or everyone builds twice as fast.
         const what = SHOP_TOOLS[item].city, icon = SHOP_TOOLS[item].icon;
-        if (w.coins < price) return reply(`🪙 ${price}`);
+        if (w.coins < price) return reply(`🪙 You need ${price} 🪙 for that.`);
         if (what === 'turbo') {
           if (this.city.turboT > 0) return client.send({ t: 'city_order', icon, wait: true });
           this.city.turboT = 180;
@@ -4034,8 +4034,8 @@ export class GameRoom {
         return;
       }
       if (item === 'isleland') {
-        if ((w.isleLand || 0) >= ISLE_STEPS) return reply(`🏝️ ${isleMax(ISLE_STEPS)} × ${isleMax(ISLE_STEPS)} ✓`);
-        if (w.coins < price) return reply(`🪙 ${price}`);
+        if ((w.isleLand || 0) >= ISLE_STEPS) return reply(`🏝️ Your island land is already as big as it can get: ${isleMax(ISLE_STEPS)} × ${isleMax(ISLE_STEPS)}.`);
+        if (w.coins < price) return reply(`🪙 You need ${price} 🪙 for that.`);
         w.coins -= price;
         w.isleLand = (w.isleLand || 0) + 1;
         this.sendWallet(client);
@@ -4047,8 +4047,8 @@ export class GameRoom {
       if (item === 'mysterybox') return this.openMysteryBox(client, price);
       if (item === 'moreland') {
         // More Land: your home land can be a step bigger (mark it out again with the Land Flag).
-        if ((w.land || 0) >= LAND_STEPS) return reply(`🏡 ${landMax(LAND_STEPS)} × ${landMax(LAND_STEPS)} ✓`);
-        if (w.coins < price) return reply(`🪙 ${price}`);
+        if ((w.land || 0) >= LAND_STEPS) return reply(`🏡 Your land is already as big as it can get: ${landMax(LAND_STEPS)} × ${landMax(LAND_STEPS)}.`);
+        if (w.coins < price) return reply(`🪙 You need ${price} 🪙 for that.`);
         w.coins -= price;
         w.land = (w.land || 0) + 1;
         this.sendWallet(client);
@@ -4064,7 +4064,7 @@ export class GameRoom {
       w.owned.push(item);
       this.sendWallet(client);
       this.onDirty();
-      reply(`🛍️ You bought the ${name}! ${item === 'bodyguards' && !this.homeOf(client) ? 'Plant your Land Flag somewhere and they\'ll guard it!' : SHOP_TOOLS[item]?.got || (item === HOME_PUMP && '⛽ ➡️ 🏡🛣️ Put it on your land, by a road (press E, 🌳 Town tab).') || "It's in your items now (press E, 🎉 Fun tab)."}`);
+      reply(`🛍️ You bought the ${name}! ${item === 'bodyguards' && !this.homeOf(client) ? 'Plant your Land Flag somewhere and they\'ll guard it!' : SHOP_TOOLS[item]?.got || (item === HOME_PUMP && '⛽ Put it on your land, by a road (press E, 🌳 Town tab).') || "It's in your items now (press E, 🎉 Fun tab)."}`);
       this.npcs.onBuy(client, item);
       this.progress(client, 'gold', 'shop');
       if (item === 'bodyguards') this.updateGuards();
@@ -4114,12 +4114,12 @@ export class GameRoom {
       const w = this.wallet(client);
       if (!w.owned.includes('family') || !Number.isInteger(i) || !w.family?.[i] || !ERRAND_COINS.includes(coins) || !this.allow(client, 'errand', 0.5, 2)) return;
       const reply = text => client.send({ t: 'chat', system: true, text });
-      if (w.errand) return reply('🛒⏳');
-      if (w.coins < coins) return reply(`🪙 ${coins}`);
+      if (w.errand) return reply('🛒 Somebody is already out shopping. Wait till they\'re back.');
+      if (w.coins < coins) return reply(`🪙 You need ${coins} 🪙 for that.`);
       const key = nameKey(client.name), n = this.npcs.familyMember(key, i);
       const outings = this.npcs.outings;
       const gift = pickGift(w, coins, store => !!outings.spotForStore(store));
-      if (!gift) return reply('🛒🤷');
+      if (!gift) return reply('🛒 There is nothing new to buy for that much.');
       const [item, price] = gift;
       w.coins -= coins;
       w.errand = { who: w.family[i].name, item, change: coins - price, at: Date.now(), id: Math.floor(Math.random() * 1e9) };
@@ -4137,7 +4137,7 @@ export class GameRoom {
       w.family = clean;
       this.updateFamilies();
       this.onDirty();
-      client.send({ t: 'chat', system: true, text: '🏡 ✓' });
+      client.send({ t: 'chat', system: true, text: '🏡 Family saved!' });
     },
 
     // The library: check a book out (up to MAX_BOOKS), or bring one back. Only in the library.
@@ -4201,7 +4201,7 @@ export class GameRoom {
       if (v.price) return client.send({ t: 'chat', system: true, text: `💰 This ${VEHICLES[v.kind].name} is for sale: ${v.price} 🪙. Right-click it to buy it!` });
       if (VEHICLES[v.kind].borer && !this.perk(client, 'tunnel')) return; // (Tunnel Diggers only)
       if (VEHICLES[v.kind].stealth && !this.cleared(client)) return; // (the Nighthawk: agents only)
-      if (v.npc) return client.send({ t: 'chat', system: true, text: '🚗👋' }); // (one of the town's people is driving it)
+      if (v.npc) return client.send({ t: 'chat', system: true, text: '🚗 Somebody from town is driving that one.' }); // (one of the town's people is driving it)
       if (v.npcFrom && !v.driver) {
         // (Parked by someone out shopping: it's yours now, they'll walk home.)
         delete v.npcFrom;
@@ -4403,7 +4403,7 @@ export class GameRoom {
       const w = this.wallet(client);
       const half = this.perk(client, 'mechanic'); // (the Mechanic Crew: gas costs half)
       const canPrice = half ? Math.ceil(GAS_CAN_PRICE / 2) : GAS_CAN_PRICE;
-      if (own && (rack || !this.gas.mayUse(client, own))) return reply('⛽🔒');
+      if (own && (rack || !this.gas.mayUse(client, own))) return reply('⛽ That is somebody else\'s pump.');
       if (rack) return this.cargo.fillRack(client, id, [x, y, z], half);
       if (own && own.fuel < (can ? GAS_CAN : 0.01)) return reply('⛽ Empty! 🚛⏳ Wait for the gas truck.');
       if (can && own) {
@@ -4515,7 +4515,7 @@ export class GameRoom {
       const reply = text => client.send({ t: 'chat', system: true, text });
       // (On Paradise Island: a piece of land of its own, besides your home.)
       const vacation = !!msg.vacation, isle = !vacation && rect.x0 > ISLE_SIDE, kind = landKind({ vacation, isle }), max = kind === 'home' ? landMax(this.wallet(client).land) : kind === 'isle' ? isleMax(this.wallet(client).isleLand) : CLAIM_MAX;
-      if ((rect.x0 > ISLE_SIDE) !== (rect.x1 > ISLE_SIDE) || !inBounds(rect.x0, 0, rect.z1) || !inBounds(rect.x1, 0, rect.z0)) return reply('🌊🚫');
+      if ((rect.x0 > ISLE_SIDE) !== (rect.x1 > ISLE_SIDE) || !inBounds(rect.x0, 0, rect.z1) || !inBounds(rect.x1, 0, rect.z0)) return reply('🌊 That goes past the edge of the land.');
       if (!claimSizeOk(rect, max)) return reply(`🚧 Land can be at most ${max} by ${max} blocks.`);
       // (Your two pieces of land can't overlap each other, either.)
       const clash = this.claims.find(c => (c.key !== key || landKind(c) !== kind) && rectsOverlap(c, rect));
@@ -5318,7 +5318,7 @@ export class GameRoom {
       if (land.vacation) this.sendWallet(client);
       client.send({ t: 'chat', system: true, text: land.vacation
         ? '🏳️ You gave up your vacation land. Anyone can build there now. (To get vacation land again, buy a new Vacation Flag.)'
-        : land.isle ? '🏳️🏝️ 👷🏗️' : '🏳️ You gave up your land. Anyone can build there now.' });
+        : land.isle ? '🏳️ You gave up your island land. The city builders will build there now.' : '🏳️ You gave up your land. Anyone can build there now.' });
       this.onDirty();
     },
 
@@ -5408,7 +5408,7 @@ export class GameRoom {
     const job = this.jobs.get(client.id);
     if (job) return this.busyWith(client, job);
     const next = kind === 'courier' ? this.courierRoute(client) : kind === 'bus' ? this.bus.start(client) : this.mystery(client);
-    if (!next) return client.send({ t: 'chat', system: true, text: kind === 'courier' ? '📦 No packages right now. Come back soon!' : kind === 'bus' ? '🚌❌' : '🔍 No mysteries right now. Come back soon!' });
+    if (!next) return client.send({ t: 'chat', system: true, text: kind === 'courier' ? '📦 No packages right now. Come back soon!' : kind === 'bus' ? '🚌 No bus routes right now. Come back soon!' : '🔍 No mysteries right now. Come back soon!' });
     this.jobs.set(client.id, next);
     client.send({ t: 'job', ...this.jobView(next) });
     this.log(`${client.name} started a ${kind} job`);

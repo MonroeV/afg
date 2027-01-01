@@ -357,7 +357,7 @@ function game(ctx, W, H, t) {
   demoT = t;
   demo.draw(ctx, W, H, t);
   rect(ctx, 'rgba(0,0,0,0.5)', 0, H - 18, W, 18);
-  fitText(ctx, '🖱️ ▶ 🎮', W / 2, H - 9, W - 12, 12, '#7dff8a', 'center');
+  fitText(ctx, 'Right-click to play', W / 2, H - 9, W - 12, 12, '#7dff8a', 'center');
 }
 
 export const CHANNELS = [

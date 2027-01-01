@@ -235,10 +235,10 @@ export class GasTrucks {
 
   // May this player put a pump here? On their own land, one on each. Null if so, or why not.
   whyNot(client, x, y, z) {
-    if (x > ISLE_SIDE) return '🏝️⛽🚫'; // (the gas truck can't get there)
+    if (x > ISLE_SIDE) return '⛽ The gas truck can\'t get to the island.'; // (the gas truck can't get there)
     const land = claimAt(this.room.claims, x, z);
     if (land?.key !== nameKey(client.name)) return '⛽🏡 A gas pump goes on your own land (home or vacation).';
-    for (const p of this.pumps.values()) if ((p.x !== x || p.y !== y || p.z !== z) && this.isPump(p.x, p.y, p.z) && claimAt(this.room.claims, p.x, p.z) === land) return '⛽ 1 🏡';
+    for (const p of this.pumps.values()) if ((p.x !== x || p.y !== y || p.z !== z) && this.isPump(p.x, p.y, p.z) && claimAt(this.room.claims, p.x, p.z) === land) return '⛽ You can only have one pump on each piece of land.';
     return y > 0 ? '⛽ ⬇️ It goes on the ground.' : null;
   }
 

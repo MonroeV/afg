@@ -211,7 +211,7 @@ export class RocketUI {
     }
     if (t !== null && f.chutes && this.said !== 'chutes' && this.aboard) {
       this.said = 'chutes';
-      this.hud.toast('🪂🪂🪂');
+      this.hud.toast('🪂 Parachutes open!');
     }
   }
 
@@ -237,7 +237,7 @@ export class RocketUI {
     }
     if (!this.aboard) {
       this.aboard = true;
-      this.hud.toast('👩‍🚀 3… 2… 1…');
+      this.hud.toast('👩‍🚀 You\'re on board! Get ready for liftoff.');
     }
     const p = this.capsuleAt(this.flightTime()), [sx, sz] = SEATS[seat % SEATS.length];
     player.pos.set(p.x + sx, p.y + 0.15, p.z + sz);

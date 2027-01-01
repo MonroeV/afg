@@ -14,11 +14,12 @@
 // draw, see tools/perf-check.cjs).
 const { spawn } = require('child_process');
 const fs = require('fs');
+const net = require('net');
 const os = require('os');
 const path = require('path');
 const { chromium } = require('playwright');
 
-const PORT = 5000 + Math.floor(Math.random() * 900);
+let PORT; // (a free one, from the computer: some numbers, like 5061, Chromium won't open)
 const SECONDS = Number(process.env.SECONDS) || 8;
 const SHOT = process.argv[2];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -207,7 +208,15 @@ async function play(page, errors) {
   }, () => !window.buildzone.myCar);
 }
 
+const freePort = () => new Promise((ok, fail) => {
+  const s = net.createServer().on('error', fail).listen(0, () => {
+    const { port } = s.address();
+    s.close(() => ok(port));
+  });
+});
+
 (async () => {
+  PORT = await freePort();
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'buildzone-smoke-'));
   const server = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, PORT: String(PORT), DATA_DIR: data }, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = '';

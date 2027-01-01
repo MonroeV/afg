@@ -529,7 +529,7 @@ export class LoopExpress {
       for (const car of this.cars) {
         if (car.v > 0 || Math.abs(car.x - p.x) > 8 || Math.abs(car.z - p.z) > 8 || !this.inside(car, p)) continue;
         this.aboard = { track: car.track, k: car.k, c: car.c, prev: [car.x, car.z, car.yaw] };
-        this.hud.toast(`🚆 ⏭️ ${this.nextStop(car)?.icon || ''}`);
+        this.hud.toast(`🚆 Next stop: ${this.nextStop(car)?.icon || ''} ${this.nextStop(car)?.name || ''}`);
         break;
       }
     }
@@ -595,8 +595,8 @@ export class LoopExpress {
     if (this.aboard) {
       const car = this.carOf(this.aboard), next = this.nextStop(car);
       if (this.aboard.seat) return `💺 ${next?.icon || ''} ${next?.name || ''} · Move to get up`;
-      if (eye && this.pickSeat(eye, dir)) return `💺 Right-click to sit · ⏭️ ${next?.icon || ''}`;
-      return car.v === 0 && car.doors > 0 ? `🚆 ${next?.icon || ''} ${next?.name || ''} · 🚪 Walk out to get off` : `🚆 ⏭️ ${next?.icon || ''} ${next?.name || ''}`;
+      if (eye && this.pickSeat(eye, dir)) return `💺 Right-click to sit · Next stop: ${next?.icon || ''} ${next?.name || ''}`;
+      return car.v === 0 && car.doors > 0 ? `🚆 ${next?.icon || ''} ${next?.name || ''} · 🚪 Walk out to get off` : `🚆 Next stop: ${next?.icon || ''} ${next?.name || ''}`;
     }
     const p = player.pos;
     // (A subway station: anywhere in it, down the stairs, or at its entrance up in the street.)
@@ -605,11 +605,11 @@ export class LoopExpress {
         if (!st.under) continue;
         let r = RECTS.get(st);
         if (!r) RECTS.set(st, (r = layout(st).rect)); // (kept aside: the station's own record is the server's in single player)
-        if (p.x > r[0] - 4 && p.x < r[2] + 5 && p.z > r[1] - 4 && p.z < r[3] + 5) return `🚇 ${st.icon} · ${this.times(st, t)}`;
+        if (p.x > r[0] - 4 && p.x < r[2] + 5 && p.z > r[1] - 4 && p.z < r[3] + 5) return `🚇 ${st.icon} ${st.name} · ${this.times(st, t)}`;
       }
     if (p.y < PLATFORM_Y + 0.5 || p.y > PLATFORM_Y + 3) return '';
     const st = this.stationNear(p.x, p.z, 16);
-    return st ? `🚉 ${st.icon} · ${this.times(st, t)}` : '';
+    return st ? `🚉 ${st.icon} ${st.name} · ${this.times(st, t)}` : '';
   }
 }
 

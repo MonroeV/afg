@@ -13,7 +13,7 @@ export class Lunchbox {
     this.el.className = 'screen hidden';
     this.el.innerHTML = `<div class="panel game-panel lunch-panel">
       <button class="pet-close secondary" title="Close">✖</button>
-      <h2>🍱</h2>
+      <h2>🍱 Lunchbox</h2>
       <div class="lunch-hunger"><span>🍎</span><span class="hunger-bar big"><i></i></span></div>
       <div class="lunch-foods"></div>
     </div>`;
@@ -46,7 +46,7 @@ export class Lunchbox {
     list.textContent = '';
     const have = FOOD_KINDS.filter(f => this.pantry[f] > 0);
     if (!have.length) {
-      list.innerHTML = '<div class="lunch-empty"><span class="big">🛒</span>🍎🍌🥪🍪 ➡ 🛒</div>';
+      list.innerHTML = '<div class="lunch-empty"><span class="big">🛒</span>Empty! Buy some food at a shop.</div>';
       return;
     }
     for (const f of have) {

@@ -59,7 +59,7 @@ export class Garage {
       const sure = this.confirm === v.id;
       b.className = v.sell ? 'garage-sell' : 'secondary';
       b.disabled = v.busy;
-      b.textContent = v.busy ? '🚗💨' : sure ? '✔️ Sure?' : v.sell ? `💰 Sell +${v.sell} 🪙` : '👋 Give back';
+      b.textContent = v.busy ? '🚗 In use' : sure ? '✔️ Sure?' : v.sell ? `💰 Sell +${v.sell} 🪙` : '👋 Give back';
       b.addEventListener('click', () => {
         if (this.confirm !== v.id) {
           this.confirm = v.id;
@@ -75,7 +75,7 @@ export class Garage {
       const go = document.createElement('button');
       go.className = 'secondary';
       go.title = 'Show me the way';
-      go.textContent = '🧭';
+      go.textContent = '🧭 Find';
       go.addEventListener('click', () => {
         this.click();
         this.find(v.id);

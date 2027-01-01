@@ -87,38 +87,38 @@ export class Airline {
 
   // Talking to somebody who works at the airport. Returns what they say.
   talk(client, job) {
-    if (!this.near(client, job)) return '👋✈️';
-    const step = client.trip || 0, w = this.room.wallet(client), to = client.region === 'isle' ? '🏠' : '🏝️';
+    if (!this.near(client, job)) return '👋 Hello! Come on over!';
+    const step = client.trip || 0, w = this.room.wallet(client);
     if (job === 'checkin') {
-      if (step) return pickOne(['🎫👍 ➡️ 🛂', '🛂👉']);
+      if (step) return pickOne(['🎫 You\'ve got your ticket! Passport control is next.', '🛂 Next stop, passport control!']);
       const first = !w.passport;
       w.passport ??= { stamps: { main: 0, isle: 0 } };
       client.trip = 1;
       this.tell(client, { show: first ? 'new' : 'pass', to: client.region === 'isle' ? 'main' : 'isle' });
       this.room.onDirty();
-      return first ? `📘✨ Your very own passport, ${client.name}! 🎫` : `🎫 ${to} Have a great flight, ${client.name}!`;
+      return first ? `📘✨ Your very own passport, ${client.name}! 🎫` : `🎫 Here is your ticket! Have a great flight, ${client.name}!`;
     }
     if (job === 'passport') {
-      if (!step) return '🎫❓ 👈';
-      if (step > 1) return '🛂👍 ➡️ 🎒';
+      if (!step) return '🎫 Not yet! Get your ticket at check-in first.';
+      if (step > 1) return '🛂 All good! Security is next.';
       client.trip = 2;
       this.tell(client, { show: 'check' });
-      return pickOne([`🛂 ${client.name}… 🤔 …✅`, '🛂 Smile! 📸 ✅']);
+      return pickOne(['🛂 Hmm, let me see... Yes, that is you! Go on through.', '🛂 Smile for the camera! Perfect. Go on through.']);
     }
     if (job === 'security') {
-      if (step < 2) return step ? '🛂❓ 👈' : '🎫❓ 👈';
-      if (step > 2) return '🎒👍 ➡️ 🚪';
+      if (step < 2) return step ? '🛂 Wait! Show your passport first, please.' : '🎫 Not yet! Get your ticket at check-in first.';
+      if (step > 2) return '🎒 Your bag is fine! Off to the gate!';
       client.scanAt = Date.now();
       client.send({ t: 'air_scan' });
-      return '🎒 ➡️ 📺👀';
+      return '🎒 Bag on the belt, please! Let\'s have a look inside.';
     }
     if (job === 'gate') {
-      if (step < 3) return ['🎫❓', '🛂❓', '🎒❓'][step];
+      if (step < 3) return ['🎫 Where is your ticket? Go to check-in first!', '🛂 Show your passport first, please!', '🎒 Your bag needs to go through security first!'][step];
       this.board(client);
-      return pickOne([`Welcome aboard, ${client.name}! ✈️`, `🎫✅ ✈️ ${to}`]);
+      return pickOne([`Welcome aboard, ${client.name}! ✈️`, '🎫 Thank you! Welcome aboard!']);
     }
     // Arrivals: a stamp in your passport.
-    if (!client.landed) return pickOne(['🛬👋', '🏝️ Welcome! 🌺', '👋😊']);
+    if (!client.landed) return pickOne(['🛬 Hello, and welcome!', '🏝️ Welcome! 🌺', '👋 Hello there!']);
     client.landed = false;
     w.passport ??= { stamps: { main: 0, isle: 0 } };
     const side = client.region, n = ++w.passport.stamps[side];
@@ -249,7 +249,7 @@ export class Airline {
 const LOOK = { shirt: 'jacket', shirtColor: '#0d47a1', shirtColor2: '#ffd54f', pantsColor: '#102027', shoesColor: '#111111', pants: 'jeans' };
 const TROPIC = { ...LOOK, shirtColor: '#00897b', shirtColor2: '#ff80ab' };
 const JOBS = {
-  checkin: ['Check-in 🎫', '🎫😊 ✈️'], passport: ['Passports 🛂', '🛂 📘❓'], security: ['Security 🎒', '🎒 ➡️ 📺'], gate: ['Gate 🚪✈️', '🚪✈️'], arrive: ['Arrivals 🛬', '🛬👋 📘'],
+  checkin: ['Check-in 🎫', '🎫 Get your ticket here!'], passport: ['Passports 🛂', '🛂 Passport, please!'], security: ['Security 🎒', '🎒 Bags go on the belt!'], gate: ['Gate 🚪✈️', '✈️ Board the plane here!'], arrive: ['Arrivals 🛬', '🛬 Get your passport stamped here!'],
 };
 const CREW = {
   air: [['checkin', 'Amelia', { face: 'grin', hair: 'bob', skin: '#f1c9a5', hairColor: '#6d4c41' }], ['passport', 'Otis', { face: 'glasses', hair: 'short', hat: 'cap', skin: '#8d5524', hairColor: '#1b1209', hatColor: '#0d47a1' }], ['security', 'Bruno', { face: 'cool', hair: 'short', skin: '#e8b088', hairColor: '#3e2723', shirtColor: '#37474f' }], ['gate', 'Skylar', { face: 'smile', hair: 'ponytail', skin: '#c68642', hairColor: '#1b1209' }], ['arrive', 'Winnie', { face: 'smile', hair: 'curly', skin: '#5c3a21', hairColor: '#1b1209' }]],

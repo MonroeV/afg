@@ -350,7 +350,7 @@ export class Builders {
       const def = {
         id: FIRST_ID - i, name, title: `${name} 👷`, builder: true, roam: 0,
         look: { face: 'grin', hair: HAIRS[i % HAIRS.length], hat: 'cap', shirt: 'jacket', pants: 'jeans', skin: SKINS[i % SKINS.length], hairColor: '#3e2723', hatColor: '#fdd835', shirtColor: '#fb8c00', shirtColor2: '#fdd835', pantsColor: '#1565c0', shoesColor: '#5d4037' },
-        hello: () => ['👷🧱'], tips: ['🧱🔨', '👷💛', '📐✨'],
+        hello: () => ['Hi! We are building! 👷'], tips: ['Brick by brick! 🧱', 'I love this job! 👷', 'It looks great already! 📐'],
       };
       const npc = npcs.addVisitor(def, [Math.max(x0, s.x + front) + 0.5, 0, Math.max(z0, s.z) + 0.5]);
       s.crew.push({ npc, job: null, t: Math.random() });
@@ -454,7 +454,7 @@ export class Builders {
       npc.action = NPC_ACT.cheer;
       npc.actionT = 8;
       npc.leaveAt = Date.now() + 9000;
-      if (!i) room.npcs.say(npc, '🎉👷🎉', true);
+      if (!i) room.npcs.say(npc, 'All done! 🎉', true);
     }
     for (const [x, z, color] of [[x0, z0, '#ffd54f'], [x1, z1, '#e040fb'], [x0, z1, '#40c4ff'], [x1, z0, '#69f0ae']]) room.broadcast({ t: 'fx', kind: 'firework', x: x + 0.5, y: s.levels.length || 5, z: z + 0.5, color, seed: Math.random() });
     client.send({ t: 'site', site: null, done: s.plan });

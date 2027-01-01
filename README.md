@@ -524,6 +524,9 @@ customize your character, drive cars, build anything and play with friends.
     the bottom.
     - A click, a tap or Space goes on to the next line; ⏭ (or Esc) skips the scene. You stand
       still while it's on, and only you see it.
+- **💬 Plain words** (since v1.80): messages, hints, buttons and what people in town say are short
+  words now ("You need snow to sled. Go up north!"), with at most an emoji in front. Before, a lot
+  of them were only emoji, and hard to work out. Counters (🪙 12) are as they were.
 - **👷 Builders for hire** (since v1.44): ⏸ **👷 BUILDERS** (or Foreman Frankie at the Build Park).
   - Pick from 20 buildings, all new and much bigger on ideas in v1.45 (the plain ones are gone):
     - **Homes**: Family House, Pool Villa (a waterfall off the roof), Mega Mansion, Royal Castle

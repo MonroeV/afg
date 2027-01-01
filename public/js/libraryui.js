@@ -16,12 +16,12 @@ export class LibraryPanel {
     this.el.className = 'screen hidden';
     this.el.innerHTML = `<div class="panel game-panel library-panel">
       <button class="pet-close secondary" title="Close">✖</button>
-      <h2>📚</h2>
+      <h2>📚 Library</h2>
       <div class="library-shelf"></div>
       <div class="library-reader hidden">
         <div class="book-page"><div class="book-pic"></div><div class="book-words"></div></div>
         <div class="book-turn"><button class="book-prev secondary">◀</button><span class="book-num"></span><button class="book-next secondary">▶</button></div>
-        <div class="book-acts"><button class="book-shelf secondary">📚</button><button class="book-out">📖➕</button><button class="book-back secondary">↩️</button></div>
+        <div class="book-acts"><button class="book-shelf secondary">All books</button><button class="book-out">Borrow</button><button class="book-back secondary">Give back</button></div>
       </div>
     </div>`;
     document.body.append(this.el);
@@ -80,7 +80,7 @@ export class LibraryPanel {
 
   showShelf() {
     this.book = null;
-    this.title.textContent = `📚 ${this.books.length}/${MAX_BOOKS}`;
+    this.title.textContent = `📚 Your books: ${this.books.length} of ${MAX_BOOKS}`;
     this.reader.classList.add('hidden');
     this.shelf.classList.remove('hidden');
     this.shelf.textContent = '';

@@ -34,22 +34,22 @@ export class GasPumps {
 
   hint(x, y, z) {
     const p = this.at(x, y, z);
-    if (!p) return '⛽';
-    return `${this.gauge(p)} ${p.stuck ? '· 🚛❌ 🛣️🔨' : p.fuel < 0.01 ? '· 🚛⏳' : '· 🚗 Right-click to fill up'}`;
+    if (!p) return '⛽ Gas pump';
+    return `${this.gauge(p)} ${p.stuck ? '· No road: the gas truck can\'t get here' : p.fuel < 0.01 ? '· Empty: the gas truck is coming' : '· 🚗 Right-click to fill up'}`;
   }
 
   // News about your own pump. at: where the road to it stops.
   note({ what, x, y, z, at }) {
     if (what === 'stuck' && at) {
       this.sounds.tone(320, 160, 0.4, 0.25, 'triangle');
-      this.toast('🚛❌ ➡️ ⛽🏡 · 🛣️🔨');
+      this.toast('🚛 The gas truck can\'t reach your pump. Build a road to it.');
       this.chat(`🚛❌ The gas truck can't get to your pump! The road stops${this.words(at[0], at[1])}. Follow the arrow and build a road (3 wide) from there to your pump. 🛣️🔨`);
       this.guiding = `${x},${y},${z}`;
-      this.guide({ x: at[0], z: at[1], icon: '🛣️', what: '🔨 🛣️ ➡️ ⛽' });
+      this.guide({ x: at[0], z: at[1], icon: '🛣️', what: 'Build a road to your pump' });
       return;
     }
     this.sounds.coin();
-    this.toast(what === 'full' ? '🚛 ➡️ ⛽ ✅' : '🛣️✅ 🚛💨');
+    this.toast(what === 'full' ? '⛽ Your pump is full again!' : '🛣️ The road works! The gas truck is coming.');
   }
 
   // Now and then: where the trucks are, for the map.

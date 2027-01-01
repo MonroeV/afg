@@ -42,7 +42,7 @@ export const SHOPPERS = [
 ].map(s => ({
   id: s.id, place: 'plaza', name: s.name, title: `${s.name} ${s.emoji}`, roam: 3, shopper: true, look: s.look,
   hello: n => [`Hi ${n}! 👋`, `Lovely day for shopping, ${n}! 🛍️`, `Oh hello, ${n}! 😊`],
-  tips: ['🛍️😊', 'I love the library! 📚', 'Have you tried the tacos at Casa Fiesta? 🌮', 'The Toy Box has teddy bears! 🧸', 'I\'m off to the shops! 🛍️'],
+  tips: ['I love shopping! 🛍️', 'I love the library! 📚', 'Have you tried the tacos at Casa Fiesta? 🌮', 'The Toy Box has teddy bears! 🧸', 'I\'m off to the shops! 🛍️'],
 }));
 
 // What they say, out and about.
@@ -184,7 +184,7 @@ export class Outings {
       trip.stage = 'there';
       crew.face(n, trip.spot.face[0], trip.spot.face[1]);
       if (trip.spot.kind === 'library') n.pose = NPC_POSE.readStanding;
-      if (trip.errand) crew.say(n, pickOne(['🛍️✅', 'Got it! 🛍️', 'Perfect! 🎁']), true);
+      if (trip.errand) crew.say(n, pickOne(['All bought! 🛍️', 'Got it! 🛍️', 'Perfect! 🎁']), true);
       else if (Math.random() < 0.5) crew.say(n, pickOne(THERE[trip.spot.kind] || THERE.store));
       if (trip.errand) trip.stay = 4;
       return;

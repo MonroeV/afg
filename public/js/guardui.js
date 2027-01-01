@@ -11,10 +11,10 @@ export class GuardAsk {
       <h2 class="guard-title"></h2>
       <div class="guard-time"><div></div></div>
       <div class="guard-choices">
-        <button data-answer="list" title="Put them on the guest list"><span class="big">✅</span>📋</button>
-        <button data-answer="visit" title="Just this visit"><span class="big">🚪</span>⏰</button>
-        <button data-answer="no" title="No"><span class="big">❌</span></button>
-        <button data-answer="block" class="secondary" title="Stop asking me"><span class="big">🔕</span></button>
+        <button data-answer="list" title="Put them on the guest list"><span class="big">✅</span>Always</button>
+        <button data-answer="visit" title="Just this visit"><span class="big">🚪</span>Just now</button>
+        <button data-answer="no" title="No"><span class="big">❌</span>No</button>
+        <button data-answer="block" class="secondary" title="Stop asking me"><span class="big">🔕</span>Stop asking</button>
       </div>
     </div>`;
     document.body.append(this.el);
@@ -33,7 +33,7 @@ export class GuardAsk {
 
   show({ id, from, seconds }) {
     this.id = id;
-    this.el.querySelector('.guard-title').textContent = `🛡️🔔 ${from} 🚪❓`;
+    this.el.querySelector('.guard-title').textContent = `🛡️ ${from} wants to visit your land`;
     const bar = this.el.querySelector('.guard-time div');
     bar.style.animation = 'none';
     void bar.offsetWidth; // (start the countdown again)

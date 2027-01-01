@@ -10,10 +10,10 @@ export class ChallengeCards {
     this.el.className = 'screen hidden';
     this.el.innerHTML = `<div class="panel wide challenge-panel">
       <button class="pet-close secondary" title="Close">✖</button>
-      <h2>🏗️ 🃏</h2>
-      <div class="challenge-noland hidden">🚩❓ <span>Claim some land with the Land Flag first, then build on it!</span></div>
+      <h2>🏗️ Building challenges</h2>
+      <div class="challenge-noland hidden">🚩 <span>Claim some land with the Land Flag first, then build on it!</span></div>
       <div class="challenge-grid"></div>
-      <button class="challenge-check" title="Check again">🔄 🔍</button>
+      <button class="challenge-check" title="Check again">🔍 Check again</button>
     </div>`;
     document.body.append(this.el);
     this.el.querySelector('.pet-close').addEventListener('click', () => this.close());

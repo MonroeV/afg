@@ -11,7 +11,7 @@ import { designAxes } from './shared/toys.js';
 
 const $ = id => document.getElementById(id);
 const AIM = 60; // how far off you can point at a spot
-const WHY = { time: '⏰💤', coins: '🪙❓', land: '🚩❓', car: '🚗 ↔️', you: '🧍 ↔️' };
+const WHY = { time: 'Time is up. Hire them again.', coins: 'You ran out of coins.', land: 'This isn\'t your land now.', car: 'Move the vehicle out of the way.', you: 'Somebody is in the way.' };
 
 // (The map leaves see-through and lit-up things plain: here they show what they're like.)
 const SHINY = { 9: [196, 228, 242], 59: [70, 110, 140], 18: [255, 236, 160], 50: [255, 90, 190], 51: [70, 170, 255], 52: [90, 255, 130], 88: [170, 215, 245], 112: [205, 232, 242], 152: [120, 190, 240] };
@@ -76,21 +76,21 @@ export class BuilderUI {
     this.site = site;
     if (done) {
       this.sounds.magic?.();
-      this.toast(done === CLEAR ? '👷 🧹 ✅ 🎉' : `👷 ${PLANS[done]?.icon || '🏠'} ✅ 🎉`);
+      this.toast(done === CLEAR ? '👷 All cleared!' : `👷 Your ${PLANS[done]?.name || 'building'} is finished!`);
     } else if (site && was && site.why && site.why !== was.why) this.toast(`👷 ${WHY[site.why] || ''}`);
     this.row.classList.toggle('hidden', !site);
     if (site) {
       const p = planOf(site.plan);
       this.rowWhat.textContent = `${site.stage === 'clear' ? '💥' : p.icon} ${Math.floor(site.pct * 100)}%`;
-      this.rowSub.textContent = site.why ? WHY[site.why] : `⏱️ ${mins(site.eta)}`;
+      this.rowSub.textContent = site.why ? WHY[site.why] : `${mins(site.eta)} left`;
     }
     this.onChange();
     if (this.open && (!site !== !was || site)) this.render();
   }
 
   answer({ no }) {
-    if (no) return this.toast({ land: '🚩❓ 👷', coins: '🪙❓ 👷', busy: '👷 🔨 ⏳', empty: '🧹 ✨ 👍' }[no] || '👷❌');
-    this.toast('👷 🔨 👍');
+    if (no) return this.toast({ land: '🚩 It has to be on your own land.', coins: '🪙 You need more coins to hire builders.', busy: '👷 Your builders are already working on something.', empty: '🧹 There is nothing here to take down.' }[no] || '👷 That didn\'t work. Try again.');
+    this.toast('👷 Your builders are on their way!');
     this.sounds.coin();
   }
 
@@ -136,7 +136,7 @@ export class BuilderUI {
     }
     if (s) {
       el.querySelector('.bld-bar i').style.width = `${s.pct * 100}%`;
-      el.querySelector('.bld-how').textContent = `${s.stage === 'clear' ? '💥' : '🧱'} ${Math.floor(s.pct * 100)}% · ⏱️ ${mins(s.eta)}${s.left >= 0 ? ` · ⏰ ${mins(s.left)}` : ''}${s.why ? ` · ${WHY[s.why]}` : ''}`;
+      el.querySelector('.bld-how').textContent = `${s.stage === 'clear' ? 'Taking down' : 'Building'}: ${Math.floor(s.pct * 100)}% · ${mins(s.eta)} left${s.left >= 0 ? ` · hired for ${mins(s.left)} more` : ''}${s.why ? ` · ${WHY[s.why]}` : ''}`;
     }
   }
 
@@ -155,11 +155,11 @@ export class BuilderUI {
       this.render();
     };
     return [
-      this.chips('👷', Array.from({ length: MAX_BUILDERS }, (_, i) => button('👷'.repeat(i + 1), this.workers === i + 1, () => {
+      this.chips('Builders', Array.from({ length: MAX_BUILDERS }, (_, i) => button(String(i + 1), this.workers === i + 1, () => {
         this.workers = i + 1;
         again();
       }, `${WAGE} coins an hour each`))),
-      this.chips('⏰', HIRE_HOURS.map(h => button(h ? `${h} h` : '🏁', this.hours === h, () => {
+      this.chips('Hired for', HIRE_HOURS.map(h => button(h ? `${h} hour${h > 1 ? 's' : ''}` : 'Till done', this.hours === h, () => {
         this.hours = h;
         again();
       }, h ? '' : "Till it's done"))),
@@ -171,7 +171,7 @@ export class BuilderUI {
     const box = document.createElement('div');
     box.className = 'bld-site';
     box.innerHTML = '<div class="bld-big"></div><div class="bld-bar"><i></i></div><div class="bld-how"></div>';
-    box.firstChild.textContent = `${planOf(s.plan).icon} ${'👷'.repeat(s.workers)}`;
+    box.firstChild.textContent = `${planOf(s.plan).icon} ${s.workers} builder${s.workers > 1 ? 's' : ''}`;
     const acts = document.createElement('div');
     acts.className = 'bld-row';
     const hire = document.createElement('button');
@@ -180,9 +180,9 @@ export class BuilderUI {
       this.sounds.click();
       this.net.send({ t: 'crew', workers: this.workers, hours: this.hours });
     });
-    acts.append(hire, button('🧭', false, () => {
+    acts.append(hire, button('🧭 Show me', false, () => {
       this.close();
-      this.guide({ x: s.x, z: s.z, icon: '👷', what: `👷 ${planOf(s.plan).icon}` });
+      this.guide({ x: s.x, z: s.z, icon: '👷', what: `Your ${planOf(s.plan).name}` });
     }, 'Show me the way'), button(this.sure ? '✔️ Sure?' : '🛑 Stop', false, () => {
       if (this.sure) this.net.send({ t: 'crew_stop' });
       this.sure = !this.sure;
@@ -224,14 +224,14 @@ export class BuilderUI {
     canvas.width = 520;
     canvas.height = 360;
     side.append(canvas);
-    if (p.sizes > 1) side.append(this.chips('📐', SIZE_NAMES.slice(p.from || 0, (p.from || 0) + p.sizes).map((n, i) => button(n, o.s === i, pick('s', i)))));
+    if (p.sizes > 1) side.append(this.chips('Size', SIZE_NAMES.slice(p.from || 0, (p.from || 0) + p.sizes).map((n, i) => button(n, o.s === i, pick('s', i)))));
     if (p.floors) {
       const [lo, hi, , step = 1] = p.floors, count = document.createElement('b');
       count.textContent = o.floors;
       const less = button('➖', false, pick('floors', Math.max(lo, o.floors - step))), more = button('➕', false, pick('floors', Math.min(hi, o.floors + step)));
       less.disabled = o.floors <= lo;
       more.disabled = o.floors >= hi;
-      side.append(this.chips('🏢', [less, count, more]));
+      side.append(this.chips('Floors', [less, count, more]));
     }
     const colors = Object.assign([...this.colors()], SHINY), swatch = (k, id) => {
       const b = button('', o[k] === id, pick(k, id), id ? BLOCKS[id].name : 'As it is');
@@ -241,15 +241,15 @@ export class BuilderUI {
       return b;
     };
     const mats = p.wall ? MATERIALS : [0, ...MATERIALS];
-    side.append(this.chips('🧱', mats.map(id => swatch('wall', id))), this.chips('🎨', mats.map(id => swatch('trim', id))));
-    if (p.glow) side.append(this.chips('💡', GLOWS.map(id => swatch('glow', id))));
-    if (p.extra || !p.old) side.append(this.chips('🛋️', [button('✅', o.extra, pick('extra', true)), button('❌', !o.extra, pick('extra', false))]));
+    side.append(this.chips('Walls', mats.map(id => swatch('wall', id))), this.chips('Trim', mats.map(id => swatch('trim', id))));
+    if (p.glow) side.append(this.chips('Lights', GLOWS.map(id => swatch('glow', id))));
+    if (p.extra || !p.old) side.append(this.chips('Furniture', [button('Yes', o.extra, pick('extra', true)), button('No', !o.extra, pick('extra', false))]));
     side.append(...this.crewRows());
 
     const n = plan.cells.length, time = n * BLOCK_TIME / this.workers, [w, d] = [plan.size[1] - plan.size[0] + 1, plan.size[3] + 1];
     const info = document.createElement('div');
     info.className = 'bld-info';
-    info.textContent = `📐 ${w} × ${d} · 🧱 ${n} · ⏱️ ${mins(time)} · 🪙 ${this.cost(n)}`;
+    info.textContent = `${w} × ${d} · ${n} blocks · takes ${mins(time)} · costs ${this.cost(n)} 🪙`;
     // ✂️ A look inside: slide it down, and the top comes off.
     const look = document.createElement('label'), knife = document.createElement('input');
     look.className = 'bld-look';
@@ -263,7 +263,7 @@ export class BuilderUI {
       this.cut = +knife.value < plan.size[4] ? +knife.value : Infinity;
       show();
     });
-    look.append('✂️', knife);
+    look.append('Look inside', knife);
     canvas.after(look, info);
     el.append(plans, side);
     show();
@@ -274,7 +274,7 @@ export class BuilderUI {
     const side = document.createElement('div'), big = document.createElement('div');
     side.className = 'bld-side';
     big.className = 'bld-big bld-info';
-    big.textContent = '👷 💥 🏚️ ➡️ 🌱';
+    big.textContent = '💥 Builders take down everything in the box you mark.';
     side.append(big, ...this.crewRows());
     return side;
   }
@@ -293,7 +293,7 @@ export class BuilderUI {
         this.getLand(mine);
       } };
     }
-    if (long > top) return { text: `🚩${size} 🚫` }; // (too big for Paradise Island)
+    if (long > top) return { text: `Too big for the island${size}` }; // (too big for Paradise Island)
     return { text: `🏡 More Land${size}`, go: () => {
       this.close();
       this.moreLand();
@@ -312,14 +312,14 @@ export class BuilderUI {
   landHint(rect) {
     if (!this.need) return '';
     const [w, d] = this.need;
-    return ` · 👷 ${w} × ${d}${rect ? (this.fits(rect, w, d) || this.fits(rect, d, w) ? ' ✅' : ' ❌') : ''}`;
+    return ` · 👷 Needs ${w} × ${d}${rect ? (this.fits(rect, w, d) || this.fits(rect, d, w) ? ' ✅' : ' ❌') : ''}`;
   }
 
   // Somebody's land changed: is there room for it now?
   landChanged() {
     if (!this.need || !this.roomFor(...this.need)) return;
     this.need = null;
-    this.toast('🚩 ✅ ➡️ ⏸ 👷');
+    this.toast('🚩 Your land is big enough! Open the pause menu and click Builders.');
   }
 
   cost = n => Math.ceil(n * BLOCK_TIME * WAGE / 3600);
@@ -372,7 +372,7 @@ export class BuilderUI {
     this.placing = true;
     this.corner = null;
     this.close();
-    this.toast(this.plan === CLEAR ? '📍 1️⃣ ➡️ 📍 2️⃣' : '📍 🖱️');
+    this.toast(this.plan === CLEAR ? '📍 Click one corner, then the opposite corner.' : '📍 Look at your land and click where it should go.');
   }
 
   stopPlacing() {
@@ -445,14 +445,14 @@ export class BuilderUI {
   }
 
   hint() {
-    if (this.plan === CLEAR) return this.spot.ok ? `💥 ${this.corner ? '2️⃣' : '1️⃣'} Click: corner · Right-click: ❌` : '🚩 On your own land · Right-click: ❌';
-    return this.spot.ok ? '📍 Click: build here · Right-click: ❌' : '🚩 On your own land · Right-click: ❌';
+    if (this.plan === CLEAR) return this.spot.ok ? `💥 Click: ${this.corner ? 'opposite corner' : 'first corner'} · Right-click: cancel` : '🚩 Look at your own land · Right-click: cancel';
+    return this.spot.ok ? '📍 Click: build here · Right-click: cancel' : '🚩 Look at your own land · Right-click: cancel';
   }
 
   // Click: this spot, then! (First: what's in the way, and what it all comes to.)
   choose() {
     const s = this.spot;
-    if (!s.ok) return this.toast('🚩❓');
+    if (!s.ok) return this.toast('🚩 Pick a spot on your own land.');
     if (this.plan === CLEAR && !this.corner) {
       this.corner = { x: s.x, z: s.z, land: s.land };
       return this.sounds.click();
@@ -462,13 +462,13 @@ export class BuilderUI {
     const clear = this.plan === CLEAR;
     if (clear && !gone) {
       this.corner = null;
-      return this.toast('🧹 ✨ 👍');
+      return this.toast('🧹 There is nothing here to take down.');
     }
     const plan = this.plan, opts = clear ? { w: s.rect[2] - s.rect[0] + 1, d: s.rect[3] - s.rect[1] + 1 } : { ...this.opts() }, { x, z, turn } = s, n = (clear ? 0 : drawPlan(plan, opts).cells.length) + gone, cost = this.cost(n);
-    const lines = [`⏱️ ${mins(n * BLOCK_TIME / this.workers)} · 🪙 ${cost} (you have ${this.coins()}) · ${this.hours ? `⏰ ${this.hours} h` : '🏁'}`];
+    const lines = [`Takes ${mins(n * BLOCK_TIME / this.workers)} and costs ${cost} 🪙 (you have ${this.coins()}). Hired ${this.hours ? `for ${this.hours} hour${this.hours > 1 ? 's' : ''}` : 'till it\'s done'}.`];
     if (gone) lines.unshift(clear ? `💥 ${opts.w} × ${opts.d}: all ${gone} blocks here will be gone!` : `💥 ${gone} blocks here will be taken down first!`);
     this.stopPlacing();
-    this.ask(`${planOf(plan).icon} ${'👷'.repeat(this.workers)}`, lines.join(' '), gone ? '💥 👷 GO!' : '👷 GO!', '✕', () => {
+    this.ask(`${planOf(plan).icon} ${planOf(plan).name}: ${this.workers} builder${this.workers > 1 ? 's' : ''}`, lines.join(' '), gone ? '👷 Clear it and build!' : '👷 Build it!', 'Go back', () => {
       this.net.send({ t: 'hire', plan, opts, x, z, turn, workers: this.workers, hours: this.hours });
     }, () => {
       this.placing = true; // (a different spot, maybe)

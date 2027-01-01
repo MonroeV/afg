@@ -16,7 +16,8 @@ build step: plain ES modules in `public/js`. Rules shared by the server and the 
   - never touch claimed land or anyone's vehicles.
   New worlds get the same change from `shared/worldgen.js`. The server backs up the save before
   upgrading.
-- **Kids first.** Keep on-screen text minimal: emoji toasts like `'⛏️🔒'`, not sentences.
+- **Kids first.** Keep on-screen text short and in plain words: `'⛏️ You can\'t dig here.'`. One emoji
+  in front is fine, but never emoji instead of words (the owner: they're confusing).
 - **Cheap laptops.** No new per-frame allocations, real lights or extra draw calls. Merge
   geometry (`mergeParts` in `cars.js`, `fewerParts` in `models.js`). Far meshes are hidden by
   `farcull.js`, and `power.js` handles Auto quality.

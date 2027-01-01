@@ -29,7 +29,7 @@ const FIRST_ID = -30001;
 const NAMES = ['Zip', 'Dash', 'Turbo', 'Bolt', 'Flash', 'Rocket', 'Comet', 'Jet', 'Speedy', 'Whiz', 'Sonic', 'Blaze'];
 const SKINS = ['#e8b088', '#8d5524', '#c68642', '#f1c9a5', '#5c3a21'], HAIRS = ['short', 'ponytail', 'curly', 'spiky'];
 const SHIRTS = ['#e91e63', '#00bcd4', '#7cb342', '#ff9800'];
-const YELLS = ['🏗️💨', '🧱🧱🧱', '⚡👷', '🏙️', '🎶🔨'];
+const YELLS = ['Faster! 🏗️', 'More bricks! 🧱', 'Turbo time! ⚡', 'What a city! 🏙️', 'La la la! 🎶'];
 
 // What goes up on a whole lot: [plan, size], and the little ones for what's left of a lot that's
 // partly somebody's land.
@@ -330,7 +330,7 @@ export class City {
         const def = {
           id: FIRST_ID - n, name, title: `${name} 🏗️`, builder: true, roam: 0,
           look: { face: 'cool', hair: HAIRS[n % HAIRS.length], hat: 'cap', shirt: 'jacket', pants: 'jeans', skin: SKINS[n % SKINS.length], hairColor: '#3e2723', hatColor: '#ffffff', shirtColor: SHIRTS[c], shirtColor2: '#ffffff', pantsColor: '#263238', shoesColor: '#212121' },
-          hello: () => ['🏗️⚡'], tips: ['🏗️⚡🏙️', '🚩 ➡️ 🏡👍', '⚡🧱🧱🧱'],
+          hello: () => ['Hi! Can\'t stop, building! 🏗️'], tips: ['We are building a whole city! 🏙️', 'Claim land here and we leave it alone! 🚩', 'So many bricks! 🧱'],
         };
         crew.people.push({ npc: npcs.addVisitor(def, [ax - 12 + c * 8 + i * 2, 0, az], 0, true), t: Math.random() * SWING, jobs: null });
       }
@@ -554,7 +554,7 @@ export class City {
       p.npc.action = NPC_ACT.cheer;
       p.npc.actionT = 3;
     }
-    room.npcs.say(crew.people[0].npc, '🎉🏗️🎉', true);
+    room.npcs.say(crew.people[0].npc, 'All done! 🎉', true);
     const fx = { t: 'fx', kind: 'firework', x: (rect[0] + rect[2]) / 2, y: levels.length || 5, z: (rect[1] + rect[3]) / 2, color: pickOne(['#ffd54f', '#e040fb', '#40c4ff', '#69f0ae']), seed: Math.random() };
     for (const c of room.clients.values()) if (c.joined && c.region === 'isle') c.send(fx);
     room.onDirty();

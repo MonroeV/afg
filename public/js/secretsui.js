@@ -45,7 +45,7 @@ export class SecretSpots {
     if (s) this.scene.remove(s.sprite);
     this.spots = this.spots.filter(o => o !== s);
     this.sounds.magic();
-    this.hud.toast(`🤫✨ ${icon || ''} ${found}/${total} · +${coins} 🪙${found >= total ? ' 🏆' : ''}`);
+    this.hud.toast(`🤫 Secret found! ${icon || ''} ${found} of ${total} · +${coins} 🪙${found >= total ? ' 🏆' : ''}`);
   }
 
   update(dt, eye) {

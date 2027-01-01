@@ -10,7 +10,7 @@ export class ChinookUI {
     this.el = document.createElement('div');
     this.el.id = 'chinook-panel';
     this.el.className = 'screen hidden';
-    this.el.innerHTML = '<div class="panel game-panel"><button class="pet-close secondary" title="Close">✖</button><h2>🚁</h2><div class="game-choices"></div></div>';
+    this.el.innerHTML = '<div class="panel game-panel"><button class="pet-close secondary" title="Close">✖</button><h2>🚁 Helicopter</h2><div class="game-choices"></div></div>';
     document.body.append(this.el);
     this.el.querySelector('.pet-close').addEventListener('click', () => this.close());
     this.el.addEventListener('pointerdown', e => e.target === this.el && this.close());
@@ -39,8 +39,8 @@ export class ChinookUI {
       grid.append(b);
     };
     if (family) add('family', along ? '👋' : '👨‍👩‍👧', along ? 'BYE!' : 'COME ALONG!', () => this.onFamily(!along));
-    add('rack', '⛽', `${cans} / ${max} ${carrying ? '⬅️' : '➡️ ✋'}`, () => this.onRack(), carrying ? cans >= max : !cans);
-    for (const car of cargo) add('unload', cargoIcon(car.kind), '⬇️ OUT', () => this.onUnload(car));
+    add('rack', '⛽', `${carrying ? 'PUT CAN BACK' : 'TAKE A CAN'} (${cans} / ${max})`, () => this.onRack(), carrying ? cans >= max : !cans);
+    for (const car of cargo) add('unload', cargoIcon(car.kind), 'TAKE OUT', () => this.onUnload(car));
     this.el.classList.remove('hidden');
   }
 

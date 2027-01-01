@@ -213,7 +213,7 @@ export class HopperWindow {
     this.el.className = 'screen hidden';
     this.el.innerHTML = `<div class="panel game-panel hopper-panel">
       <canvas width="640" height="360"></canvas>
-      <div class="hopper-buttons"><button class="hop-btn">⬆ Hop!</button><button class="secondary chan-btn" title="Next channel">📺 ⏭</button><button class="secondary close-btn" title="Stop (Esc)">✖</button></div>
+      <div class="hopper-buttons"><button class="hop-btn">⬆ Hop!</button><button class="secondary chan-btn" title="Next channel">📺 Next channel</button><button class="secondary close-btn" title="Stop (Esc)">✖</button></div>
     </div>`;
     document.body.append(this.el);
     this.canvas = this.el.querySelector('canvas');

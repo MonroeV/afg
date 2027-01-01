@@ -62,11 +62,11 @@ export class Editor {
     this.galleryBtn.addEventListener('click', async () => {
       if (!this.gallery || this.galleryBtn.disabled) return;
       this.galleryBtn.disabled = true;
-      this.galleryBtn.textContent = '⭐ …';
+      this.galleryBtn.textContent = '⭐ Saving…';
       const ok = await this.gallery(this.look).catch(() => false);
       this.galleryBtn.disabled = false;
       this.galleryLook = ok ? JSON.stringify(this.look) : null;
-      this.showGallery(ok ? null : '⭐ ❌');
+      this.showGallery(ok ? null : '⭐ Not saved');
     });
 
     this.canvas.addEventListener('pointerdown', e => {

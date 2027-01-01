@@ -30,7 +30,7 @@ function snowyHere() {
 }
 
 export function throwSnowball() {
-  if (!snowyHere()) return g.hud.toast('❄️❓');
+  if (!snowyHere()) return g.hud.toast('❄️ You need snow for that. Go up north!');
   const p = g.eye.clone().addScaledVector(g.lookDir, 0.6);
   p.y -= 0.15;
   const v = g.lookDir.clone().multiplyScalar(18).add(new THREE.Vector3(0, 2.5, 0)).addScaledVector(g.player.vel, 0.5);
@@ -44,7 +44,7 @@ export function throwSnowball() {
 // little patch round there are watered.
 export function waterPlants() {
   const cell = g.hit && (g.hit.ground || !isCrop(g.hit.value) ? g.hit.place : g.hit.block);
-  if (!cell || g.eye.distanceTo(new THREE.Vector3(cell[0] + 0.5, cell[1] + 0.5, cell[2] + 0.5)) > 6.5) return g.hud.toast('💧👉🌱');
+  if (!cell || g.eye.distanceTo(new THREE.Vector3(cell[0] + 0.5, cell[1] + 0.5, cell[2] + 0.5)) > 6.5) return g.hud.toast('💧 Point at a plant close by.');
   for (let i = 0; i < 3; i++) g.effects.splash(cell[0] + 0.2 + Math.random() * 0.6, cell[1] + 0.5, cell[2] + 0.2 + Math.random() * 0.6);
   g.sounds.noiseHit(1200, 0.35, 0.25, 'highpass');
   g.net.send({ t: 'water', x: cell[0], y: cell[1], z: cell[2] });
@@ -54,7 +54,7 @@ export function waterPlants() {
 // toward where you look, S slows down) and you sit on it. Space hops off.
 export function sled(on = !sledding) {
   if (on && (g.riding() || g.sleeping || g.seated)) return;
-  if (on && !(g.player.onGround && snowyHere())) return g.hud.toast('🛷❄️❓');
+  if (on && !(g.player.onGround && snowyHere())) return g.hud.toast('🛷 You need snow to sled. Go up north!');
   sledding = on;
   g.player.vel.y = 0;
   if (on) g.sounds.whoosh?.();

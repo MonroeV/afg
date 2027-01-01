@@ -232,7 +232,7 @@ export class GolfUI {
     // Walked away? Then this hole's off.
     if (Math.hypot(player.pos.x - x, player.pos.z - z) > 22) {
       this.end();
-      this.hud.toast('⛳ ✖');
+      this.hud.toast('⛳ Golf game stopped.');
       return;
     }
     // The power meter swings back and forth.
@@ -297,7 +297,7 @@ export class GolfUI {
       if (pl.u > u0 && pl.u < u1 && pl.v > v0 && pl.v < v1) {
         const [x, z] = this.world(pl.hole, pl.u, pl.v);
         this.effects.splash?.(x, 0.2, z);
-        this.hud.toast('💦 +1');
+        this.hud.toast('💦 Splash! One extra stroke.');
         [pl.u, pl.v] = pl.safe;
         pl.vu = pl.vv = 0;
         pl.strokes++;
@@ -317,7 +317,7 @@ export class GolfUI {
   holed() {
     const pl = this.play, hole = HOLES[pl.hole];
     this.card[pl.hole] = pl.strokes;
-    this.hud.toast(`${RESULT(pl.strokes, hole.par)} ⛳ ${pl.hole + 1}: ${pl.strokes}`);
+    this.hud.toast(`${RESULT(pl.strokes, hole.par)} Hole ${pl.hole + 1}: ${pl.strokes} ${pl.strokes === 1 ? 'stroke' : 'strokes'}`);
     this.sounds.magic();
     const [x, z] = this.world(pl.hole, ...hole.cup);
     this.effects.sparkle(x, 0.6, z, pl.strokes === 1 ? 60 : 24);
