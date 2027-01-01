@@ -49,6 +49,7 @@ says to skip it, or while something they've reported is still broken.
   - junk sent to every server message type;
   - loading `data/world.json` if it exists.
 - `node tools/smoke.cjs [pic.png]`: headless single player on a throwaway world (its own server).
+  It builds, races, opens menus and drives a car (`play` in it: add a step for what you change).
   Prints page errors or `smoke ok`. `SHOWROOM=1` checks `/showroom.html` (every block, vehicle,
   person, pet and animal) instead.
 - Heavier, needing `npm start` first: `tools/perf-check.cjs` (draw calls per spot) and

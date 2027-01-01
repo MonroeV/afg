@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Does the game load and run in a browser without errors? Starts its own server on a throwaway
 // world (never your data/ folder), opens single player in headless Chromium, plays for a few
-// seconds, and prints the page's errors (or "smoke ok"). Exits 1 on errors.
+// seconds (builds and breaks a block, runs a race, opens the menus, drives a car: see play below),
+// and prints the page's errors (or "smoke ok"). Exits 1 on errors, or if any of that didn't work.
 //
 //   node tools/smoke.cjs                 (SECONDS=20 to play longer)
 //   node tools/smoke.cjs shot.png        (also saves a picture)
@@ -21,6 +22,105 @@ const PORT = 5000 + Math.floor(Math.random() * 900);
 const SECONDS = Number(process.env.SECONDS) || 8;
 const SHOT = process.argv[2];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// Plays a little, a step at a time. Each step does something in the page, then waits until it has
+// worked (a headless browser may draw only a frame or two a second, so nothing goes by the clock).
+async function play(page, errors) {
+  const step = async (what, act, done, arg) => {
+    try {
+      await page.evaluate(act, arg);
+      await page.waitForFunction(done, arg, { timeout: 15000, polling: 100 });
+    } catch (e) {
+      const at = await page.evaluate(() => {
+        const b = window.buildzone, h = b.hit;
+        return JSON.stringify({ pos: b.player.pos.toArray().map(n => +n.toFixed(1)), pitch: b.player.pitch, hit: h && { block: h.block, ground: !!h.ground, value: h.value }, car: b.myCar?.kind });
+      });
+      errors.push(`play: couldn't ${what} (${e.message.split('\n')[0]}) ${at}`);
+    }
+  };
+  const key = code => page.evaluate(c => window.dispatchEvent(new KeyboardEvent('keydown', { code: c, key: c })), code);
+  const shown = id => `!document.getElementById('${id}').classList.contains('hidden')`;
+
+  // A flat, empty, unclaimed bit of ground, looking down at it a few steps ahead.
+  await step('find somewhere to build', () => {
+    const b = window.buildzone, w = b.world;
+    const free = (x, z) => {
+      for (let dx = -5; dx <= 5; dx++) for (let dz = -5; dz <= 5; dz++) {
+        if (!w.isSolid(x + dx, -1, z + dz)) return false;
+        for (let y = 0; y < 5; y++) if (w.get(x + dx, y, z + dz)) return false;
+      }
+      return !b.claims.some(c => x + 8 > c.x1 && x - 8 < c.x2 && z + 8 > c.z1 && z - 8 < c.z2)
+        && ![...b.cars.list.values()].some(c => Math.hypot(c.pos.x - x, c.pos.z - z) < 12);
+    };
+    for (let d = 20; d < 500 && !b.smokeSpot; d += 7) for (const [x, z] of [[d, d], [-d, d], [d, -d], [-d, -d], [d, 0], [-d, 0], [0, d], [0, -d]]) {
+      if (free(x, z)) {
+        b.smokeSpot = [x, z];
+        break;
+      }
+    }
+    b.player.pos.set(b.smokeSpot[0] + 0.5, 0, b.smokeSpot[1] + 0.5);
+    b.player.vel.set(0, 0, 0);
+    b.player.pitch = -0.6;
+  }, () => window.buildzone.hit?.ground);
+
+  const hold = item => page.evaluate(i => (window.buildzone.settings.hotbar[window.buildzone.hud.selected] = i), item);
+  await hold(5);
+  await step('place a block', () => {
+    const b = window.buildzone;
+    b.smokeCell = b.hit.place.slice();
+    b.useItem();
+  }, () => window.buildzone.world.get(...window.buildzone.smokeCell) && window.buildzone.hit && !window.buildzone.hit.ground);
+  await hold('hammer');
+  await step('break it again', () => {
+    for (let i = 0; i < 3; i++) window.buildzone.useItem();
+  }, () => !window.buildzone.world.get(...window.buildzone.smokeCell));
+
+  // A race: on to a start line, off it, and over a finish line.
+  const line = async (what, kind, done) => {
+    await step(what, async k => {
+      const b = window.buildzone, { BLOCKS } = await import('./js/shared/blocks.js');
+      const id = Number(Object.keys(BLOCKS).find(i => BLOCKS[i].race === k));
+      const p = b.player.pos;
+      b.world.set(Math.floor(p.x), Math.floor(p.y + 0.05), Math.floor(p.z), id); // (only drawn here: the server isn't told)
+    }, done, kind);
+  };
+  await line('stand on a race\'s start line', 'start', () => window.buildzone.race.running && window.buildzone.race.line?.startsWith('start'));
+  await step('start the race', () => (window.buildzone.player.pos.x += 2), () => window.buildzone.race.running && !window.buildzone.race.line);
+  await page.waitForTimeout(1100); // (a race under a second doesn't count)
+  await line('finish the race', 'finish', () => !window.buildzone.race.running && window.buildzone.race.line?.startsWith('finish'));
+
+  // The menus, by key where there is one: open, and shut again.
+  const shut = () => !document.pointerLockElement;
+  await step('open the item menu', () => window.buildzone.toggleInventory(true), shown('inventory'));
+  await step('close the item menu', () => document.getElementById('inventory-done').click(), `!(${shown('inventory')})`);
+  await key('KeyJ');
+  await step('open the badge book', shut, () => window.buildzone.book.open);
+  await key('Escape');
+  await step('close the badge book', shut, () => !window.buildzone.book.open);
+  await key('KeyL');
+  await step('open the lunchbox', shut, () => window.buildzone.lunchbox.open);
+  await key('Escape');
+  await step('close the lunchbox', shut, () => !window.buildzone.lunchbox.open);
+
+  // Into the nearest car anyone can drive, along a bit, and out.
+  await step('get in a car', () => {
+    const b = window.buildzone, p = b.player.pos;
+    const free = [...b.cars.list.values()].filter(c => !c.price && !c.owner && !c.driver && !c.spec.flying && !c.spec.boat && !c.spec.borer && !c.spec.skate && !c.spec.walkIn);
+    const car = free.sort((a, c) => a.pos.distanceTo(p) - c.pos.distanceTo(p))[0];
+    p.copy(car.pos);
+    p.x += 2;
+    b.requestEnter(car);
+  }, () => window.buildzone.myCar);
+  await step('drive it', () => {
+    const b = window.buildzone;
+    b.smokeFrom = b.myCar.pos.clone();
+    b.keys.add('KeyW');
+  }, () => window.buildzone.myCar?.pos.distanceTo(window.buildzone.smokeFrom) > 0.5);
+  await step('get out', () => {
+    window.buildzone.keys.delete('KeyW');
+    window.buildzone.getOut();
+  }, () => !window.buildzone.myCar);
+}
 
 (async () => {
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'buildzone-smoke-'));
@@ -56,8 +156,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     });
     await page.goto(`http://localhost:${PORT}/?touch`);
     await page.waitForFunction(() => window.buildzone?.net?.local?.room?.world?.size > 1000 && window.buildzone.player);
+    await page.waitForFunction(() => document.getElementById('menu').classList.contains('hidden')); // (joined, and put where we start)
     console.log(`single player loaded (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
     await page.evaluate(() => window.buildzone.keys.add('KeyW')); // (walk a little)
+    await sleep(2000);
+    await page.evaluate(() => window.buildzone.keys.delete('KeyW'));
+    const t1 = Date.now();
+    await play(page, errors);
+    console.log(`played (${((Date.now() - t1) / 1000).toFixed(1)} s)`);
   }
   await sleep(SECONDS * 1000);
 

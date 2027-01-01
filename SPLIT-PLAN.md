@@ -58,7 +58,7 @@ A step that turns out bigger than about 300 moved lines is split into `a` and `b
 ### A. A safety net first
 | Done | Step | What | Try in the game |
 |---|---|---|---|
-| [ ] | 1 | `tools/smoke.cjs` plays more: place and break a block, get in a car and out, open and close the main menus. Today it only walks forward, so it would miss most mistakes | Nothing: tools only |
+| [x] v1.72 | 1 | `tools/smoke.cjs` plays more: place and break a block, get in a car and out, open and close the main menus. Today it only walks forward, so it would miss most mistakes | Nothing: tools only |
 | [ ] | 2 | `tools/split-map.mjs`: for a section, lists what it uses, changes and runs straight away. Also checks that every `g.name` used has been lent (ESLint can't see that); `tools/lint.sh` runs that check | Nothing: tools only |
 
 ### B. Small pieces that stand alone
