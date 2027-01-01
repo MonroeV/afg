@@ -128,6 +128,29 @@ async function play(page, errors) {
     b.player.vel.set(0, 0, 0);
   }, () => window.buildzone.notes === 3);
 
+  // A ladder up a wall (three blocks tall, only drawn here), then a railing on the ground behind us.
+  await step('put up a ladder', async () => {
+    const b = window.buildzone, { LADDER } = await import('./js/items.js'), x = b.smokeSpot[0] + 3, z = b.smokeSpot[1]; // (beside the music block)
+    for (let y = 0; y < 3; y++) b.world.set(x, y, z - 3, 3);
+    b.smokeLadder = LADDER;
+    b.player.pos.set(x + 0.5, 0, z + 0.5);
+    b.player.vel.set(0, 0, 0);
+    b.player.yaw = b.player.pitch = 0;
+    b.settings.hotbar[b.hud.selected] = LADDER;
+    for (let i = 0; i < 50 && b.hit?.block[2] !== z - 3; i++) await new Promise(r => setTimeout(r, 100));
+    b.useItem();
+  }, () => [0, 1, 2].every(y => (window.buildzone.world.get(window.buildzone.smokeSpot[0] + 3, y, window.buildzone.smokeSpot[1] - 2) & 255) === window.buildzone.smokeLadder));
+  await step('put up a railing', async () => {
+    const b = window.buildzone, { RAILING } = await import('./js/world.js');
+    b.player.yaw = Math.PI;
+    b.player.pitch = -0.6;
+    b.settings.hotbar[b.hud.selected] = b.smokeRail = RAILING;
+    for (let i = 0; i < 50 && !(b.hit?.ground && b.hit.block[2] > b.smokeSpot[1]); i++) await new Promise(r => setTimeout(r, 100));
+    b.smokeCell = [b.hit.block[0], 0, b.hit.block[2]];
+    b.useItem();
+  }, () => (window.buildzone.world.get(...window.buildzone.smokeCell) & 255) === window.buildzone.smokeRail);
+  await page.evaluate(() => (window.buildzone.player.yaw = 0));
+
   // Snow falls up north, and not in town.
   const snowing = '!!window.buildzone.scene.children.find(o => o.isPoints && o.visible && o.geometry.attributes.position.count === 700 && o.material.size === 0.14)';
   await step('have no snow in town', () => {}, `!${snowing.slice(2)}`);

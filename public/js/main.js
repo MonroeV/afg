@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {
   BLOCKS, WORLD, ISLE_SIDE, offMap, inBounds, blockId, blockMeta, shapeOf, isReplaceable, makeBlock, doorFacingFromYaw, paintOf, withPaint,
-  railMask, railBoxes, nearestRailEdge, canHoldItem, stack, itemOf, floorOf, turnLine, blockKey, faceIndex, hexToRgb,
+  railMask, railBoxes, canHoldItem, stack, itemOf, floorOf, turnLine, blockKey, faceIndex, hexToRgb,
   switchable, lightOff, toggleLight, setDoorOpen, isWaterBlock, facingTowards,
   PAINT_COLORS, PAINT_NAMES, DOOR_OPEN, DOOR_TOP, BED_FOOT, NOTE_NAMES, NOTE_FREQS, PICTURES, isSnowyAt, SIGN, SIGN_LENGTH,
   GOLD_PAINT, GOLD_HEX, ELEVATOR, isCrop, isFlower, flowerFits, cropStage, cropWet, CROP_RIPE, WATER_DEPTH,
@@ -58,7 +58,7 @@ import { MysteryUI } from './mysteryui.js';
 import { MAX_CHARACTERS } from './shared/characters.js';
 import { Hud, renderControls, CUSTOM_PAINT } from './hud.js';
 import {
-  HAMMER, FIREWORKS, BALL, CLAIM, VACATION, BRUSH, SCRAPER, WRENCH, SKIS, GOGGLES, GOLDPAINT, SNEAKERS, WEBSHOOTER, TELEPORT, MAPWARP, FLIGHTCAPE, LIGHTNING, LADDER, WATER_BALLOON, SNOWBALL, SLED, BUBBLES, BALLOON, FILL, COPY, CAMERA, JETPACK, TRAIL, SHOWTIME, WATERING_CAN, TREATS,
+  HAMMER, FIREWORKS, BALL, CLAIM, VACATION, BRUSH, SCRAPER, WRENCH, SKIS, GOGGLES, GOLDPAINT, SNEAKERS, WEBSHOOTER, TELEPORT, MAPWARP, FLIGHTCAPE, LIGHTNING, WATER_BALLOON, SNOWBALL, SLED, BUBBLES, BALLOON, FILL, COPY, CAMERA, JETPACK, TRAIL, SHOWTIME, WATERING_CAN, TREATS,
   ALL_ITEMS, ICON_ITEMS, GEAR, DEFAULT_HOTBAR, FAMILIES, itemName, makeIcon, ViewModel,
 } from './items.js';
 import { MAX_MANY, sellPrice } from './shared/game.js';
@@ -117,6 +117,7 @@ import { photoPending, takePhoto, savePhoto, toggleHud } from './main/photos.js'
 import { playMusic, stepMusic, changeNote } from './main/music.js';
 import { startSnow, updateSnow } from './main/snow.js';
 import { showPerson } from './main/showperson.js';
+import { railSpot, withRail, placeRail, placeLadder } from './main/railings.js';
 import { flying, launchWater, startFlying, sledding, throwSnowball, waterPlants, sled, throwWaterBalloon, letBalloonGo, updateFlying } from './main/flying.js';
 import { FOODS, HUNGER_FULL, FREE_TACOS, ISLE_BOOST, hungerSpeed } from './shared/food.js';
 
@@ -137,6 +138,7 @@ Object.defineProperties(g, {
   net: { get: () => net },
   npcs: { get: () => npcs },
   player: { get: () => player },
+  REACH: { get: () => REACH },
   riding: { get: () => riding },
   scene: { get: () => scene },
   seasonLook: { get: () => seasonLook },
@@ -6535,37 +6537,7 @@ function interact() {
   if (isFlag(hud.item)) unclaimClick();
 }
 
-// ---------- Ladders ----------
-
-// A ladder goes on the side of a wall and reaches from the bottom of the wall to the top.
-function placeLadder() {
-  if (!hit || hit.ground || hit.normal[1] !== 0 || shapeOf(hit.value) !== 'cube') {
-    hud.toast('🪜 Ladders go on the side of a wall. Point at a wall and click!');
-    return;
-  }
-  const [bx, by, bz] = hit.block, [nx, , nz] = hit.normal;
-  const lx = bx + nx, lz = bz + nz;
-  if (!canBuildAt(lx, lz)) {
-    notifyLand(lx, lz);
-    return;
-  }
-  const facing = nz === 1 ? 0 : nx === 1 ? 1 : nz === -1 ? 2 : 3; // the ladder leans on the wall behind it
-  const free = y => {
-    const v = world.get(lx, y, lz);
-    return inBounds(lx, y, lz) && (!v || isReplaceable(v));
-  };
-  const wall = y => {
-    const v = world.get(bx, y, bz);
-    return y >= 0 && v !== 0 && shapeOf(v) === 'cube';
-  };
-  if (!free(by)) return;
-  let lo = by, hi = by;
-  while (lo > 0 && wall(lo - 1) && free(lo - 1)) lo--;
-  while (wall(hi + 1) && free(hi + 1)) hi++;
-  for (let y = lo; y <= hi; y++) setBlock(lx, y, lz, makeBlock(LADDER, facing));
-  sounds.place();
-  if (hi > lo) hud.toast(`🪜 ${hi - lo + 1} blocks tall! Walk into it and hold W or Space to climb.`);
-}
+// ---------- Who the spy cameras can watch ----------
 
 // Everybody the spy cameras (and the radar) can watch: other players, and the town's people.
 function spyTargets() {
@@ -6732,71 +6704,6 @@ function callElevator(x, y, z) {
     updateOverlays();
   });
   updateOverlays();
-}
-
-// ---------- Railings ----------
-
-// Where a railing would go: click near an edge on top of a block (or the ground, or a
-// sidewalk) to put one along that edge, or click the side of a block to put one along
-// its top edge on that side. Clicking again adds more sides to the same spot.
-function railSpot() {
-  if (!hit) return null;
-  const [bx, by, bz] = hit.block;
-  const v = hit.value || 0, shape = shapeOf(v), n = hit.normal;
-  // Where the look ray meets the floor of a cell (or the hit point, if it doesn't).
-  const floorPoint = y => {
-    const t = lookDir.y < -0.01 ? (y - eye.y) / lookDir.y : -1;
-    return t > 0 && t < REACH + 2 ? eye.clone().addScaledVector(lookDir, t) : hit.point;
-  };
-  const edgeAt = (p, cx, cz) => nearestRailEdge(Math.min(1, Math.max(0, p.x - cx)), Math.min(1, Math.max(0, p.z - cz)));
-  if (hit.ground) return { cell: [bx, 0, bz], edge: edgeAt(hit.point, bx, bz) };
-  if (['rail', 'flat', 'plant', 'model'].includes(shape)) return { cell: [bx, by, bz], edge: edgeAt(floorPoint(by), bx, bz) };
-  if (shape !== 'cube') return null;
-  if (n[1] === 1) return { cell: [bx, by + 1, bz], edge: edgeAt(hit.point, bx, bz) };
-  if (n[1] === 0) {
-    // The side of a wall: the railing goes along the top of the wall, on this side.
-    let top = by;
-    while (top < by + 8 && shapeOf(world.get(bx, top + 1, bz)) === 'cube' && world.get(bx, top + 1, bz)) top++;
-    return { cell: [bx, top + 1, bz], edge: n[0] === 1 ? 2 : n[0] === -1 ? 8 : n[2] === 1 ? 4 : 1 };
-  }
-  return null;
-}
-
-// The block a railing spot would become (or null if a railing can't go there).
-function withRail(spot) {
-  const [x, y, z] = spot.cell;
-  if (!inBounds(x, y, z)) return null;
-  const v = world.get(x, y, z), shape = shapeOf(v);
-  if (!v || shape === 'plant') return makeBlock(RAILING, spot.edge);
-  if (railMask(v) & spot.edge) return null;
-  if (shape === 'rail' || shape === 'flat') return v | (spot.edge << 8);
-  // A torch (or lamp) gets railings around it: they go in the floor part of the spot.
-  if (shape === 'model') return stack(itemOf(v), floorOf(v) ? floorOf(v) | (spot.edge << 8) : makeBlock(RAILING, spot.edge));
-  return null;
-}
-
-function placeRail() {
-  const spot = railSpot();
-  const b = spot && withRail(spot);
-  if (!b) {
-    const there = spot && railMask(world.get(...spot.cell)) & spot.edge;
-    hud.toast(there ? '🚧 There\'s already a railing there.' : spot ? '🚧 There\'s no room for a railing there.' : '🚧 Click near the edge of a floor, or the side of a block, to put a railing there.');
-    return;
-  }
-  const [x, y, z] = spot.cell;
-  if (!canBuildAt(x, z)) {
-    notifyLand(x, z);
-    return;
-  }
-  // Don't trap anyone inside the new railing.
-  const [r] = railBoxes(spot.edge, 1);
-  const box = [x + r[0], y + r[1], z + r[2], x + r[3], y + r[4], z + r[5]];
-  const people = [player.pos, ...[...avatars.list.values()].map(a => a.pos)];
-  if (people.some(p => box[0] < p.x + 0.3 && box[3] > p.x - 0.3 && box[1] < p.y + 1.8 && box[4] > p.y && box[2] < p.z + 0.3 && box[5] > p.z - 0.3)) {
-    hud.toast('🚧 Step back a little first: you\'re standing where the railing goes.');
-    return;
-  }
-  if (setBlock(x, y, z, b)) sounds.place();
 }
 
 // ---------- Gear ----------

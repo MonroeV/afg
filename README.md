@@ -2094,6 +2094,7 @@ public/
       flying.js        Water balloons, snowballs and let-go balloons in the air; the sled and the Watering Can
       music.js         Music blocks: stepping on them, and changing their note
       photos.js        Taking photos, and putting the HUD away for them
+      railings.js      Railings and ladders: where they go, and putting them up
       races.js         Races: the clock between a Start line and a Finish line
       showperson.js    Which people are drawn, and which cast shadows
       snow.js          Falling snow, powder behind skis, and bubbling hot tubs
