@@ -89,6 +89,52 @@ async function play(page, errors) {
   await page.waitForTimeout(1100); // (a race under a second doesn't count)
   await line('finish the race', 'finish', () => !window.buildzone.race.running && window.buildzone.race.line?.startsWith('finish'));
 
+  // Bubbles, a photo, and the HUD put away and brought back.
+  await hold('bubbles');
+  await step('blow bubbles', () => window.buildzone.useItem(), () => window.buildzone.effects.bubbles.count > 0);
+  await hold('camera');
+  const photo = page.waitForEvent('download', { timeout: 15000 }).catch(() => errors.push("play: couldn't take a photo (nothing was saved)"));
+  await page.evaluate(() => window.buildzone.useItem());
+  await photo;
+  const hudAway = () => document.getElementById('hud').classList.contains('photo-mode');
+  await key('KeyH');
+  await step('hide the HUD', () => {}, hudAway);
+  await key('KeyH');
+  await step('bring the HUD back', () => {}, `!(${hudAway})()`);
+
+  // A music block: put one down (the next one's a note higher), step on it, and change its note.
+  await step('place a music block', async () => {
+    const b = window.buildzone, { BLOCKS } = await import('./js/shared/blocks.js');
+    b.notes = 0;
+    const note = b.sounds.note;
+    b.sounds.note = function (...a) {
+      b.notes++;
+      return note.apply(this, a);
+    };
+    b.player.pos.set(b.smokeSpot[0] + 0.5, 0, b.smokeSpot[1] + 0.5);
+    b.settings.hotbar[b.hud.selected] = Number(Object.keys(BLOCKS).find(i => BLOCKS[i].music));
+    await new Promise(r => setTimeout(r, 1500)); // (a frame or two, to be looking at the ground there)
+    b.smokeCell = b.hit.place.slice();
+    b.useItem();
+  }, () => window.buildzone.notes === 1 && window.buildzone.hit?.block.join() === window.buildzone.smokeCell.join());
+  await step('change its note', () => window.buildzone.interact(), () => {
+    const b = window.buildzone;
+    return b.notes === 2 && b.world.get(...b.smokeCell) >> 8 === 1;
+  });
+  await step('step on it', () => {
+    const b = window.buildzone, [x, y, z] = b.smokeCell;
+    b.player.pos.set(x + 0.5, y + 1, z + 0.5);
+    b.player.vel.set(0, 0, 0);
+  }, () => window.buildzone.notes === 3);
+
+  // Snow falls up north, and not in town.
+  const snowing = '!!window.buildzone.scene.children.find(o => o.isPoints && o.visible && o.geometry.attributes.position.count === 700 && o.material.size === 0.14)';
+  await step('have no snow in town', () => {}, `!${snowing.slice(2)}`);
+  await step('see snow up north', async () => {
+    const b = window.buildzone, { SNOW_LINE } = await import('./js/shared/blocks.js');
+    b.player.pos.set(b.smokeSpot[0], 40, SNOW_LINE - 30);
+  }, snowing);
+
   // The menus, by key where there is one: open, and shut again.
   const shut = () => !document.pointerLockElement;
   await step('open the item menu', () => window.buildzone.toggleInventory(true), shown('inventory'));

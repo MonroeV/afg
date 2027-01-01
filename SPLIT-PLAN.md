@@ -65,7 +65,7 @@ A step that turns out bigger than about 300 moved lines is split into `a` and `b
 | Done | Step | What | Try in the game |
 |---|---|---|---|
 | [x] v1.74, 9,199 lines | 3 | `g.js`, and the first move: Races | A race, start to finish line |
-| [ ] | 4 | Bubbles; Photos | Blow bubbles, take a photo, hide the HUD (H) |
+| [x] v1.75, 9,143 lines | 4 | Bubbles; Photos | Blow bubbles, take a photo, hide the HUD (H) |
 | [ ] | 5 | Music blocks | Play and change a note |
 | [ ] | 6 | Snow (falling snow, powder, hot tubs) | Go up north; a hot tub |
 | [ ] | 7 | Things flying through the air; Snow day | Water balloon, snowball, sled |

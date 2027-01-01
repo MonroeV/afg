@@ -112,12 +112,18 @@ import { Lunchbox } from './lunchbox.js';
 import { FarCull, FAR_LAYER } from './farcull.js';
 import { g, $ } from './main/g.js';
 import { race, updateRace } from './main/races.js';
+import { blowBubbles, popBubbles } from './main/bubbles.js';
+import { photoPending, takePhoto, savePhoto, toggleHud } from './main/photos.js';
 import { FOODS, HUNGER_FULL, FREE_TACOS, ISLE_BOOST, hungerSpeed } from './shared/food.js';
 
 // Lent to the pieces of this file that have moved to files of their own (js/main/: see SPLIT-PLAN.md).
 Object.defineProperties(g, {
+  canvas: { get: () => canvas },
+  effects: { get: () => effects },
+  eye: { get: () => eye },
   hud: { get: () => hud },
   inGame: { get: () => inGame },
+  lookDir: { get: () => lookDir },
   myCar: { get: () => myCar },
   net: { get: () => net },
   player: { get: () => player },
@@ -7429,34 +7435,6 @@ function splashed(by, snow = false) {
   net.send({ t: 'splashed', by });
 }
 
-// ---------- Bubbles ----------
-
-let bubbleTimer = 0, bubbleSendTimer = 0, popTimer = 0;
-
-function blowBubbles(dt) {
-  bubbleTimer -= dt;
-  bubbleSendTimer -= dt;
-  if (bubbleTimer > 0) return;
-  bubbleTimer = 0.12;
-  const p = eye.clone().addScaledVector(lookDir, 0.8);
-  p.y -= 0.1;
-  const dir = [lookDir.x, lookDir.y, lookDir.z];
-  effects.blowBubbles(p.x, p.y, p.z, dir, 2);
-  if (bubbleSendTimer <= 0) {
-    bubbleSendTimer = 0.3;
-    const r = n => Math.round(n * 100) / 100;
-    net.send({ t: 'fx', kind: 'bubbles', x: r(p.x), y: r(p.y), z: r(p.z), dir: dir.map(r) });
-  }
-}
-
-// Little pops now and then while there are bubbles about.
-function popBubbles(dt) {
-  popTimer -= dt;
-  if (popTimer > 0 || !effects.bubbles.count) return;
-  popTimer = 0.15 + Math.random() * 0.5;
-  sounds.pop();
-}
-
 // ---------- Builder wands ----------
 // The Fill Wand fills a box with a block (or empties it), and the Copy Wand copies a box of
 // blocks and pastes it somewhere else. Z undoes the last one.
@@ -7706,40 +7684,6 @@ function wandWheel(dir) {
     return true;
   }
   return false;
-}
-
-// ---------- Photos ----------
-
-let photoPending = false, hudHidden = false;
-
-function takePhoto() {
-  photoPending = true;
-}
-
-// Called right after drawing a frame, while the picture is still there.
-function savePhoto() {
-  photoPending = false;
-  sounds.shutter();
-  const flash = $('flash');
-  flash.classList.remove('show');
-  void flash.offsetWidth;
-  flash.classList.add('show');
-  canvas.toBlob(blob => {
-    if (!blob) return;
-    const a = document.createElement('a');
-    const d = new Date(), pad = n => String(n).padStart(2, '0');
-    a.download = `BuildZone ${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}.${pad(d.getMinutes())}.${pad(d.getSeconds())}.png`;
-    a.href = URL.createObjectURL(blob);
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    hud.toast('📸 Photo saved! (Look in your Downloads)');
-  }, 'image/png');
-}
-
-function toggleHud() {
-  hudHidden = !hudHidden;
-  $('hud').classList.toggle('photo-mode', hudHidden);
-  hud.toast(hudHidden ? '🙈 HUD hidden. Press H to bring it back.' : '👀 HUD is back.');
 }
 
 // ---------- Coins, the Luxe Store, and the town's people ----------
