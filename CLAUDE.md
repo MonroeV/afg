@@ -29,6 +29,12 @@ build step: plain ES modules in `public/js`. Rules shared by the server and the 
   - No model names in commits.
 - Keep the owner's name and email private.
 
+## Splitting main.js, one step per change
+`SPLIT-PLAN.md` moves `main.js` into smaller files a little at a time. After finishing (and pushing)
+any change the owner asks for, do **one** step: the next unticked one, as its own commit and version.
+Read its "Each time" and "How a piece moves" parts first. No step for a plain question, when the owner
+says to skip it, or while something they've reported is still broken.
+
 ## Saving tokens
 - Never read `README.md` (2.3k lines), `main.js` (9.2k), `game.js` (6.1k) or `cars.js` (3.6k)
   whole. Use `grep -n`, then `sed -n 'A,Bp' file`. The code comments explain why things are done.
