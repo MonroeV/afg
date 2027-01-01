@@ -2088,6 +2088,7 @@ public/
     main/              Pieces of main.js, moving out a few at a time (see SPLIT-PLAN.md):
       g.js             What the pieces share: main.js lends them its variables and functions
       bubbles.js       Blowing bubbles, and their little pops
+      flying.js        Water balloons, snowballs and let-go balloons in the air; the sled and the Watering Can
       music.js         Music blocks: stepping on them, and changing their note
       photos.js        Taking photos, and putting the HUD away for them
       races.js         Races: the clock between a Start line and a Finish line

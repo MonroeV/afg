@@ -135,6 +135,21 @@ async function play(page, errors) {
     b.player.pos.set(b.smokeSpot[0], 40, SNOW_LINE - 30);
   }, snowing);
 
+  // A snowball and a water balloon: up in the air, and gone again once they've landed. Then the sled.
+  const use = item => {
+    const b = window.buildzone;
+    b.settings.hotbar[b.hud.selected] = item;
+    b.useItem();
+  };
+  const inAir = () => window.buildzone.flying.length > 0, landed = () => !window.buildzone.flying.length;
+  for (const [what, item] of [['a snowball', 'snowball'], ['a water balloon', 'waterballoon']]) {
+    await step(`throw ${what}`, use, inAir, item);
+    await step(`see ${what} land`, () => {}, landed);
+  }
+  await step('land in the snow', () => {}, () => window.buildzone.player.onGround);
+  await step('hop on the sled', use, () => window.buildzone.player.sledding, 'sled');
+  await step('hop off the sled', use, () => !window.buildzone.player.sledding, 'sled');
+
   // The menus, by key where there is one: open, and shut again.
   const shut = () => !document.pointerLockElement;
   await step('open the item menu', () => window.buildzone.toggleInventory(true), shown('inventory'));
@@ -152,9 +167,9 @@ async function play(page, errors) {
   const go = text => `document.querySelector('#builders-foot button')?.textContent.includes('${text}')`;
   const press = () => document.querySelector('#builders-foot button').click();
   await step('be told to get land for a house', () => window.buildzone.builderUI.show(), go('Get land · 17 × 17'));
-  await step('get the Land Flag for it', press, async () => {
-    const b = window.buildzone, { CLAIM } = await import('./js/shared/blocks.js');
-    return !b.builderUI.open && b.hud.item === CLAIM && b.builderUI.landHint(null).includes('17 × 17');
+  await step('get the Land Flag for it', press, () => {
+    const b = window.buildzone;
+    return !b.builderUI.open && b.hud.item === 'claim' && b.builderUI.landHint(null).includes('17 × 17');
   });
   await step('claim land that\'s big enough', () => {
     const b = window.buildzone, [x, z] = b.smokeSpot;

@@ -117,29 +117,37 @@ import { photoPending, takePhoto, savePhoto, toggleHud } from './main/photos.js'
 import { playMusic, stepMusic, changeNote } from './main/music.js';
 import { startSnow, updateSnow } from './main/snow.js';
 import { showPerson } from './main/showperson.js';
+import { flying, launchWater, startFlying, sledding, throwSnowball, waterPlants, sled, throwWaterBalloon, letBalloonGo, updateFlying } from './main/flying.js';
 import { FOODS, HUNGER_FULL, FREE_TACOS, ISLE_BOOST, hungerSpeed } from './shared/food.js';
 
 // Lent to the pieces of this file that have moved to files of their own (js/main/: see SPLIT-PLAN.md).
 Object.defineProperties(g, {
+  avatars: { get: () => avatars },
   camera: { get: () => camera },
   canBuildAt: { get: () => canBuildAt },
   canvas: { get: () => canvas },
   effects: { get: () => effects },
   eye: { get: () => eye },
+  hit: { get: () => hit },
   hud: { get: () => hud },
   inGame: { get: () => inGame },
   lookDir: { get: () => lookDir },
   myCar: { get: () => myCar },
   myId: { get: () => myId },
   net: { get: () => net },
+  npcs: { get: () => npcs },
   player: { get: () => player },
+  riding: { get: () => riding },
   scene: { get: () => scene },
+  seasonLook: { get: () => seasonLook },
+  seated: { get: () => seated },
+  sleeping: { get: () => sleeping },
   sounds: { get: () => sounds },
   weather: { get: () => weather },
   withMeta: { get: () => withMeta },
   world: { get: () => world },
 });
-Object.assign(g, { loudness, notifyLand, setBlock });
+Object.assign(g, { loudness, notifyLand, setBlock, teleportBalloon });
 
 const REACH = 7;
 const DEFAULT_FOV = 80;
@@ -7199,146 +7207,7 @@ function bedCells(x, y, z, v) {
   return blockId(itemOf(other)) === blockId(itemOf(v)) ? [[x, y, z, v], [ox, y, oz, other]] : [[x, y, z, v]];
 }
 
-// ---------- Things flying through the air ----------
-// Water balloons (thrown by anyone: every game works out who gets splashed) and balloons
-// that were let go (they float up and away, then pop).
-
-const flying = [];
-const balloonGeo = new THREE.SphereGeometry(0.14, 12, 9).scale(1, 1.15, 1);
-const BALLOON_COLORS = ['#42a5f5', '#ec407a', '#66bb6a', '#ffca28', '#ab47bc', '#ff7043'];
-
-function launchWater(p, v, color, by) {
-  const mesh = new THREE.Mesh(balloonGeo, new THREE.MeshStandardMaterial({ color, roughness: 0.15, transparent: true, opacity: 0.9 }));
-  mesh.position.copy(p);
-  scene.add(mesh);
-  flying.push({ kind: 'water', mesh, pos: p.clone(), vel: v.clone(), by, age: 0, color });
-}
-
-// ---------- Snow day ----------
-// Snowballs and sledding: in winter (when there's snow all over), and up north any time.
-
-const SNOW_COLOR = '#f4f8ff'; // (a snowball: thrown like a water balloon, but white)
-let sledding = false;
-
-function snowyHere() {
-  return !!seasonLook?.winter || isSnowyAt(player.pos.x, player.pos.z);
-}
-
-function throwSnowball() {
-  if (!snowyHere()) return hud.toast('❄️❓');
-  const p = eye.clone().addScaledVector(lookDir, 0.6);
-  p.y -= 0.15;
-  const v = lookDir.clone().multiplyScalar(18).add(new THREE.Vector3(0, 2.5, 0)).addScaledVector(player.vel, 0.5);
-  launchWater(p, v, SNOW_COLOR, myId);
-  const r = n => Math.round(n * 100) / 100;
-  net.send({ t: 'throw', p: [r(p.x), r(p.y), r(p.z)], v: [r(v.x), r(v.y), r(v.z)], color: SNOW_COLOR });
-  sounds.swing();
-}
-
-// The Watering Can: a shower of water where you're pointing, and (on the server) the crops in a
-// little patch round there are watered.
-function waterPlants() {
-  const cell = hit && (hit.ground || !isCrop(hit.value) ? hit.place : hit.block);
-  if (!cell || eye.distanceTo(new THREE.Vector3(cell[0] + 0.5, cell[1] + 0.5, cell[2] + 0.5)) > 6.5) return hud.toast('💧👉🌱');
-  for (let i = 0; i < 3; i++) effects.splash(cell[0] + 0.2 + Math.random() * 0.6, cell[1] + 0.5, cell[2] + 0.2 + Math.random() * 0.6);
-  sounds.noiseHit(1200, 0.35, 0.25, 'highpass');
-  net.send({ t: 'water', x: cell[0], y: cell[1], z: cell[2] });
-}
-
-// Hop on your sled (or off again). It slides like skis (downhill gets faster and faster; W steers
-// toward where you look, S slows down) and you sit on it. Space hops off.
-function sled(on = !sledding) {
-  if (on && (riding() || sleeping || seated)) return;
-  if (on && !(player.onGround && snowyHere())) return hud.toast('🛷❄️❓');
-  sledding = on;
-  player.vel.y = 0;
-  if (on) sounds.whoosh?.();
-}
-
-function throwWaterBalloon() {
-  const color = BALLOON_COLORS[Math.floor(Math.random() * BALLOON_COLORS.length)];
-  const p = eye.clone().addScaledVector(lookDir, 0.6);
-  p.y -= 0.15;
-  const v = lookDir.clone().multiplyScalar(17).add(new THREE.Vector3(0, 2.5, 0)).addScaledVector(player.vel, 0.5);
-  launchWater(p, v, color, myId);
-  const r = n => Math.round(n * 100) / 100;
-  net.send({ t: 'throw', p: [r(p.x), r(p.y), r(p.z)], v: [r(v.x), r(v.y), r(v.z)], color });
-  sounds.swing();
-}
-
-function letBalloonGo(x, y, z, color) {
-  const g = new THREE.Group();
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 10).scale(1, 1.2, 1), new THREE.MeshStandardMaterial({ color, roughness: 0.25 }));
-  const string = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 1.2, 4).translate(0, -0.9, 0), new THREE.MeshBasicMaterial({ color: 0xeeeeee }));
-  g.add(ball, string);
-  g.position.set(x, y, z);
-  scene.add(g);
-  flying.push({ kind: 'float', mesh: g, pos: g.position, vel: new THREE.Vector3(0, 1.8, 0), age: 0, seed: Math.random() * 10, color });
-}
-
-// Is a point inside someone standing at `feet`?
-const touches = (p, feet, crouch = false) => Math.abs(p.x - feet.x) < 0.45 && Math.abs(p.z - feet.z) < 0.45 && p.y > feet.y - 0.1 && p.y < feet.y + (crouch ? 1.5 : 1.9);
-
-function updateFlying(dt) {
-  for (let i = flying.length - 1; i >= 0; i--) {
-    const f = flying[i];
-    f.age += dt;
-    let done = false;
-    if (f.kind === 'float') {
-      f.pos.x += Math.sin(f.age * 1.3 + f.seed) * 0.4 * dt;
-      f.pos.y += f.vel.y * dt;
-      f.mesh.rotation.z = Math.sin(f.age * 1.7 + f.seed) * 0.12;
-      if (f.age > 9) {
-        done = true;
-        sounds.pop();
-        effects.sparkle(f.pos.x, f.pos.y, f.pos.z, 12);
-      }
-    } else {
-      f.vel.y -= 20 * dt;
-      const steps = Math.max(1, Math.ceil((f.vel.length() * dt) / 0.2));
-      for (let s = 0; s < steps && !done; s++) {
-        f.pos.addScaledVector(f.vel, dt / steps);
-        if (teleportBalloon(f)) continue;
-        if (world.isSolid(Math.floor(f.pos.x), Math.floor(f.pos.y), Math.floor(f.pos.z))) done = true;
-        else if (f.by !== myId && !riding() && touches(f.pos, player.pos, player.crouching)) {
-          done = true;
-          splashed(f.by, f.color === SNOW_COLOR);
-        } else if ([...avatars.list.values(), ...npcs.values()].some(a => a.id !== f.by && !a.seat && touches(f.pos, a.pos))) done = true;
-      }
-      f.mesh.position.copy(f.pos);
-      if (done || f.age > 6) {
-        done = true;
-        const c = new THREE.Color(f.color);
-        if (f.color === SNOW_COLOR) {
-          // A snowball: a white puff.
-          for (let k = 0; k < 6; k++) effects.powder(f.pos.x, Math.max(0.1, f.pos.y), f.pos.z, 1.2);
-          sounds.noiseHit?.(900, 0.12, 0.25 * loudness(f.pos.x, f.pos.y, f.pos.z, 30));
-        } else {
-          effects.splash(f.pos.x, Math.max(0.1, f.pos.y), f.pos.z, [0.4 + c.r * 0.3, 0.6 + c.g * 0.3, 0.9 + c.b * 0.1]);
-          sounds.splash(loudness(f.pos.x, f.pos.y, f.pos.z, 30));
-        }
-      }
-    }
-    if (done) {
-      scene.remove(f.mesh);
-      flying.splice(i, 1);
-    }
-  }
-}
-
-// We got hit by somebody's water balloon!
-function splashed(by, snow = false) {
-  const el = $('splash');
-  el.classList.toggle('snow', snow);
-  el.classList.remove('show');
-  void el.offsetWidth; // restart the animation
-  el.classList.add('show');
-  sounds.splash(1.2);
-  const who = (avatars.list.get(by) || npcs.get(by))?.name; // (the people in town throw them back)
-  if (snow) hud.toast(who ? `❄️ SPLAT! ${who} got you!` : '❄️ SPLAT!');
-  else hud.toast(who ? `💦 SPLASH! ${who} got you!` : '💦 SPLASH!');
-  net.send({ t: 'splashed', by });
-}
+startFlying(); // (things flying through the air, snowballs and sleds: see js/main/flying.js)
 
 // ---------- Builder wands ----------
 // The Fill Wand fills a box with a block (or empties it), and the Copy Wand copies a box of
