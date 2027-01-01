@@ -2077,6 +2077,9 @@ public/
   style.css            Look of the menus and HUD
   js/
     main.js            Starts everything and runs the game loop: input, building, driving, camera
+    main/              Pieces of main.js, moving out a few at a time (see SPLIT-PLAN.md):
+      g.js             What the pieces share: main.js lends them its variables and functions
+      races.js         Races: the clock between a Start line and a Finish line
     hud.js             Hotbar, item menu, chat and info panels
     touch.js           Phone and tablet controls: joystick, look and tap, round pads
     toddler.js         Little Kid Mode: level camera, hold-to-walk, hops and fun, nothing breaks
@@ -2256,6 +2259,7 @@ tools/
   check.mjs            Quick check of the game's rules without a browser: a new world, saving and
                        loading, junk sent to every kind of message, bodyguards under a roof
                        (`node tools/check.mjs`)
+  split-map.mjs        For splitting up main.js: what each section needs (see SPLIT-PLAN.md)
   smoke.cjs            Opens the game (or the showroom) in a headless browser on a throwaway world
                        and reports any errors (`node tools/smoke.cjs`)
   perf-check.cjs, stutter-check.cjs   How heavy the game is to draw, and where it stutters

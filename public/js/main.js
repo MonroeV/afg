@@ -110,9 +110,21 @@ import { detectPower, lowerOf, AutoLevel, LEVELS, LEVEL_NAMES } from './power.js
 import { HOLIDAYS } from './shared/holidays.js';
 import { Lunchbox } from './lunchbox.js';
 import { FarCull, FAR_LAYER } from './farcull.js';
+import { g, $ } from './main/g.js';
+import { race, updateRace } from './main/races.js';
 import { FOODS, HUNGER_FULL, FREE_TACOS, ISLE_BOOST, hungerSpeed } from './shared/food.js';
 
-const $ = id => document.getElementById(id);
+// Lent to the pieces of this file that have moved to files of their own (js/main/: see SPLIT-PLAN.md).
+Object.defineProperties(g, {
+  hud: { get: () => hud },
+  inGame: { get: () => inGame },
+  myCar: { get: () => myCar },
+  net: { get: () => net },
+  player: { get: () => player },
+  sounds: { get: () => sounds },
+  world: { get: () => world },
+});
+
 const REACH = 7;
 const DEFAULT_FOV = 80;
 const fov = () => settings.fov; // (how wide you see: a setting, since a narrow or wide view makes some people feel sick)
@@ -7274,39 +7286,6 @@ function changeNote(x, y, z, v) {
     playMusic(x, y, z);
     hud.toast(`🎵 ${NOTE_NAMES[n]}`);
   }
-}
-
-// ---------- Races ----------
-// Step off a Race Start line and the clock starts; cross a Race Finish line to stop it.
-// Works on foot and in cars. The server keeps the best times for each finish line.
-
-const race = { running: false, t0: 0, line: null };
-
-function updateRace() {
-  const now = performance.now();
-  const p = myCar ? myCar.pos : player.pos;
-  const x = Math.floor(p.x), y = Math.floor(p.y + 0.05), z = Math.floor(p.z);
-  const v = inGame ? world.get(x, y, z) : 0;
-  const kind = [itemOf(v), floorOf(v)].map(u => BLOCKS[blockId(u)]?.race).find(Boolean) || null;
-  const line = kind ? `${kind}:${x},${y},${z}` : null;
-  if (kind === 'start') {
-    // On the start line: ready… (the clock starts as you leave it)
-    if (!race.running) sounds.beep();
-    race.running = true;
-    race.t0 = now;
-  } else if (kind === 'finish' && line !== race.line && race.running) {
-    const time = (now - race.t0) / 1000;
-    race.running = false;
-    sounds.claim();
-    if (time >= 1) net.send({ t: 'race', x, y, z, time });
-    hud.toast(`🏁 ${time.toFixed(2)} seconds!`);
-  }
-  if (race.running && kind !== 'start' && race.line?.startsWith('start')) sounds.beep(true); // GO!
-  race.line = line;
-  if (race.running && now - race.t0 > 600000) race.running = false; // gave up?
-  const el = $('race');
-  el.classList.toggle('hidden', !race.running);
-  if (race.running) el.textContent = kind === 'start' ? '🏁 Ready… GO!' : `⏱️ ${((now - race.t0) / 1000).toFixed(2)}`;
 }
 
 // ---------- Things flying through the air ----------
