@@ -33,7 +33,7 @@ const PICTURE_BOX = [-0.45, 0.16, -0.5, 0.45, 0.84, -0.44];
 // Small things (lamps, furniture, flowers, toys…: models, plants and pictures) that can go
 // undrawn further off on the lower graphics settings. Not the ones that are part of how a place
 // looks, or that you travel on: stairs, slides, the steeple, elevators, the ski lift, train stops.
-const NOT_PROPS = new Set([149, 146, 145, 103, 90, 147]);
+const NOT_PROPS = new Set([149, 161, 146, 145, 103, 90, 147]);
 const isProp = (def, id) => ['model', 'plant', 'picture'].includes(def?.shape) && !NOT_PROPS.has(id);
 
 export const RAILING = 54;

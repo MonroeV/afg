@@ -249,6 +249,9 @@ export const BLOCKS = {
   157: { name: 'Pink Flamingo', shape: 'model', model: 'flamingo', facing: true, price: 10, store: 'tiki', isleOnly: true, box: [0.3, 0, 0.2, 0.7, 0.95, 0.8] },
   158: { name: 'Treasure Chest', shape: 'model', model: 'treasureChest', facing: true, price: 25, store: 'tiki', isleOnly: true, box: [0.1, 0, 0.2, 0.9, 0.7, 0.8], light: { color: 0xffd54f, power: 0.5, range: 10, always: true, y: 0.6 } },
   159: { name: 'Mini Volcano', shape: 'model', model: 'miniVolcano', price: 35, store: 'tiki', isleOnly: true, box: [0.08, 0, 0.08, 0.92, 0.8, 0.92], light: { color: 0xff6a2a, power: 0.9, range: 20, always: true, flicker: 0.2, y: 0.9 } },
+  // The Salt Lake Temple's pale grey stone (since v1.63; see temple.js), in neat courses.
+  160: { name: 'Temple Granite', tex: 'temple_granite', hidden: true, worldOnly: true },
+  161: { name: 'Granite Steps', shape: 'model', model: 'graniteSteps', facing: true, hidden: true, worldOnly: true, box: [0, 0, 0, 1, 1, 1], boxes: [[0, 0, 0, 1, 0.25, 1], [0, 0.25, 0, 1, 0.5, 0.75], [0, 0.5, 0, 1, 0.75, 0.5], [0, 0.75, 0, 1, 1, 0.25]] },
 };
 export const isleOnly = v => !!BLOCKS[v & 255]?.isleOnly || !!BLOCKS[Math.floor(v / 65536) & 255]?.isleOnly;
 export const HOME_PUMP = 153;

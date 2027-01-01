@@ -719,6 +719,12 @@ MODELS.stairs = {
   accent: [0, 1, 2, 3].map(i => box(1, 0.02, 0.06, 0.5, (i + 1) * 0.25 + 0.005, 1 - i * 0.25 - 0.03)),
   colors: { body: 0xb0b4b8, accent: 0xfdd835, metal: 0 },
 };
+// The Salt Lake Temple's steps: the same, in its pale stone (and no yellow edges).
+MODELS.graniteSteps = {
+  body: [0, 1, 2, 3].map(i => box(1, 0.25, 1 - i * 0.25, 0.5, i * 0.25 + 0.125, (1 - i * 0.25) / 2)),
+  accent: [0, 1, 2, 3].map(i => box(1, 0.02, 0.06, 0.5, (i + 1) * 0.25 + 0.005, 1 - i * 0.25 - 0.03)),
+  colors: { body: 0xaaa9a3, accent: 0x77766f, metal: 0 },
+};
 
 // ---------- The slide ----------
 // A shiny chute sloping down toward +z (from the top of its block at the back to the bottom at

@@ -39,6 +39,7 @@ import { buildSchool, QUIZ, QUIZ_COINS, QUIZ_DAILY, DESKS_IN_DOORWAYS, schoolFra
 import { buildMall, addThreads } from './mall.js';
 import { buildCinema, STAGE_IN_DOORWAYS, cinemaFrame } from './cinema.js';
 import { buildCastle, TREASURE_COINS } from './castle.js';
+import { buildTemple } from './temple.js';
 import { pullLever } from './drawbridge.js';
 import { buildDealership, newCarFor, LOT_KINDS, SHOW_KINDS, townCarsToKeep, SELL_SIGN } from './dealership.js';
 import { buildFireStation, FIRE_CALL, FIRE_GAP, FIRE_OUT, FIRE_LIFE, DOUSE, FIRE_REWARD, HOSE_RANGE } from './firestation.js';
@@ -69,7 +70,7 @@ import { landKind, normalizeRect, claimSizeOk, rectsOverlap, canBuild, claimAt, 
 
 const HOVER_NEAR = 250, HOVER_WAIT = 300; // a hovering Chinook waits for you, unless you're this far off for this long (seconds)
 const PLANE_HOME_AFTER = 300; // seconds a town airplane sits idle away from the airport before it's taken back
-export const SAVE_VERSION = 70;
+export const SAVE_VERSION = 71;
 const MAX_FAMILY = 5; // people in a family (from the Luxe Store)
 const MAX_HOLES = 3000; // holes in the ground at once
 const JOB_TIP = 2; // extra coins for a quick pizza delivery
@@ -447,6 +448,7 @@ export class GameRoom {
       this.upgradeTo68(gen);
       this.upgradeTo69();
       this.upgradeTo70();
+      this.upgradeTo71();
       this.setOriginal(gen);
       this.populate();
       return true;
@@ -615,6 +617,7 @@ export class GameRoom {
     if (data.version < 68) this.upgradeTo68(gen);
     if (data.version < 69) this.upgradeTo69();
     if (data.version < 70) this.upgradeTo70();
+ this.upgradeTo71();
     this.setOriginal(gen, data.damaged);
     this.populate();
     return true;
@@ -1724,6 +1727,26 @@ export class GameRoom {
       for (const c of depot.cars) this.spawn(this.addHome(c));
     }
     this.log(`Added the Bus Depot (${depot ? 'yes' : 'no room'})`);
+    this.onDirty();
+  }
+
+  // Worlds saved before version 71: the Salt Lake Temple on its hill, and a path to it (only into
+  // empty spots, on land nobody owns).
+  upgradeTo71() {
+    const get = (x, y, z) => this.get(x, y, z);
+    const set = (x, y, z, v) => {
+      if (inBounds(x, y, z) && v && !this.world.has(blockKey(x, y, z))) this.world.set(blockKey(x, y, z), v);
+    };
+    const land = this.siteLand(), dug = new Set(this.holes.keys()), cars = [...this.homes.values(), ...this.vehicles.values()];
+    for (const k of this.tunnels) dug.add(k.split(',').filter((_, i) => i !== 1).join());
+    const t = this.places?.temple ? null : buildTemple({ get, set, canUse: (x, z) => land(x, z) && !dug.has(`${x},${z}`) && cars.every(c => Math.hypot(c.x - x, c.z - z) > 5) });
+    if (t) {
+      this.claims.push(t.claim);
+      for (const [x, y, z, text] of t.signs) this.signs.set(blockKey(x, y, z), cleanSignText(text));
+      this.places = { ...this.places, temple: t.place };
+      pavePath(t.place.gate, get, set, this.freeLand());
+    }
+    this.log(`Added the Salt Lake Temple (${t ? `${t.place.x}, ${t.place.z}` : 'no room'})`);
     this.onDirty();
   }
 
@@ -3243,6 +3266,7 @@ export class GameRoom {
       mall: this.places?.mall || null, // the mall (its escalators carry you)
       library: this.places?.library?.rect || null, // the library (pull a book off a shelf)
       cinema: this.places?.cinema || null, // the cinema: its screen and marquee (see cinemaui.js)
+      temple: this.places?.temple || null, // the Salt Lake Temple: where to draw its carving (see templeview.js)
       castle: this.places?.castle || null, // the castle: its levers and treasures
       dealer: this.places?.dealer || null, // BuildZone Motors (selling a car back: park it there)
       golfBoard: this.golfBoard.map(r => [r.name, r.total]),

@@ -23,6 +23,7 @@ import { KartUI } from './kartui.js';
 import { RocketUI } from './rocketui.js';
 import { StadiumUI } from './stadiumui.js';
 import { GolfUI } from './golfui.js';
+import { TempleView } from './templeview.js';
 import { CinemaUI } from './cinemaui.js';
 import { FireHose, steam } from './firehose.js';
 import { AirportLights } from './airportlights.js';
@@ -381,7 +382,7 @@ let builderUI = null; // (👷 builders for hire: see builderui.js)
 let garage = null; // (🔑 My vehicles: see garage.js)
 let mallPlace = null, cinemaUI = null, castlePlace = null; // (the mall: its escalators carry you up and down)
 let hurt = 0, hurtNag = 0, hospitalPlace = null; // (ouch: a big fall or a crash 🤕; the hospital makes you better)
-let zooAnimals = null, farmAnimals = null, kartUI = null, rocketUI = null, airlineUI = null, spaceGate = null, stadiumUI = null, golfUI = null; // the zoo's animals, the farm's, and the go-kart track's lights and lap times
+let zooAnimals = null, farmAnimals = null, kartUI = null, rocketUI = null, airlineUI = null, spaceGate = null, stadiumUI = null, golfUI = null, templeView = null; // the zoo's animals, the farm's, and the go-kart track's lights and lap times
 let zooAim = null; // (the one under the crosshair)
 let fireHose = null; // fires in town, and the fire trucks' hoses
 let airportLights = null; // the airport's runway, taxiway and approach lights
@@ -1089,6 +1090,7 @@ async function putUpWorld(welcome, resume) {
   rocketUI.setPlace(welcome.space, welcome.rocket);
   airlineUI.setPlace(welcome.intl, welcome.airport);
   minimap.planes = airlineUI.sky.marks;
+  templeView.setPlace(welcome.temple);
   stadiumUI.setPlace(welcome.stadium, welcome.sball);
   golfUI.setPlace(welcome.golf, welcome.golfBoard);
   hospitalPlace = welcome.hospital || null;
@@ -1498,6 +1500,7 @@ farmAnimals = new FarmAnimals({ scene, effects, sounds });
 const lateHud = { toast: (...a) => hud?.toast(...a) };
 kartUI = new KartUI({ scene, sounds, hud: lateHud });
 rocketUI = new RocketUI({ scene, sounds, effects, hud: lateHud });
+templeView = new TempleView({ scene, materials: () => materials });
 stadiumUI = new StadiumUI({ scene, sounds, effects, hud: lateHud, net });
 net.on('sball', msg => stadiumUI.serverBall(msg));
 net.on('goal', msg => stadiumUI.goal(msg));
@@ -8989,6 +8992,7 @@ function frame(timestamp) {
     structures.drain(dt);
     stadiumUI.update(dt, time, player, camera.position, !riding() && !rocketUI.riding && !player.flying);
     golfUI.update(dt, gameTime(worldDay, sky.time), player);
+    templeView.update(seenFrom, sky.dayK);
     cinemaUI.update(dt, gameTime(worldDay, sky.time), camera.position);
     // Hurt: a reminder now and then (or, with the Paramedics' first aid, better by yourself).
     if (hurt) {

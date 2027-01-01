@@ -326,6 +326,20 @@ customize your character, drive cars, build anything and play with friends.
   (walls hide it: you have to go looking). Each player finds each one once (`shared/secrets.js`,
   `secretsui.js`). Since v1.1 there are two more on Misty Mountain: its snowy peak, and the cave
   behind the waterfall.
+- **🏛️ The Salt Lake Temple** (since v1.63): on a small green hill southwest of town (🏛️ on the map), a
+  replica of the real one, a block for every two feet: 93 blocks long, 59 wide and 112 high, facing
+  east. Climb the steps between the two reflecting pools and have a look round it.
+  - Measured from the 1971 survey photograph of its east front (HABS UT-2) and its known sizes. All six
+    towers (the east ones six feet higher), each with its stepped battlements, twelve pinnacles and
+    spire; the arched and oval windows in eight bays down each side; the four carved doors.
+  - Look for the carved stones, from the bottom up: 🌍 earth, 🌙 moon (in all its phases), ☀️ sun and
+    ⭐ stars; clouds ☁️ with light breaking through, high on the east middle tower; the all-seeing eye
+    and the clasped hands over the big windows; the gold writing; and on the west side the **Big
+    Dipper**, pointing to the North Star. On top, the golden angel Moroni with his trumpet.
+  - It glows softly after dark, with warm windows. It's closed: you look at it from outside.
+  - The hill, walls and towers are blocks (`shared/temple.js`); the finer carving is one model laid over
+    them (`templeview.js`), so it's only a few more things to draw.
+  - Saved worlds get it when they load (save version 71), on empty land nobody owns.
 - **🚌 Drive the city bus!** (since v1.62): the **Bus Depot** (🚌 on the map) is by the road just north
   of the town square, with two city buses. Talk to **Winnie** there and she gives you a route: up to
   seven stops all round town, then back to the depot. A blue line on the road (and on the map) shows
@@ -2082,6 +2096,7 @@ public/
     airliners.js       The airliners in the sky: the way they fly (round the town, out to sea), for everyone to see
     airmovie.js        The movie on the plane: its script, pictures, voices and music
     voices.js          People talking out loud: fetching and playing the recordings, if this computer can
+    templeview.js      The Salt Lake Temple's carving: windows, stones, turrets, spires, the angel; lit up at night
     stadiumui.js       The stadium's giant ball (and kicking it), the scoreboard and the cheering crowd
     cinemaui.js        The cinema's giant screen (the TV channels, big) and its marquee
     sitcom.js          The Blocksons: the sitcom on the cinema's screen (cast, sets, script) and the sitcoms' sound
@@ -2178,6 +2193,7 @@ public/
       isle.js          Paradise Island, both its airports and its market: the buildings, the city's lots and roads
       airline.js       The flights: check-in to gate, who's aboard, meals, stamps; which side of the sea you're on
       citycrew.js      The city builders on Paradise Island: what they build next, and building it
+      temple.js        The Salt Lake Temple and its hill: their blocks, and the sizes its carving is made from
       stadium.js       The stadium: field, goals, stands, floodlights; the giant ball's physics (stepBall)
       minigolf.js      Putt Putt Paradise: the nine holes (lanes, par, windmill, pond, bumpers, loop, castle)
       skatepark.js     Ramp City Skate Park: kickers, fun box, half-pipe, quarter pipes, rails, boards and bikes

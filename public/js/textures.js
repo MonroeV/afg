@@ -245,6 +245,18 @@ function marble(u, v) {
   return { c, h: 0.5 };
 }
 
+// The Salt Lake Temple's stone: pale grey quartz monzonite with dark specks, two courses a block.
+function templeGranite(u, v) {
+  const row = Math.floor(v * 2), fy = v * 2 - row, fx = (u + row * 0.5) % 1;
+  const joint = Math.min(fy, 1 - fy) < 0.022 || Math.min(fx, 1 - fx) < 0.011;
+  const n = fbm(u, v, 6, 3, 1200), speck = hash(Math.floor(u * 128), Math.floor(v * 128), 1201);
+  let c = mixc([0.55, 0.545, 0.52], [0.66, 0.655, 0.63], n);
+  if (speck > 0.94) c = shade(c, 0.78);
+  else if (speck < 0.05) c = shade(c, 1.08);
+  if (joint) c = shade(c, 0.8);
+  return { c, h: joint ? 0.2 : 0.6 + n * 0.15 };
+}
+
 function concrete(tint, gloss = 0) {
   return (u, v) => {
     const n = fbm(u, v, 8, 6, 120);
@@ -639,6 +651,7 @@ const GENERATORS = {
   sand,
   metal,
   marble,
+  temple_granite: templeGranite,
   concrete: concrete([0.68, 0.68, 0.66]),
   paint_red: concrete([0.72, 0.12, 0.10], 0.1),
   paint_blue: concrete([0.12, 0.28, 0.72], 0.1),
