@@ -40,6 +40,7 @@ import { buildMall, addThreads } from './mall.js';
 import { buildCinema, STAGE_IN_DOORWAYS, cinemaFrame } from './cinema.js';
 import { buildCastle, TREASURE_COINS } from './castle.js';
 import { buildTemple, rebuildTemple } from './temple.js';
+import { buildTempleDrive } from './templedrive.js';
 import { pullLever } from './drawbridge.js';
 import { buildDealership, newCarFor, LOT_KINDS, SHOW_KINDS, townCarsToKeep, SELL_SIGN } from './dealership.js';
 import { buildFireStation, FIRE_CALL, FIRE_GAP, FIRE_OUT, FIRE_LIFE, DOUSE, FIRE_REWARD, HOSE_RANGE } from './firestation.js';
@@ -70,7 +71,7 @@ import { landKind, normalizeRect, claimSizeOk, rectsOverlap, canBuild, claimAt, 
 
 const HOVER_NEAR = 250, HOVER_WAIT = 300; // a hovering Chinook waits for you, unless you're this far off for this long (seconds)
 const PLANE_HOME_AFTER = 300; // seconds a town airplane sits idle away from the airport before it's taken back
-export const SAVE_VERSION = 72;
+export const SAVE_VERSION = 73;
 const MAX_FAMILY = 5; // people in a family (from the Luxe Store)
 const MAX_HOLES = 3000; // holes in the ground at once
 const JOB_TIP = 2; // extra coins for a quick pizza delivery
@@ -450,6 +451,7 @@ export class GameRoom {
       this.upgradeTo70();
       this.upgradeTo71();
       this.upgradeTo72();
+      this.upgradeTo73();
       this.setOriginal(gen);
       this.populate();
       return true;
@@ -620,6 +622,7 @@ export class GameRoom {
     if (data.version < 70) this.upgradeTo70();
     if (data.version < 71) this.upgradeTo71();
     if (data.version < 72) this.upgradeTo72();
+    if (data.version < 73) this.upgradeTo73();
     this.setOriginal(gen, data.damaged);
     this.populate();
     return true;
@@ -1732,8 +1735,8 @@ export class GameRoom {
     this.onDirty();
   }
 
-  // Worlds saved before version 71: the Salt Lake Temple on its hill, and a path to it (only into
-  // empty spots, on land nobody owns).
+  // Worlds saved before version 71: the Salt Lake Temple on its hill (only into empty spots, on
+  // land nobody owns). The way to it comes in version 73.
   upgradeTo71() {
     const get = (x, y, z) => this.get(x, y, z);
     const set = (x, y, z, v) => {
@@ -1746,14 +1749,12 @@ export class GameRoom {
       this.claims.push(t.claim);
       for (const [x, y, z, text] of t.signs) this.signs.set(blockKey(x, y, z), cleanSignText(text));
       this.places = { ...this.places, temple: t.place };
-      pavePath(t.place.gate, get, set, this.freeLand(), t.place.rect);
     }
     this.log(`Added the Salt Lake Temple (${t ? `${t.place.x}, ${t.place.z}` : 'no room'})`);
     this.onDirty();
   }
 
-  // Version 71's temple wasn't quite right (see temple.js), and its path never got to a road: it's
-  // built again in the same spot. It's the temple's own land, and only its own stone is touched.
+  // Version 71's temple wasn't quite right (see temple.js): it's built again in the same spot. It's the temple's own land, and only its own stone is touched.
   upgradeTo72() {
     const old = this.places?.temple, get = (x, y, z) => this.get(x, y, z);
     const set = (x, y, z, v) => {
@@ -1769,15 +1770,43 @@ export class GameRoom {
     });
     if (place) {
       this.places = { ...this.places, temple: place };
-      // (Version 71 laid the path's first block, and stopped there.)
-      const [x, z] = place.gate, [x0, z0, x1, z1] = place.rect, begun = blockId(get(x, 0, z)) === 24 ? 1 : 0;
-      pavePath([x + begun, z], get, set, this.freeLand(), [x0, z0, x1 + begun, z1]);
       // Anybody who squeezed in and left the game in there would come back shut inside: they come back
       // at the foot of the steps.
-      const [bx, by, bz] = place.base;
+      const [x, z] = place.gate, [bx, by, bz] = place.base;
       for (const p of Object.values(this.spots)) if (p[1] >= by && p[0] >= bx - 1 && p[0] <= bx + 96 && p[2] >= bz - 1 && p[2] <= bz + 60) p.splice(0, 3, x + 0.5, 0, z + 0.5);
     }
     this.log(`Put the Salt Lake Temple right (${place ? 'yes' : old ? 'it was already' : 'there isn’t one'})`);
+    this.onDirty();
+  }
+
+  // Worlds saved before version 73: a road to the temple from the nearest one, and a parking lot like
+  // the Washington D.C. Temple's (templedrive.js). Only on empty spots on land nobody owns; on the lot
+  // it takes the place of version 72's footpath (not anything somebody put there).
+  upgradeTo73() {
+    const place = this.places?.temple, get = (x, y, z) => this.get(x, y, z);
+    const set = (x, y, z, v) => inBounds(x, y, z) && v && !this.world.has(blockKey(x, y, z)) && !!this.world.set(blockKey(x, y, z), v);
+    const cars = [...this.homes.values(), ...this.vehicles.values()];
+    const open = (x, z) => !claimAt(this.claims, x, z); // (paving can go over a hole: it heals. See healHoles)
+    const drive = place && buildTempleDrive({
+      place, get, set,
+      remove: (x, y, z) => this.world.delete(blockKey(x, y, z)),
+      canPave: open,
+      canUse: (x, z) => open(x, z) && !this.holes.has(`${x},${z}`) && cars.every(c => Math.hypot(c.x - x, c.z - z) > 5),
+      footpath: (x, z) => {
+        const k = blockKey(x, 0, z);
+        return !this.strays.map.has(k) && !this.paints.has(k) && !this.paints.has(`${k}|f`);
+      },
+    });
+    if (drive) {
+      this.claims.push(drive.claim);
+      for (const [x, y, z, text] of drive.signs) this.signs.set(blockKey(x, y, z), cleanSignText(text));
+      for (const c of drive.cars) this.spawn(this.addHome(c));
+    } else if (place) {
+      // No room: just a path, if it hasn't got one (version 71 laid the first block of one, and stopped there).
+      const [x, z] = place.gate, [x0, z0, x1, z1] = place.rect, begun = blockId(get(x, 0, z)) === 24 ? 1 : 0;
+      if (![[1, 0], [0, 1], [0, -1]].some(([dx, dz]) => blockId(get(x + dx, 0, z + dz)) === 24)) pavePath([x + begun, z], get, set, this.freeLand(), [x0, z0, x1 + begun, z1]);
+    }
+    this.log(`Added the road to the Salt Lake Temple and its parking lot (${drive ? `${drive.spaces} spaces` : place ? 'no room' : 'there isn’t a temple'})`);
     this.onDirty();
   }
 

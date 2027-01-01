@@ -348,6 +348,13 @@ customize your character, drive cars, build anything and play with friends.
     more, the hill can be walked up from any side, and there's a path all the way to the road. Worlds
     that have the first one get it built again in the same spot (save version 72: only its own stone
     is touched).
+  - Since v1.65 you can drive there: a road from the town's main road, and a parking lot in front of the
+    steps (`shared/templedrive.js`) laid out like the Washington D.C. Temple's: an oval with a drive all
+    round it, a garden down the middle with a walk on each side, a round fountain at the temple's end,
+    and trees all round. 76 spaces, with a couple of cars in them. The city bus can stop there too.
+  - Saved worlds get the road and the lot when they load (save version 73), in empty spots on land nobody
+    owns. Wild trees and anything people have built stay where they are. If there's no room, there's
+    just a footpath.
 - **🚌 Drive the city bus!** (since v1.62): the **Bus Depot** (🚌 on the map) is by the road just north
   of the town square, with two city buses. Talk to **Winnie** there and she gives you a route: up to
   seven stops all round town, then back to the depot. A blue line on the road (and on the map) shows
@@ -2202,6 +2209,7 @@ public/
       airline.js       The flights: check-in to gate, who's aboard, meals, stamps; which side of the sea you're on
       citycrew.js      The city builders on Paradise Island: what they build next, and building it
       temple.js        The Salt Lake Temple and its hill: their blocks, and the sizes its carving is made from
+      templedrive.js   The road to the temple and its parking lot (the oval, the garden, the fountain)
       stadium.js       The stadium: field, goals, stands, floodlights; the giant ball's physics (stepBall)
       minigolf.js      Putt Putt Paradise: the nine holes (lanes, par, windmill, pond, bumpers, loop, castle)
       skatepark.js     Ramp City Skate Park: kickers, fun box, half-pipe, quarter pipes, rails, boards and bikes
