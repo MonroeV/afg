@@ -2083,6 +2083,8 @@ public/
       music.js         Music blocks: stepping on them, and changing their note
       photos.js        Taking photos, and putting the HUD away for them
       races.js         Races: the clock between a Start line and a Finish line
+      showperson.js    Which people are drawn, and which cast shadows
+      snow.js          Falling snow, powder behind skis, and bubbling hot tubs
     hud.js             Hotbar, item menu, chat and info panels
     touch.js           Phone and tablet controls: joystick, look and tap, round pads
     toddler.js         Little Kid Mode: level camera, hold-to-walk, hops and fun, nothing breaks

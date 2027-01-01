@@ -4,7 +4,7 @@ import {
   BLOCKS, WORLD, ISLE_SIDE, offMap, inBounds, blockId, blockMeta, shapeOf, isReplaceable, makeBlock, doorFacingFromYaw, paintOf, withPaint,
   railMask, railBoxes, nearestRailEdge, canHoldItem, stack, itemOf, floorOf, turnLine, blockKey, faceIndex, hexToRgb,
   switchable, lightOff, toggleLight, setDoorOpen, isWaterBlock, facingTowards,
-  PAINT_COLORS, PAINT_NAMES, DOOR_OPEN, DOOR_TOP, BED_FOOT, NOTE_NAMES, NOTE_FREQS, PICTURES, isSnowyAt, SNOW_LINE, SIGN, SIGN_LENGTH,
+  PAINT_COLORS, PAINT_NAMES, DOOR_OPEN, DOOR_TOP, BED_FOOT, NOTE_NAMES, NOTE_FREQS, PICTURES, isSnowyAt, SIGN, SIGN_LENGTH,
   GOLD_PAINT, GOLD_HEX, ELEVATOR, isCrop, isFlower, flowerFits, cropStage, cropWet, CROP_RIPE, WATER_DEPTH,
   SHOP_TOOLS,
 } from './shared/blocks.js';
@@ -115,10 +115,13 @@ import { race, updateRace } from './main/races.js';
 import { blowBubbles, popBubbles } from './main/bubbles.js';
 import { photoPending, takePhoto, savePhoto, toggleHud } from './main/photos.js';
 import { playMusic, stepMusic, changeNote } from './main/music.js';
+import { startSnow, updateSnow } from './main/snow.js';
+import { showPerson } from './main/showperson.js';
 import { FOODS, HUNGER_FULL, FREE_TACOS, ISLE_BOOST, hungerSpeed } from './shared/food.js';
 
 // Lent to the pieces of this file that have moved to files of their own (js/main/: see SPLIT-PLAN.md).
 Object.defineProperties(g, {
+  camera: { get: () => camera },
   canBuildAt: { get: () => canBuildAt },
   canvas: { get: () => canvas },
   effects: { get: () => effects },
@@ -130,7 +133,9 @@ Object.defineProperties(g, {
   myId: { get: () => myId },
   net: { get: () => net },
   player: { get: () => player },
+  scene: { get: () => scene },
   sounds: { get: () => sounds },
+  weather: { get: () => weather },
   withMeta: { get: () => withMeta },
   world: { get: () => world },
 });
@@ -5751,86 +5756,7 @@ function updateJob(dt, time) {
   }
 }
 
-// ---------- Snow ----------
-// Snowflakes drift down around you up in the snowy country, skis throw up powder, and hot tubs
-// bubble.
-
-const snowfall = (() => {
-  const n = 700, pos = new Float32Array(n * 3);
-  for (let i = 0; i < n * 3; i++) pos[i] = (Math.random() - 0.5) * 50;
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.14, transparent: true, opacity: 0, depthWrite: false }));
-  pts.frustumCulled = false;
-  scene.add(pts);
-  return pts;
-})();
-let powderTimer = 0, fizzTimer = 0;
-
-function updateSnow(dt, time) {
-  const c = camera.position;
-  const cold = Math.max(0, Math.min(1, (SNOW_LINE - c.z) / 12));
-  snowfall.material.opacity = cold * 0.85;
-  snowfall.visible = cold > 0;
-  if (cold > 0) {
-    const a = snowfall.geometry.attributes.position.array;
-    for (let i = 0; i < a.length; i += 3) {
-      a[i + 1] -= dt * (1.2 + (i % 7) * 0.12);
-      a[i] += Math.sin(time * 0.7 + i) * dt * 0.3;
-      // (Not indoors: a flake that's under a roof goes back up to the sky.)
-      if (a[i + 1] < -12 || weather?.sheltered(c.x + a[i], c.y + a[i + 1], c.z + a[i + 2])) a[i + 1] = 12 - Math.random() * 2;
-    }
-    snowfall.geometry.attributes.position.needsUpdate = true;
-    snowfall.position.set(c.x, c.y, c.z);
-  }
-  // Powder spraying up behind the skis.
-  powderTimer -= dt;
-  if (player.skiing && powderTimer <= 0) {
-    powderTimer = 0.05;
-    effects.powder(player.pos.x, player.pos.y + 0.1, player.pos.z, Math.hypot(player.vel.x, player.vel.z) / 20);
-  }
-  // Bubbles in hot tubs nearby.
-  fizzTimer -= dt;
-  if (fizzTimer <= 0) {
-    fizzTimer = 0.12;
-    for (const [x, y, z] of hotTubs()) {
-      if ((x - c.x) ** 2 + (z - c.z) ** 2 > 400) continue;
-      effects.fizz(x + 0.2 + Math.random() * 0.6, y + 0.55, z + 0.2 + Math.random() * 0.6);
-    }
-  }
-}
-
-// Someone far off isn't drawn (on the lower settings), and only people near you cast shadows
-// (since v0.86: each person is a dozen parts, and with 60 people about town their shadows were
-// most of the work of drawing the shadows in the town square). Each part remembers whether it
-// casts one at all.
-const PEOPLE_SHADOWS = 30;
-function showPerson(a, viewSq) {
-  const d2 = a.pos.distanceToSquared(camera.position);
-  a.root.visible = d2 < viewSq && !a.cloaked;
-  const shade = d2 < PEOPLE_SHADOWS * PEOPLE_SHADOWS;
-  if (a.shadows === shade && a.shadowParts === a.root.children.length) return;
-  a.shadows = shade;
-  a.shadowParts = a.root.children.length; // (dressed differently: set up again)
-  a.root.traverse(o => {
-    if (!o.isMesh) return;
-    o.userData.casts ??= o.castShadow;
-    o.castShadow = shade && o.userData.casts;
-  });
-}
-
-// Where the hot tubs are (worked out again only when the world changes: there are thousands of
-// lights to look through).
-let tubCache = { revision: -1, list: [] };
-function hotTubs() {
-  if (tubCache.revision === world.revision) return tubCache.list;
-  const list = [];
-  for (const k of world.lamps) {
-    const [x, y, z] = k.split(',').map(Number);
-    if (BLOCKS[blockId(world.get(x, y, z))]?.hotTub) list.push([x, y, z]);
-  }
-  return (tubCache = { revision: world.revision, list }).list;
-}
+startSnow(); // (the falling snow: see js/main/snow.js)
 
 // ---------- Teleporters ----------
 // Not just people: the ball, pets, vehicles and water balloons zoom through them too.
