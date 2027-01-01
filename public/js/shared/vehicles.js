@@ -70,7 +70,7 @@ export const VEHICLES = {
   // two on the couch; a kitchen, a TV, a bathroom and a big bed at the back (B: sleep, parked), and
   // G rolls the awning out. (A seat's 4th number turns you to face across the RV.)
   rv: {
-    name: 'RV', mass: 7500, length: 8.2, width: 2.6, ride: 0.42, bodyH: 2.5, cabinH: 0, wheelR: 0.5, maxSpeed: 12, accel: 4.5, gears: 3, respawn: 60,
+    name: 'RV', mass: 7500, length: 8.2, width: 2.6, ride: 0.42, bodyH: 2.5, cabinH: 0, wheelR: 0.5, maxSpeed: 12, accel: 4.5, gears: 3, respawn: 60, turn: 0.34,
     seats: [[-0.6, 1.08, -3.15], [0.6, 1.08, -3.15], [-0.78, 1.15, -2.15, Math.PI], [-0.78, 1.15, -0.95, 0], [0.92, 1.15, -1.9, Math.PI / 2], [0.92, 1.15, -1.05, Math.PI / 2]],
     walkIn: true, beds: [[-0.45, 1.22, 3.9], [0.45, 1.22, 3.9], [0.92, 1.18, -0.6]], special: 'awning', lightY: 0.55, engine: 'diesel', pitch: 1.1,
   },
@@ -112,7 +112,7 @@ export const VEHICLES = {
   },
   // A yellow school bus (at the school): long, with rows of seats for lots of friends. G swings
   // its red STOP sign out (and back).
-  // turn (both buses, since v1.66): how wide it turns for its length (the rest: 0.62). At 0.62 they
+  // turn (both buses, since v1.66, and the RV, v1.68): how wide it turns for its length (the rest: 0.62). At 0.62 they
   // needed 8 to 16 blocks to turn in, and a street's only 7 across.
   bus: {
     name: 'School Bus', mass: 9000, length: 8.4, width: 2.5, ride: 0.45, bodyH: 2.0, cabinH: 0, wheelR: 0.5, maxSpeed: 15, accel: 5, gears: 3, respawn: 60, turn: 0.34,

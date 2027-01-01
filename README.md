@@ -365,7 +365,7 @@ customize your character, drive cars, build anything and play with friends.
     is 150).
   - The school bus will do, too. Worlds from before v1.62 get the depot on empty land nobody owns.
   - Since v1.66 both buses turn much tighter (about 5 blocks going slowly, 9 flat out; it was 9 to 16), so
-    they get round the street corners in town (`turn` in `shared/vehicles.js`).
+    they get round the street corners in town (`turn` in `shared/vehicles.js`). Since v1.68 the RV does too.
 - **🪢 Down the Chinook's rope** (since v1.62): press **E** (🚪) up in the air and the Chinook stops, a
   rope drops and down you slide. It hovers up there, rotors turning, till you come back: stand by the
   rope and press **E** (✋), and up you go, back into the pilot's seat. (E on the rope turns you round.)
