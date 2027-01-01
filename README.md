@@ -544,6 +544,14 @@ customize your character, drive cars, build anything and play with friends.
     corner, then the opposite one (up to 48 × 48, on your own land): everything in the orange box
     goes, however tall, a block at a time from the top. It tells you how many blocks, how long and
     about how much first. Same pay as building; 🛑 stops it and keeps what's left.
+  - **The big green button says what's next** (since v1.78), and it's always in sight at the bottom:
+    - **🚩 Get land**, if you have none: it puts the Land Flag in your hand, and the hint says how
+      big the land has to be (✅ once what you're marking is big enough).
+    - **🚩 Make it bigger**, if your land's too small: the same, and it shows the way to your land.
+    - **🏡 More Land**, if the building's bigger than your land can be yet: it shows the way to the
+      store that sells more.
+    - **📍 Pick the spot**, once there's room. Closing the menu is a little ✕ in the corner (or Esc).
+      Before, a big ✅ DONE looked like the way to hire them, and with no land the button did nothing.
   - **📍 Pick the spot**: a green outline follows where you look, facing you, and stays on your
     own land (home or vacation). Click, and it tells you how many blocks are in the way, how long
     it'll take and about what it'll cost before anything happens. Right-click: never mind.

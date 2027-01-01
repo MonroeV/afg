@@ -38,7 +38,8 @@ function button(text, on, click, title = '') {
 
 export class BuilderUI {
   // claims(), me(), coins(), colors() (each block's color: minimap.js), blockAt(x, y, z), net, toast, sounds,
-  // ask, guide(spot), onOpen(), onClose()
+  // ask, guide(spot), landHere() ({ mine, max, top }: your land on this side of the sea, how long a side
+  // can be now, and with all the More Land there is), getLand(mine), moreLand(), onOpen(), onClose()
   constructor(scene, deps) {
     Object.assign(this, deps);
     this.open = false;
@@ -50,6 +51,7 @@ export class BuilderUI {
     this.workers = 1;
     this.hours = 1;
     this.spot = { x: 0, z: 0, turn: 0, ok: false };
+    this.need = null; // (🚩 Get land: how big it has to be for what you picked, [w, d])
     this.corner = null; // (💥: the first corner, once you've clicked it: { x, z, land })
     // Where it'll go: a see-through box, green (or red: it doesn't fit there), with an arrow-like
     // step at its front.
@@ -58,7 +60,7 @@ export class BuilderUI {
     this.ghost.add(this.edges);
     this.ghost.visible = false;
     scene.add(this.ghost);
-    $('builders-done').addEventListener('click', () => this.close());
+    $('builders-close').addEventListener('click', () => this.close());
     this.row = document.createElement('div');
     this.row.className = 'todo-row hidden';
     this.row.dataset.row = 'builders';
@@ -96,6 +98,7 @@ export class BuilderUI {
 
   show() {
     this.stopPlacing();
+    this.need = null;
     this.open = true;
     this.sig = '';
     $('builders').classList.remove('hidden');
@@ -115,17 +118,21 @@ export class BuilderUI {
   }
 
   render() {
-    const el = $('builders-body');
+    const el = $('builders-body'), foot = $('builders-foot');
     // (Only when something's changed: a button swapped mid-tap would lose the tap.)
-    const s = this.site, sig = JSON.stringify(s ? [s.why, s.stage, s.workers, s.left < 0, this.sure, this.workers, this.hours] : [this.plan, this.plan === CLEAR ? this.lands().length : this.opts(), this.workers, this.hours]);
+    const s = this.site, sig = JSON.stringify(s ? [s.why, s.stage, s.workers, s.left < 0, this.sure, this.workers, this.hours] : [this.plan, this.plan === CLEAR ? 0 : this.opts(), this.workers, this.hours, this.next().text]);
     if (sig !== this.sig) {
       this.sig = sig;
-      const at = el.querySelector('.bld-plans')?.scrollTop || 0;
-      el.textContent = '';
+      const at = el.querySelector('.bld-plans')?.scrollTop || 0, down = el.scrollTop;
+      el.textContent = foot.textContent = '';
       if (s) this.renderSite(el, s);
-      else this.renderPlans(el);
+      else {
+        this.renderPlans(el);
+        foot.append(this.goButton());
+      }
       const plans = el.querySelector('.bld-plans');
       if (plans) plans.scrollTop = at;
+      el.scrollTop = down;
     }
     if (s) {
       el.querySelector('.bld-bar i').style.width = `${s.pct * 100}%`;
@@ -243,11 +250,6 @@ export class BuilderUI {
     const info = document.createElement('div');
     info.className = 'bld-info';
     info.textContent = `📐 ${w} × ${d} · 🧱 ${n} · ⏱️ ${mins(time)} · 🪙 ${this.cost(n)}`;
-    const go = document.createElement('button');
-    const fits = this.lands().some(c => this.fits(c, w, d) || this.fits(c, d, w));
-    go.textContent = fits ? '📍 Pick the spot' : `🚩 ${w} × ${d} ❓`;
-    go.disabled = !fits;
-    go.addEventListener('click', () => this.startPlacing());
     // ✂️ A look inside: slide it down, and the top comes off.
     const look = document.createElement('label'), knife = document.createElement('input');
     look.className = 'bld-look';
@@ -262,26 +264,67 @@ export class BuilderUI {
       show();
     });
     look.append('✂️', knife);
-    canvas.after(look, info, go); // (always in sight: the choices scroll)
+    canvas.after(look, info);
     el.append(plans, side);
     show();
   }
 
   // 💥 Only taking things down: mark a box on your land, corner to corner.
   clearSide() {
-    const side = document.createElement('div'), big = document.createElement('div'), go = document.createElement('button'), lands = this.lands();
+    const side = document.createElement('div'), big = document.createElement('div');
     side.className = 'bld-side';
     big.className = 'bld-big bld-info';
     big.textContent = '👷 💥 🏚️ ➡️ 🌱';
-    go.textContent = lands.length ? '📍 Mark 2 corners' : '🚩 ❓';
-    go.disabled = !lands.length;
-    go.addEventListener('click', () => this.startPlacing());
-    side.append(big, go, ...this.crewRows());
+    side.append(big, ...this.crewRows());
     return side;
+  }
+
+  // The big green button (since v1.78): whatever comes next. Picking the spot, or first some land
+  // (or more of it) for it to go on.
+  next() {
+    const clear = this.plan === CLEAR, s = clear ? null : drawPlan(this.plan, this.opts()).size;
+    const [w, d] = clear ? [1, 1] : [s[1] - s[0] + 1, s[3] + 1], long = Math.max(w, d), size = clear ? '' : ` · ${w} × ${d}`;
+    if (this.roomFor(w, d)) return { text: clear ? '📍 Mark 2 corners' : '📍 Pick the spot', go: () => this.startPlacing() };
+    const { mine, max, top } = this.landHere();
+    if (long <= max) {
+      return { text: `🚩 ${mine ? 'Make it bigger' : 'Get land'}${size}`, go: () => {
+        this.close();
+        this.need = clear ? null : [w, d];
+        this.getLand(mine);
+      } };
+    }
+    if (long > top) return { text: `🚩${size} 🚫` }; // (too big for Paradise Island)
+    return { text: `🏡 More Land${size}`, go: () => {
+      this.close();
+      this.moreLand();
+    } };
+  }
+
+  goButton() {
+    const b = document.createElement('button'), { text, go } = this.next();
+    b.textContent = text;
+    b.disabled = !go;
+    if (go) b.addEventListener('click', go);
+    return b;
+  }
+
+  // While you're marking land for a building: how big it has to be, and whether this much will do.
+  landHint(rect) {
+    if (!this.need) return '';
+    const [w, d] = this.need;
+    return ` · 👷 ${w} × ${d}${rect ? (this.fits(rect, w, d) || this.fits(rect, d, w) ? ' ✅' : ' ❌') : ''}`;
+  }
+
+  // Somebody's land changed: is there room for it now?
+  landChanged() {
+    if (!this.need || !this.roomFor(...this.need)) return;
+    this.need = null;
+    this.toast('🚩 ✅ ➡️ ⏸ 👷');
   }
 
   cost = n => Math.ceil(n * BLOCK_TIME * WAGE / 3600);
   lands = () => this.claims().filter(c => c.key === nameKey(this.me()));
+  roomFor = (w, d) => this.lands().some(c => this.fits(c, w, d) || this.fits(c, d, w));
   fits = (c, w, d) => c.x1 - c.x0 + 1 >= w && c.z1 - c.z0 + 1 >= d;
 
   // The little picture: from up in the air, off to its front right.

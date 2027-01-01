@@ -1102,8 +1102,13 @@ body.touch .todo-sub { font-size: 11px; }
 .garage-row button { width: auto; margin: 0; padding: 8px 12px; font-size: 15px; white-space: nowrap; }
 .garage-sell { background: #2e9d4f; box-shadow: 0 4px 0 #1d6b34; color: #fff; }
 /* 👷 Builders for hire (builderui.js) */
-.builders-panel { width: min(900px, 100%); }
-#builders-body { display: flex; flex-wrap: wrap; gap: 12px; width: 100%; margin-bottom: 12px; }
+/* (The choices scroll; ✕ and the big green button always stay in sight.) */
+.panel.builders-panel { position: relative; display: flex; flex-direction: column; overflow: hidden; width: min(900px, 100%); }
+#builders-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-wrap: wrap; gap: 12px; width: 100%; }
+#builders-close { position: absolute; top: 14px; right: 14px; z-index: 3; width: 44px; height: 44px; margin: 0; padding: 0; font-size: 20px; }
+#builders-foot button { background: #43c463; box-shadow: 0 5px 0 #1d6b34; color: #06240f; font-size: 22px; }
+#builders-foot button:active { box-shadow: 0 1px 0 #1d6b34; }
+#builders-foot button:disabled { cursor: default; }
 .bld-plans { flex: 1 1 240px; display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; align-content: start; max-height: 62vh; overflow-y: auto; }
 .bld-plans button { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 0; padding: 6px 2px; font-size: 12px; }
 .bld-plans .big { font-size: 30px; line-height: 1.1; }
@@ -1147,7 +1152,7 @@ body.touch .todo-sub { font-size: 11px; }
    DONE button is always in sight, stuck to the bottom however far the menu scrolls. */
 .screen { padding: 12px; }
 .panel { max-height: calc(100dvh - 24px); border: 2px solid rgba(255, 255, 255, 0.08); border-radius: 22px; }
-.panel button.done, #badges-done, #shop-done, #garage-done, #builders-done, #gallery-close {
+.panel button.done, #badges-done, #shop-done, #garage-done, #gallery-close {
   position: sticky; bottom: 0; z-index: 3;
   box-shadow: 0 5px 0 var(--accent-dark), 0 -14px 18px 4px rgba(18, 22, 30, 0.9);
 }

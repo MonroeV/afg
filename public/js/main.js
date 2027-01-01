@@ -3491,6 +3491,24 @@ builderUI = new BuilderUI(scene, {
   ask,
   toast: text => hud?.toast(text),
   guide: spot => findSpot(spot),
+  landHere: () => {
+    const kind = landHere();
+    return { mine: myLand(kind), max: claimMax(kind), top: kind === 'isle' ? isleMax(Infinity) : landMax(Infinity) };
+  },
+  // 🚩 The Land Flag in your hand (and the way to your land, if it's that one that has to grow).
+  getLand: mine => {
+    resetClaimTool();
+    hud.takeItem(CLAIM);
+    hud.toast(mine ? '🚩 🏡 ➡️ ↘️' : '🚩 ↖️ ➡️ ↘️');
+    const { x, z } = player.pos;
+    if (mine && (x < mine.x0 || x > mine.x1 + 1 || z < mine.z0 || z > mine.z1 + 1)) findSpot({ x: (mine.x0 + mine.x1 + 1) / 2, z: (mine.z0 + mine.z1 + 1) / 2, icon: '🚩', what: '🚩 🏡', near: 8 });
+  },
+  // 🏡 The way to the store that has more land.
+  moreLand: () => {
+    const isle = landHere() === 'isle', at = landmarks.find(([k]) => k === (isle ? 'shop_cityhall' : 'store'));
+    hud.toast(`${isle ? '🏝️' : '🏡'} ➡️ 🛍️`);
+    if (at) findSpot({ x: at[1], z: at[2], icon: '🛍️', what: isle ? '🏝️ More Island Land' : '🏡 More Land', near: 8 });
+  },
   onChange: () => showTodo(),
   onOpen: () => {
     unlock();
@@ -3565,7 +3583,9 @@ function stopFinding() {
 function updateFinding() {
   if (findingSpot) {
     // (It stays till the road's built, or ✕: the beam just gets out of the way.)
+    // (With `near`, it's only to show the way: it's done once you're that close.)
     const d = pointTo(findArrow, findFar, findingSpot.x, findingSpot.z, player, camera, 5);
+    if (d < findingSpot.near) return stopFinding();
     findBeam.visible = d > 6;
     findBeam.position.set(findingSpot.x, 0, findingSpot.z);
     return;
@@ -4475,6 +4495,7 @@ function setClaims(list) {
   landView.set(claims, settings.name);
   minimap?.setClaims(claims, settings.name);
   seasonLook?.refresh();
+  builderUI?.landChanged();
 }
 
 const canBuildAt = (x, z) => canBuild(claims, settings.name, x, z);
@@ -8417,7 +8438,7 @@ function frame(timestamp) {
       hint = '🪜 W / Space: up · S: down';
     } else if (isFlag(item) && claimTool.a) {
       hint = claimTool.confirm ? '🚩 Click to claim · Right-click to cancel'
-        : `🚩 Click the opposite corner${claimTool.live ? ` (${describeSize(claimTool.live)}, max ${claimMax(claimTool.kind)} × ${claimMax(claimTool.kind)})` : ''}`;
+        : `🚩 Click the opposite corner${claimTool.live ? ` (${describeSize(claimTool.live)}, max ${claimMax(claimTool.kind)} × ${claimMax(claimTool.kind)})` : ''}${builderUI.landHint(claimTool.live)}`;
     } else if (item === FILL) {
       hint = wand.b ? `✨ Click: fill with ${BLOCKS[lastBlock]?.name} · Scroll: taller / shorter · Right-click: empty it`
         : wand.a ? '✨ Click the opposite corner · Right-click to cancel' : `✨ Click a corner of the box to fill (with ${BLOCKS[lastBlock]?.name}, the last block you held)`;
@@ -8474,7 +8495,7 @@ function frame(timestamp) {
       else if (item === LEVER) hint = '🕹️ Put the Lever right next to one end of your Drawbridge blocks';
       else if (hit && blockId(hit.value) === GATE_BLOCK) hint = spaceGate && Math.hypot(hit.block[0] + 0.5 - spaceGate[0], hit.block[2] + 0.5 - spaceGate[1]) < 6 ? '🚀 Right-click to fly to space!' : airlineUI.gateAt(hit.block[0] + 0.5, hit.block[2] + 0.5) ? '✈️ Right-click to board!' : '🎟️ Right-click to ride!';
       else if (s?.type === 'tv') hint = tvs.onGame(s) ? '🎮 Right-click to play Block Hopper!' : '📺 Right-click to change the channel';
-      else if (item === CLAIM) hint = `🚩 Click a corner to start claiming land (max ${claimMax(landHere())}×${claimMax(landHere())})` + (myVehicles().length ? ` · 🔑 ${whereMyVehicles()}` : '');
+      else if (item === CLAIM) hint = `🚩 Click a corner to start claiming land (max ${claimMax(landHere())}×${claimMax(landHere())})${builderUI.landHint(null)}` + (myVehicles().length ? ` · 🔑 ${whereMyVehicles()}` : '');
       else if (item === VACATION) hint = myLand('vacation') ? '🏖️ You have vacation land already' : `🏖️ Click a corner to claim your vacation land (max ${CLAIM_MAX}×${CLAIM_MAX}). It stays put for good!`;
       else if (item === WATER_BALLOON) hint = '💦 Click to throw a water balloon!';
       else if (item === BUBBLES) hint = '🫧 Hold the mouse button to blow bubbles';

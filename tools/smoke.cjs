@@ -148,6 +148,30 @@ async function play(page, errors) {
   await key('Escape');
   await step('close the lunchbox', shut, () => !window.buildzone.lunchbox.open);
 
+  // Builders for hire: the big green button says what's next. No land yet: the Land Flag, please.
+  const go = text => `document.querySelector('#builders-foot button')?.textContent.includes('${text}')`;
+  const press = () => document.querySelector('#builders-foot button').click();
+  await step('be told to get land for a house', () => window.buildzone.builderUI.show(), go('Get land · 17 × 17'));
+  await step('get the Land Flag for it', press, async () => {
+    const b = window.buildzone, { CLAIM } = await import('./js/shared/blocks.js');
+    return !b.builderUI.open && b.hud.item === CLAIM && b.builderUI.landHint(null).includes('17 × 17');
+  });
+  await step('claim land that\'s big enough', () => {
+    const b = window.buildzone, [x, z] = b.smokeSpot;
+    b.net.send({ t: 'claim', x0: x - 8, z0: z - 8, x1: x + 8, z1: z + 8 });
+  }, () => window.buildzone.claims.length && !window.buildzone.builderUI.need);
+  await step('be ready to pick the spot', () => window.buildzone.builderUI.show(), go('Pick the spot'));
+  const plan = name => [...document.querySelectorAll('.bld-plans button')].find(b => b.textContent.includes(name)).click();
+  await step('be told a mansion needs more land', plan, go('More Land · 35 × 32'), 'Mega Mansion');
+  await step('be shown the way to the store', press, () => !window.buildzone.builderUI.open && !document.querySelector('[data-row=find]').classList.contains('hidden'));
+  await step('pick a house again', async () => {
+    window.buildzone.builderUI.show();
+    [...document.querySelectorAll('.bld-plans button')].find(b => b.textContent.includes('Family House')).click();
+  }, go('Pick the spot'));
+  await step('pick its spot', press, () => window.buildzone.builderUI.placing && !window.buildzone.builderUI.open);
+  await step('never mind, and open the builders again', () => window.buildzone.builderUI.show(), () => !window.buildzone.builderUI.placing && window.buildzone.builderUI.open);
+  await step('close the builders', () => document.getElementById('builders-close').click(), () => !window.buildzone.builderUI.open);
+
   // Into the nearest car anyone can drive, along a bit, and out.
   await step('get in a car', () => {
     const b = window.buildzone, p = b.player.pos;
