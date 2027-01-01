@@ -59,7 +59,7 @@ A step that turns out bigger than about 300 moved lines is split into `a` and `b
 | Done | Step | What | Try in the game |
 |---|---|---|---|
 | [x] v1.72 | 1 | `tools/smoke.cjs` plays more: place and break a block, get in a car and out, open and close the main menus. Today it only walks forward, so it would miss most mistakes | Nothing: tools only |
-| [ ] | 2 | `tools/split-map.mjs`: for a section, lists what it uses, changes and runs straight away. Also checks that every `g.name` used has been lent (ESLint can't see that); `tools/lint.sh` runs that check | Nothing: tools only |
+| [x] v1.73 | 2 | `tools/split-map.mjs`: for a section, lists what it uses, changes and runs straight away. Also checks that every `g.name` used has been lent (ESLint can't see that); `tools/lint.sh` runs that check | Nothing: tools only |
 
 ### B. Small pieces that stand alone
 | Done | Step | What | Try in the game |
@@ -148,3 +148,8 @@ Each of these cuts a run of lines out of `frame()` into a named function called 
 
 ## Notes
 (Anything a later step needs to know: surprises, steps undone and why.)
+- `node tools/split-map.mjs "Section name"` says what a section needs, changes and runs straight away.
+- Some functions in main.js have a local variable called `g` (a canvas or a shape). If one of them
+  needs the shared `g` after moving, rename the local one: that's the one renaming allowed.
+- `tools/smoke.cjs` has to wait for the menu to go before it does anything: until then, joining puts
+  the player back at the start.

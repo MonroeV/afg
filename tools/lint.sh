@@ -11,4 +11,6 @@ if [ ! -x "$D/node_modules/.bin/eslint" ]; then
   (cd "$D" && npm install --no-audit --no-fund --silent eslint@9 @eslint/js@9 globals@15 > /dev/null)
 fi
 cp tools/eslint.config.js "$D/eslint.config.js"
-"$D/node_modules/.bin/eslint" -c "$D/eslint.config.js" --no-warn-ignored public/js server.js tools && echo "lint ok"
+"$D/node_modules/.bin/eslint" -c "$D/eslint.config.js" --no-warn-ignored public/js server.js tools
+node tools/split-map.mjs --check # (main.js being split up: see SPLIT-PLAN.md)
+echo "lint ok"
