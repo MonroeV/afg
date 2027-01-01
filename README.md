@@ -2102,7 +2102,9 @@ public/
       g.js             What the pieces share: main.js lends them its variables and functions
       bubbles.js       Blowing bubbles, and their little pops
       flying.js        Water balloons, snowballs and let-go balloons in the air; the sled and the Watering Can
+      gear.js          Things you wear: what it says when they go on and off, and finding skis and goggles
       music.js         Music blocks: stepping on them, and changing their note
+      paint.js         Painting a block a side at a time, and middle-click to pick a block
       photos.js        Taking photos, and putting the HUD away for them
       railings.js      Railings and ladders: where they go, and putting them up
       races.js         Races: the clock between a Start line and a Finish line

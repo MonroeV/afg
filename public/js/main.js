@@ -1,8 +1,8 @@
 // BuildZone: game setup, input and the main loop.
 import * as THREE from 'three';
 import {
-  BLOCKS, WORLD, ISLE_SIDE, offMap, inBounds, blockId, blockMeta, shapeOf, isReplaceable, makeBlock, doorFacingFromYaw, paintOf, withPaint,
-  railMask, railBoxes, canHoldItem, stack, itemOf, floorOf, turnLine, blockKey, faceIndex, hexToRgb,
+  BLOCKS, WORLD, ISLE_SIDE, offMap, inBounds, blockId, blockMeta, shapeOf, isReplaceable, makeBlock, doorFacingFromYaw,
+  railMask, railBoxes, canHoldItem, stack, itemOf, floorOf, turnLine, blockKey, hexToRgb,
   switchable, lightOff, toggleLight, setDoorOpen, isWaterBlock, facingTowards,
   PAINT_COLORS, PAINT_NAMES, DOOR_OPEN, DOOR_TOP, BED_FOOT, NOTE_NAMES, NOTE_FREQS, PICTURES, isSnowyAt, SIGN, SIGN_LENGTH,
   GOLD_PAINT, GOLD_HEX, ELEVATOR, isCrop, isFlower, flowerFits, cropStage, cropWet, CROP_RIPE, WATER_DEPTH,
@@ -118,6 +118,8 @@ import { playMusic, stepMusic, changeNote } from './main/music.js';
 import { startSnow, updateSnow } from './main/snow.js';
 import { showPerson } from './main/showperson.js';
 import { railSpot, withRail, placeRail, placeLadder } from './main/railings.js';
+import { gearChanged, startGear } from './main/gear.js';
+import { choosePaint, sidePaint, paintBlock, pickBlock } from './main/paint.js';
 import { flying, launchWater, startFlying, sledding, throwSnowball, waterPlants, sled, throwWaterBalloon, letBalloonGo, updateFlying } from './main/flying.js';
 import { FOODS, HUNGER_FULL, FREE_TACOS, ISLE_BOOST, hungerSpeed } from './shared/food.js';
 
@@ -131,25 +133,32 @@ Object.defineProperties(g, {
   eye: { get: () => eye },
   hit: { get: () => hit },
   hud: { get: () => hud },
+  icons: { get: () => icons },
   inGame: { get: () => inGame },
   lookDir: { get: () => lookDir },
   myCar: { get: () => myCar },
   myId: { get: () => myId },
   net: { get: () => net },
   npcs: { get: () => npcs },
+  paintHex: { get: () => paintHex },
+  particles: { get: () => particles },
   player: { get: () => player },
   REACH: { get: () => REACH },
   riding: { get: () => riding },
   scene: { get: () => scene },
   seasonLook: { get: () => seasonLook },
   seated: { get: () => seated },
+  settings: { get: () => settings },
   sleeping: { get: () => sleeping },
   sounds: { get: () => sounds },
+  textures: { get: () => textures },
+  toddler: { get: () => toddler },
+  view: { get: () => view },
   weather: { get: () => weather },
   withMeta: { get: () => withMeta },
   world: { get: () => world },
 });
-Object.assign(g, { loudness, notifyLand, setBlock, teleportBalloon });
+Object.assign(g, { blockGroup, loudness, notifyLand, saveSettings, setBlock, teleportBalloon });
 
 const REACH = 7;
 const DEFAULT_FOV = 80;
@@ -6710,128 +6719,7 @@ function callElevator(x, y, z) {
   updateOverlays();
 }
 
-// ---------- Gear ----------
-// Things you wear (put on and taken off in the item menu's 🎒 Gear, in the Fun tab).
-
-const GEAR_ON = {
-  sneakers: '👟 Super Sneakers on! Super fast running, super high jumps!',
-  jetpack: '🚀 Jetpack on! Hold Space to blast off.',
-  trail: '🌈 Rainbow Trail on! Run around to leave sparkles.',
-  skis: '⛷️ Skis on! They work on snow: point downhill and go!',
-  lightning: '⚡ Lightning power on!',
-  flightcape: '🦸 Flight Cape on! Press Space twice to fly.',
-};
-function gearChanged(g, on) {
-  hud.toast(on ? GEAR_ON[g] : `🎒 ${itemName(g)} off.`);
-  saveSettings();
-}
-
-// Picked up skis at the lodge's ski rack (or, already having some, put them on or off there).
-net.on('gear_found', ({ gear, again }) => {
-  if (again) return hud.toggleGear(gear);
-  settings.gear[gear] = true;
-  hud.foundGear.add(gear);
-  hud.renderGearHud();
-  sounds.coin();
-  effects.sparkle(player.pos.x, player.pos.y + 1, player.pos.z, 20);
-  hud.toast(gear === GOGGLES ? "🥽 Night-vision goggles! They're on: at night, everything glows green and bright. (Take them off in 🎒 Gear, in the 🎉 Fun tab.)"
-    : "🎿 You've got skis! They're on: ride the lift and ski down. (They're in 🎒 Gear, in the 🎉 Fun tab.)");
-  saveSettings();
-});
-
-// ---------- Paint ----------
-
-const paintMaterials = {};
-function choosePaint(i) {
-  settings.paint = i;
-  icons[BRUSH] = makeIcon(BRUSH, textures, paintHex());
-  view.setPaint(paintHex());
-  hud.refreshIcon(BRUSH);
-  hud.takeItem(BRUSH);
-  saveSettings();
-}
-
-// Which side of the thing you're pointing at the crosshair is on (0-5: +x, -x, +y, -y,
-// +z, -z). Doors count their sides as they're turned, so the paint swings open with them.
-function hitSide(h, part) {
-  const n = h.normal.some(c => c) ? h.normal : [0, 1, 0];
-  if (shapeOf(part) !== 'door') return faceIndex(n);
-  const meta = blockMeta(part);
-  const swung = meta & DOOR_OPEN && world.doorRole(...h.block).kind !== 'garage';
-  const a = (meta & 3) * Math.PI / 2 + (swung ? Math.PI / 2 : 0), c = Math.cos(a), s = Math.sin(a);
-  return faceIndex([Math.round(n[0] * c - n[2] * s), n[1], Math.round(n[0] * s + n[2] * c)]);
-}
-
-// The paint on the side you're pointing at (-1 if none).
-function sidePaint(h) {
-  const floor = h.part === 'floor', part = floor ? floorOf(h.value) : itemOf(h.value);
-  const faces = world.facePaint(blockKey(...h.block) + (floor ? '|f' : ''));
-  const side = faces?.[hitSide(h, part)] ?? -1;
-  return side >= 0 ? side : paintOf(part) ? hexToRgb(PAINT_COLORS[paintOf(part)]) : -1;
-}
-
-// Paints the side of the block you're looking at, and only that side (color null = scrape
-// that side back to its own colors). A door's whole side is painted at once, and so is a
-// whole garage door or ladder.
-function paintBlock(color) {
-  if (!hit || hit.ground) {
-    sounds.swing();
-    return;
-  }
-  const [x, y, z] = hit.block;
-  if (!canBuildAt(x, z)) {
-    notifyLand(x, z);
-    return;
-  }
-  const floor = hit.part === 'floor';
-  const part = floor ? floorOf(hit.value) : itemOf(hit.value);
-  const side = hitSide(hit, part);
-  const cells = floor ? [[x, y, z]]
-    : shapeOf(part) === 'door' && world.doorRole(x, y, z).kind === 'garage' ? world.doorGroup(x, y, z) : blockGroup(x, y, z, hit.value);
-  let changed = false;
-  for (const [cx, cy, cz] of cells) changed = paintSide(cx, cy, cz, floor, side, color) || changed;
-  if (!changed) {
-    if (!color) hud.toast("🧽 That side isn't painted.");
-    return;
-  }
-  const shown = color || '#dddddd';
-  paintMaterials[shown] ??= new THREE.MeshStandardMaterial({ color: shown, roughness: 0.6 });
-  const p = hit.point;
-  particles.burst(p.x - 0.5 + hit.normal[0] * 0.2, p.y - 0.5 + hit.normal[1] * 0.2, p.z - 0.5 + hit.normal[2] * 0.2, paintMaterials[shown], 6);
-  sounds.paint();
-}
-
-function paintSide(x, y, z, floor, side, color) {
-  const v = world.get(x, y, z);
-  const part = floor ? floorOf(v) : itemOf(v);
-  const key = blockKey(x, y, z) + (floor ? '|f' : '');
-  let faces = (world.facePaint(key) || Array(6).fill(-1)).slice();
-  // Painted all over the old way? Put that color on every side first (and take the
-  // all-over paint off), so painting one side leaves the others as they were.
-  const all = paintOf(part);
-  if (all) {
-    faces = faces.map(c => (c >= 0 ? c : hexToRgb(PAINT_COLORS[all])));
-    setBlock(x, y, z, floor ? stack(itemOf(v), withPaint(part, 0)) : withPaint(v, 0));
-  }
-  const want = color ? hexToRgb(color) : -1;
-  if (faces[side] === want && !all) return false;
-  faces[side] = want;
-  world.setPaint(key, faces);
-  net.send({ t: 'paint', x, y, z, floor, faces: faces.every(c => c < 0) ? null : faces });
-  return true;
-}
-
-// Middle click: the block you're pointing at, in your hand (another style of it in the hotbar
-// changes to this one).
-function pickBlock() {
-  if (toddler.on) return;
-  if (!hit?.id) return;
-  let id = hit.id;
-  if (BLOCKS[id].hidden) id = BLOCKS[id].turns ?? null; // (a road line turned the other way)
-  if (!id) return;
-  hud.takeItem(id);
-  saveSettings();
-}
+startGear(); // (things you wear: see js/main/gear.js)
 
 // ---------- Furniture ----------
 

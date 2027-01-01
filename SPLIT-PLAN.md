@@ -70,7 +70,7 @@ A step that turns out bigger than about 300 moved lines is split into `a` and `b
 | [x] v1.77, 9,027 lines | 6 | Snow (falling snow, powder, hot tubs) | Go up north; a hot tub |
 | [x] v1.79, 8,917 lines | 7 | Things flying through the air; Snow day | Water balloon, snowball, sled |
 | [x] v1.82, 8,825 lines | 8 | Railings; Ladders | Put up a railing and a ladder |
-| [ ] | 9 | Paint; Gear | Paint a block and one side; put on skis |
+| [x] v1.84, 8,718 lines | 9 | Paint; Gear | Paint a block and one side; put on skis |
 | [ ] | 10 | Elevators; Bodyguards' guest list | Ride an elevator; open the guest list |
 | [ ] | 11 | Fishing (up to `updateFishing`) | Catch a fish |
 | [ ] | 12 | The rest of Fishing (beds, pictures, teddy); Furniture | Sit on a chair, hang a picture, place a bed |

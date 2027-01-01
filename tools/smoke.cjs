@@ -71,6 +71,8 @@ async function play(page, errors) {
     b.smokeCell = b.hit.place.slice();
     b.useItem();
   }, () => window.buildzone.world.get(...window.buildzone.smokeCell) && window.buildzone.hit && !window.buildzone.hit.ground);
+  await hold('brush');
+  await step('paint one side of it', () => window.buildzone.useItem(), () => window.buildzone.world.facePaint(window.buildzone.smokeCell.join())?.filter(c => c >= 0).length === 1);
   await hold('hammer');
   await step('break it again', () => {
     for (let i = 0; i < 3; i++) window.buildzone.useItem();
@@ -150,6 +152,10 @@ async function play(page, errors) {
     b.useItem();
   }, () => (window.buildzone.world.get(...window.buildzone.smokeCell) & 255) === window.buildzone.smokeRail);
   await page.evaluate(() => (window.buildzone.player.yaw = 0));
+
+  // Skis, as from the lodge's ski rack: they go on, and come off again.
+  await step('put on skis', () => window.buildzone.net.local.client.send({ t: 'gear_found', gear: 'skis', again: false }), () => window.buildzone.hud.wearing('skis'));
+  await step('take them off', () => window.buildzone.hud.toggleGear('skis'), () => !window.buildzone.hud.wearing('skis'));
 
   // Snow falls up north, and not in town.
   const snowing = '!!window.buildzone.scene.children.find(o => o.isPoints && o.visible && o.geometry.attributes.position.count === 700 && o.material.size === 0.14)';
