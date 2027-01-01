@@ -114,10 +114,12 @@ import { g, $ } from './main/g.js';
 import { race, updateRace } from './main/races.js';
 import { blowBubbles, popBubbles } from './main/bubbles.js';
 import { photoPending, takePhoto, savePhoto, toggleHud } from './main/photos.js';
+import { playMusic, stepMusic, changeNote } from './main/music.js';
 import { FOODS, HUNGER_FULL, FREE_TACOS, ISLE_BOOST, hungerSpeed } from './shared/food.js';
 
 // Lent to the pieces of this file that have moved to files of their own (js/main/: see SPLIT-PLAN.md).
 Object.defineProperties(g, {
+  canBuildAt: { get: () => canBuildAt },
   canvas: { get: () => canvas },
   effects: { get: () => effects },
   eye: { get: () => eye },
@@ -125,11 +127,14 @@ Object.defineProperties(g, {
   inGame: { get: () => inGame },
   lookDir: { get: () => lookDir },
   myCar: { get: () => myCar },
+  myId: { get: () => myId },
   net: { get: () => net },
   player: { get: () => player },
   sounds: { get: () => sounds },
+  withMeta: { get: () => withMeta },
   world: { get: () => world },
 });
+Object.assign(g, { loudness, notifyLand, setBlock });
 
 const REACH = 7;
 const DEFAULT_FOV = 80;
@@ -6248,7 +6253,7 @@ function placeBlock(item) {
   // music block plays the next note up.
   const placed = def.slide ? makeBlock(item, slideFacing(...hit.place) ?? facingTowards(player.yaw + Math.PI))
     : def.speedPad ? makeBlock(item, facingTowards(player.yaw + Math.PI))
-    : def.facing ? makeBlock(item, facingTowards(player.yaw)) : def.music ? makeBlock(item, nextNote) : item;
+    : def.facing ? makeBlock(item, facingTowards(player.yaw)) : def.music ? makeBlock(item, g.nextNote) : item;
   if (def.crop) {
     // Seeds: in grass or dirt (the ground, or a Grass or Dirt block), with nothing there yet.
     const [x, y, z] = hit.place;
@@ -6326,9 +6331,9 @@ function placeBlock(item) {
   sounds.place();
   if (def.music) {
     playMusic(x, y, z);
-    nextNote = (nextNote + 1) % 16;
-    if (!musicTipShown) {
-      musicTipShown = true;
+    g.nextNote = (g.nextNote + 1) % 16;
+    if (!g.musicTipShown) {
+      g.musicTipShown = true;
       hud.toast('🎵 Each Music Block you put down plays the next note up. Walk on them to play a tune! Right-click to change a note, paint it for a new sound.');
     }
   }
@@ -7245,53 +7250,6 @@ function bedCells(x, y, z, v) {
   const s = blockMeta(v) & BED_FOOT ? -1 : 1;
   const ox = x + dx * s, oz = z + dz * s, other = world.get(ox, y, oz);
   return blockId(itemOf(other)) === blockId(itemOf(v)) ? [[x, y, z, v], [ox, y, oz, other]] : [[x, y, z, v]];
-}
-
-// ---------- Music blocks ----------
-
-let nextNote = 0, musicTipShown = false;
-const musicCells = new Map(); // who -> the music block they're standing on
-
-// The instrument comes from the paint on the block: none is a piano, dark is a drum,
-// white or gray is a bell, red and orange are video game beeps, yellow and green a flute,
-// blue and purple a bell.
-function instrumentAt(x, y, z) {
-  const faces = world.facePaint(blockKey(x, y, z));
-  const c = faces ? [faces[2], ...faces].find(f => f >= 0) : undefined;
-  if (c === undefined) return 'piano';
-  const hsl = new THREE.Color(c).getHSL({});
-  if (hsl.l < 0.22) return 'drum';
-  if (hsl.s < 0.2) return 'bell';
-  if (hsl.h < 0.11 || hsl.h > 0.9) return 'game';
-  if (hsl.h < 0.45) return 'flute';
-  return 'bell';
-}
-
-function playMusic(x, y, z, volume = 1) {
-  const v = world.get(x, y, z);
-  if (!BLOCKS[blockId(itemOf(v))]?.music) return;
-  sounds.note(NOTE_FREQS[blockMeta(v)], instrumentAt(x, y, z), volume);
-  effects.note(x + 0.5, y + 1.3, z + 0.5);
-}
-
-// Stepping onto a music block plays its note (anyone's steps, not just yours).
-function stepMusic(id, pos) {
-  const x = Math.floor(pos.x), y = Math.floor(pos.y - 0.05), z = Math.floor(pos.z);
-  const above = pos.y - (y + 1); // how far above the top of that block our feet are
-  const v = above > -0.1 && above < 0.25 ? world.get(x, y, z) : 0;
-  const key = BLOCKS[blockId(itemOf(v))]?.music ? `${x},${y},${z}` : null;
-  if (key === (musicCells.get(id) ?? null)) return;
-  musicCells.set(id, key);
-  if (key) playMusic(x, y, z, id === myId ? 1 : loudness(x, y, z, 30));
-}
-
-function changeNote(x, y, z, v) {
-  if (!canBuildAt(x, z)) return notifyLand(x, z);
-  const n = (blockMeta(v) + 1) % 16;
-  if (setBlock(x, y, z, withMeta(v, n))) {
-    playMusic(x, y, z);
-    hud.toast(`🎵 ${NOTE_NAMES[n]}`);
-  }
 }
 
 // ---------- Things flying through the air ----------
