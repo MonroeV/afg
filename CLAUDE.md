@@ -30,7 +30,7 @@ build step: plain ES modules in `public/js`. Rules shared by the server and the 
 - Keep the owner's name and email private.
 
 ## Saving tokens
-- Never read `README.md` (1.5k lines), `main.js` (7k), `game.js` (4.6k) or `cars.js` (2.7k)
+- Never read `README.md` (2.3k lines), `main.js` (9.2k), `game.js` (6.1k) or `cars.js` (3.6k)
   whole. Use `grep -n`, then `sed -n 'A,Bp' file`. The code comments explain why things are done.
 - File map: `sed -n '/^## How the code is organized/,/^### Ideas/p' README.md`
 - Search with Grep and Glob yourself rather than spawning subagents.
